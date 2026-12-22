@@ -5,12 +5,12 @@ import { useAtlas } from "../../state";
 import { identities } from "../../registry/identity";
 import { relative } from "../../lib/time";
 import { decide } from "../../data/client";
-import { canRunMissions, graphColumns, missionAction, missionButtons, pendingApprovals, useMissionDetail, useMissions, type MissionAction } from "../../missions/client";
+import { canRunMissions, understandWithAi, graphColumns, missionAction, missionButtons, pendingApprovals, useMissionDetail, useMissions, type MissionAction } from "../../missions/client";
 import { TERMINAL_MISSION_STATES, type MissionView } from "../../missions/types";
 import { AUTONOMY, AUTONOMY_LEVELS, pausedByBudget, setAutonomy, useAutonomy, type AutonomyLevel, type AutonomySave, type AutonomySettings } from "../../intelligenceCore/autonomy";
 import { MISSION_LIMITS } from "../../missions/types";
 import { commandHistory, SUGGESTIONS, type Context, type Conversation, type MissionDraft, type Reply } from "../../intelligenceCore/conversation";
-import { openConversation, say, sendDraft, startConversation, useConversations } from "../../intelligenceCore/conversationStore";
+import { openConversation, sayAndRead, sendDraft, startConversation, useConversations } from "../../intelligenceCore/conversationStore";
 import { MODE_LABEL, MODE_NOTE, MODES, type Mode, type ReferenceIndex } from "../../intelligenceCore/intent";
 import { checkResult } from "../../intelligenceCore/resultCheck";
 import { useCoreDemand, useCoreSnapshot } from "../../intelligenceCore/runtime";
@@ -398,13 +398,13 @@ export function MissionConversation({ compact = false, initial = null }: { compa
     asked.current = true;
     startConversation("execute");
     setMode("execute");
-    say(initial, "execute", { ...ctx, now: Date.now() });
+    void sayAndRead(initial, "execute", { ...ctx, now: Date.now() }, (o) => understandWithAi(o));
   }, [initial, ctx]);
 
   const submit = (t: string) => {
     const v = t.replace(/\s+/g, " ").trim();
     if (v.length < 2) return;
-    say(v, mode, { ...ctx, now: Date.now() });
+    void sayAndRead(v, mode, { ...ctx, now: Date.now() }, (o) => understandWithAi(o));
     setText("");
     setHist(-1);
   };

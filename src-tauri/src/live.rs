@@ -493,6 +493,8 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
     let confirm = match parts.as_slice() {
         ["missions"] => true,
         ["missions", "tick"] => false,
+        // Ask Atlas's Claude reading of a request: plans, sends and changes nothing (spend is capped by the gateway).
+        ["missions", "understand"] => false,
         ["missions", id, "advance"] if is_uuid(id) => false,
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
@@ -952,6 +954,8 @@ mod tests {
         let ok = |p: &str| app_action_path(p).map(|(_, c)| c);
         assert_eq!(ok("missions"), Some(true));
         assert_eq!(ok("missions/tick"), Some(false));
+        assert_eq!(ok("missions/understand"), Some(false));
+        assert_eq!(ok("missions/understand/x"), None);
         assert_eq!(ok(&format!("missions/{ID}/start")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/cancel")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/advance")), Some(false));
