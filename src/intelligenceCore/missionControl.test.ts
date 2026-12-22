@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MissionDetail, MissionView } from "../missions/types";
 import { checkSend, DEFAULT_SETTINGS, normaliseSettings, type AutonomySettings } from "./autonomy";
-import { commandHistory, newConversation, respond, type Context, type Conversation } from "./conversation";
+import { applyReading, commandHistory, needsReading, newConversation, respond, type Context, type Conversation } from "./conversation";
+import { understandWithAi } from "../missions/client";
 import { budgetOf, deadlineOf, extractIntent, followUpOf, interpretMessage, validateIntent, type IntentProvider, type ReferenceIndex } from "./intent";
 import { checkResult } from "./resultCheck";
 import { buildOperationalState } from "./state";
@@ -255,5 +256,78 @@ describe("Phase 10 evaluation scenarios", () => {
     expect([...groups.values()].some((n) => n >= 2)).toBe(true);
     expect(d.held).toContain("Production deployment");
     expect(d.risk).toBe("high");
+  });
+});
+
+describe("Ask Atlas understands everyday wording (Dec 22)", () => {
+  it("plans a health check for 'Test all agents connectivity' instead of asking which department", () => {
+    const c = talk([["Test all agents connectivity", "execute"]]);
+    const r = last(c);
+    expect(r.kind).toBe("plan");
+    if (r.kind !== "plan") return;
+    expect(r.text).toMatch(/^I read that as a system health check\. Here's the plan/);
+    expect(r.draft.agents.map((a) => a.work)).toContain("monitor.health");
+    // The engine re-plans the sent objective: the planner's own words travel with it.
+    expect(r.draft.objective).toContain("system health monitoring");
+  });
+
+  it("offers its best guesses as choices when it is not sure, and a tap plans it", () => {
+    const c = talk([["Give me your recommendation on this one", "execute"]]);
+    const r = last(c);
+    expect(r.kind).toBe("clarify");
+    if (r.kind !== "clarify") return;
+    expect(r.questions[0].options[0]).toBe("Pricing recommendation");
+    const next = respond(c, "Pricing recommendation", "execute", ctx());
+    expect(last(next).kind).toBe("plan");
+  });
+
+  it("still asks, with the usual choices, when nothing in the words means anything to Atlas", () => {
+    const r = last(talk([["Do the zorblax quickly for me", "execute"]]));
+    expect(r.kind).toBe("clarify");
+    if (r.kind === "clarify") expect(r.questions[0].options).toContain("Workflow health check");
+  });
+});
+
+describe("Ask Atlas AI fallback in the conversation (Dec 22)", () => {
+  it("turns Claude's reading into a plan in a new turn, with the planner's own words on the objective", () => {
+    const c = talk([["Do the zorblax quickly for me", "execute"]]);
+    expect(needsReading(c)).toBe(true);
+    const next = applyReading(c, ["monitor.health"], ctx());
+    const r = last(next);
+    expect(r.kind).toBe("plan");
+    if (r.kind !== "plan") return;
+    expect(r.text).toMatch(/^Claude read that as system health check\. Here's the plan/);
+    expect(r.draft.objective).toContain("system health monitoring");
+    expect(next.pending).toEqual([]);
+    expect(next.turns.length).toBe(c.turns.length + 1);
+  });
+
+  it("leaves the question when the reading is empty or the conversation moved on", () => {
+    const c = talk([["Do the zorblax quickly for me", "execute"]]);
+    expect(applyReading(c, [], ctx())).toBe(c);
+    expect(applyReading(c, ["not.a.work"], ctx())).toBe(c);
+    const planned = talk([["Test all agents connectivity", "execute"]]);
+    expect(needsReading(planned)).toBe(false);
+    expect(applyReading(planned, ["research.market"], ctx())).toBe(planned);
+  });
+});
+
+describe("Ask Atlas AI client", () => {
+  it("reads only on the hosted web page and returns null on anything but a reading", async () => {
+    const ok = vi.fn(async () => new Response(JSON.stringify({ state: "read", work: ["monitor.health", 3] }), { status: 200 }));
+    expect(await understandWithAi("Test all agents connectivity", ok as unknown as typeof fetch, true)).toEqual(["monitor.health"]);
+    expect(await understandWithAi("x", ok as unknown as typeof fetch, false)).toBeNull();
+    const unread = vi.fn(async () => new Response(JSON.stringify({ state: "unread", reason: "off" }), { status: 200 }));
+    expect(await understandWithAi("x", unread as unknown as typeof fetch, true)).toBeNull();
+    const down = vi.fn(async () => new Response("{}", { status: 503 }));
+    expect(await understandWithAi("x", down as unknown as typeof fetch, true)).toBeNull();
+  });
+
+  it("reads on the Mac app through the Rust shell, without a Touch ID reason that changes anything", async () => {
+    const ask = vi.fn(async () => ({ status: 200, body: { state: "read", work: ["monitor.health"] } }));
+    expect(await understandWithAi("Test all agents connectivity", fetch, false, true, ask)).toEqual(["monitor.health"]);
+    expect(ask).toHaveBeenCalledWith("live_owner_act", expect.objectContaining({ path: "missions/understand", body: { text: "Test all agents connectivity" } }));
+    const off = vi.fn(async () => null);
+    expect(await understandWithAi("x", fetch, false, true, off)).toBeNull();
   });
 });

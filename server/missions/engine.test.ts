@@ -956,6 +956,8 @@ describe("owner routes", () => {
     expect(appMissionRoute("GET", id)).toBe(id);
     expect(appMissionRoute("POST", "")).toBe("missions");
     expect(appMissionRoute("POST", "tick")).toBe("tick");
+    expect(appMissionRoute("POST", "understand")).toBe("understand");
+    expect(appMissionRoute("GET", "understand")).toBeNull();
     for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
     expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
     expect(appMissionRoute("GET", "learning")).toBe("learning");
