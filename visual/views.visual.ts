@@ -133,7 +133,10 @@ test.describe("phone install tip", () => {
     await openAtlas(page, { storage: { installHintDismissed: false } });
     await goTo(page, "Mission");
     await expect(page.locator(".install-hint")).toContainText("Add to Home Screen");
-    await expect(page.getByRole("link", { name: /Re-run on GitHub/ }).first()).toBeVisible();
+    // Wait for Mission to finish drawing before the picture. Failing workflows (and their Re-run links)
+    // moved to Intel → Production on 2026-12-22, so wait on what Mission still shows.
+    await expect(page.locator(".ask-box")).toBeVisible();
+    await expect(page.locator(".mc-fold")).toHaveCount(3);
     await check(page, "phone-install-tip");
     await page.getByRole("button", { name: "Hide this tip" }).click();
     await expect(page.locator(".install-hint")).toHaveCount(0);

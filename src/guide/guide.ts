@@ -37,6 +37,7 @@ export const TAB_TEXT: Record<string, string> = {
   review: "Senior engineering reviews of the repositories, with recommendations you can hand to Claude.",
   repos: "Each repository's CI, pull requests and recent pushes.",
   activity: "A timeline of commits, CI runs, agent runs and catalog changes.",
+  production: "Is Atlas healthy, which workflows are failing, incidents and the emergency stop, and are the websites up.",
   cloud: "The Oracle Cloud worker: is it running, its jobs, the agents that run there, AI spend and safety.",
   "intel-api": "Claude spend against its budget and GitHub requests against the hourly limit.",
   settings: "Connect GitHub, website sync and n8n.",

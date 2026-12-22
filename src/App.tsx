@@ -58,6 +58,7 @@ const WorkflowIntelligenceView = lazy(() => import("./views/workflows/WorkflowIn
 const BusinessView = lazy(() => import("./views/business/Business").then((m) => ({ default: m.BusinessView })));
 const AtlasApiView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasApiView })));
 const AtlasStudioView = lazy(() => import("./views/studio/AtlasStudio").then((m) => ({ default: m.AtlasStudioView })));
+const ProductionView = lazy(() => import("./views/production/ProductionView").then((m) => ({ default: m.ProductionView })));
 const CloudView = lazy(() => import("./views/cloud/CloudView").then((m) => ({ default: m.CloudView })));
 const AtlasIntelligenceView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasIntelligenceView })));
 
@@ -216,7 +217,7 @@ export default function App() {
           platform={platform}
           compact={phone}
           onRefresh={() => void refresh(true)}
-          onOpenCI={() => setView("overview")}
+          onOpenCI={() => setView("production")}
           onShowcase={() => setShowcase(true)}
           onTutorial={() => setTutorial(true)}
         />
@@ -292,6 +293,8 @@ export default function App() {
           {view === "activity" && <ActivityView />}
           {/* Intel → Cloud: the Oracle Cloud worker in detail (Khaneil, 2026-12-21). */}
           {view === "cloud" && <CloudView />}
+          {/* Intel → Production: health, failing workflows, operations and websites, moved off Mission (Khaneil, 2026-12-22). */}
+          {view === "production" && <ProductionView />}
           {view === "agents" && <AgentsView key="agents" kind="agents" />}
           {view === "automations" && <AgentsView key="automations" kind="automations" />}
           {/* Intel → Repositories: repository intelligence, then the repositories read from GitHub. */}
