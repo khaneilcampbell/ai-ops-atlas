@@ -424,6 +424,23 @@ export function useMissionDetail(id: string | null, version: unknown): DetailSta
   return data;
 }
 
+/** A mission's receipt, read again whenever the mission changes (its updatedAt), so it never shows an old outcome. */
+export function useMissionReceipt(id: string | null, version: unknown): ReceiptState | { state: "loading" } | null {
+  const [data, setData] = useState<ReceiptState | { state: "loading" } | null>(null);
+  useEffect(() => {
+    if (!id) return setData(null);
+    let live = true;
+    setData((d) => (d?.state === "ready" && d.value.missionId === id ? d : { state: "loading" }));
+    fetchMissionReceipt(id)
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: failed(e, 15) }));
+    return () => {
+      live = false;
+    };
+  }, [id, version]);
+  return data;
+}
+
 /**
  * Ask Atlas's AI fallback (server/missions/understandModel.ts): the department work Claude reads in a
  * request the word rules can't match. The Mac app (the main app) asks through the Rust shell with the
