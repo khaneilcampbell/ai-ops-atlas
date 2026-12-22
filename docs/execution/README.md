@@ -16,7 +16,7 @@ sends, submits or changes an outside account.
 | Model plans | Gemini (INTEL-001) and gateway give recommendations | No check that turns a proposed action into a runnable one | `src/realWorld/actionPlan.ts`: deterministic validation; the model can't lower risk, add sites or parameters |
 | SSRF / network | None needed before (no agent opened URLs) | | `src/realWorld/urlGuard.ts` + worker copy; DNS check per host on the worker |
 | Evidence | Mission evidence refs, Intelligence Library, R2 | | Firecrawl rows from the site's own log; screenshot filed only if its bytes match the worker's hash |
-| Live state (checked Dec 22) | Oracle worker **running** since Dec 20 on the free E2.1.Micro (1 job at a time, 952 MB RAM, crews on), heartbeat every 5 min. Migrations up to 0026 applied (0023 included). Firecrawl: **no account/key**. No EXEC-001 mission has run. | The browser container is sized for 2 GB, so it can't run on the Micro beside the crew; Firecrawl needs the key | See "Turning it on" and "Open gaps" |
+| Live state (checked Dec 22) | Oracle worker **running** since Dec 20 on the free E2.1.Micro (1 job at a time, 952 MB RAM, crews on), heartbeat every 5 min. Migrations up to 0026 applied (0023 included). Firecrawl: **no account/key**. No EXEC-001 mission has run. | The browser runs on the Micro one job at a time (384 MB limit, measured 215 MB peak) once the stack starts it; Firecrawl needs the key | See "Turning it on" and "Open gaps" |
 
 Langfuse (ATLAS-OBS-001) and Promptfoo (ATLAS-EVAL-001) are on PR #761, not on `main` yet. The plan
 validator and the URL guard are plain functions with deterministic tests here, so #761's eval suite can
