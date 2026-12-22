@@ -65,6 +65,8 @@ import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
 import { routedAdapter, runtimeConfigured, workerOnline, type RuntimeEnv } from "../runtime/queue";
 import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
 import { withSuggestion } from "../../src/missions/modelPlan";
+import { parseUnderstandBody, readRequest, type ModelReading } from "./understandModel";
+import type { ClaudeEnv } from "../intelligence/claude";
 import { isOwnerVerdict } from "../../src/decisions/lifecycle";
 import {
   createProposal,
@@ -86,9 +88,10 @@ import { parseMessage } from "../../src/missions/protocol";
 import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
 import { dailyBrief } from "./brief";
 import { fromMissionMessage } from "../../src/observability/sources";
+import { linkFrom } from "../../src/observability/traceContext";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, ClaudeEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -108,6 +111,8 @@ export interface Seams {
   githubFetch?: typeof fetch;
   /** The live feed change notices go to (server/changes.ts); tests pass a fake, the site uses env.LIVE. */
   changes?: D1;
+  /** Ask Atlas's AI fallback (understandModel.ts); tests replace it. */
+  understand?: (text: string) => Promise<ModelReading>;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
   /** Pages' waitUntil: the redacted telemetry copy (server/observability/langfuse.ts) is sent after the reply. */
@@ -228,7 +233,8 @@ const str = (v: unknown, max: number) =>
 /** Khaneil's mission routes. A write that succeeds adds a change notice to the live feed (AGDC-001). */
 export async function forOwner(req: Request, env: MissionEnv, path: string, seams: Seams = {}): Promise<Response> {
   const res = await ownerRoute(req, env, path, seams);
-  if (req.method === "POST" && res.status < 400) await noteChange(seams.changes ?? env.LIVE, MISSION_CHANGES, "missions.owner");
+  // Reading a request changes nothing, so it tells no other view to refresh.
+  if (req.method === "POST" && path !== "understand" && res.status < 400) await noteChange(seams.changes ?? env.LIVE, MISSION_CHANGES, "missions.owner");
   return res;
 }
 
@@ -295,6 +301,13 @@ async function ownerRoute(
       return reply(405, { message: "Use GET or POST." });
     const body = await readJson(req);
     if (!body.ok) return body.res;
+    if (path === "understand") {
+      // Ask Atlas's AI fallback: names department work for a request the word rules can't read. Spends
+      // through the gateway (Yusuf's share); plans and sends nothing.
+      const t = parseUnderstandBody(body.value);
+      if (!t.ok) return reply(400, { message: t.error });
+      return reply(200, await (seams.understand ?? ((x: string) => readRequest(env, x, `ask-${crypto.randomUUID()}`)))(t.text));
+    }
     if (path === "missions") {
       // Only the server's own planning call may add suggested work; a client-sent list is dropped.
       const { suggestedWork: _ignored, ...input } = body.value as MissionRequest & Record<string, unknown>;
@@ -443,6 +456,8 @@ export function appMissionRoute(method: string, sub: string): string | null {
   if (m !== "POST") return null;
   if (sub === "") return "missions";
   if (sub === "tick") return "tick";
+  // Ask Atlas's AI reading of a request the word rules can't match (Mac app is the main app, Khaneil Dec 22).
+  if (sub === "understand") return "understand";
   if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
   if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
   // Decisions: decide one, send one approved action once, or check sent actions on GitHub. Drafting,
@@ -543,7 +558,8 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
     // applied report is copied, so a refused or repeated one leaves no span.
     if (out.status === 200 && out.body.applied) {
       const parsed = parseMessage(raw);
-      if (parsed.ok) observe(env, [fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString())], seams.waitUntil, seams.telemetryFetch);
+      const event = parsed.ok ? fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString()) : null;
+      if (event) observe(env, [{ ...event, links: linkFrom(req) }], seams.waitUntil, seams.telemetryFetch);
     }
     return reply(out.status, out.body);
   } catch (e) {

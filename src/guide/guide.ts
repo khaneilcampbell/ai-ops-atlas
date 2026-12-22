@@ -1,4 +1,4 @@
-import { ESSENTIAL_ROLES } from "../catalog/essentialRoles";
+import { ESSENTIAL_ROLES, isSkill as isRoleSkill, professionalAgents } from "../catalog/essentialRoles";
 import { ownership } from "../catalog/ownership";
 import { directoryItems, isAiAgent } from "../catalog/roles";
 import type { Agent } from "../catalog/types";
@@ -31,14 +31,14 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
 /** One sentence per tab of a section that has more than one tab. */
 export const TAB_TEXT: Record<string, string> = {
   overview: "What needs you today: failures, approvals waiting and what ran.",
-  "command-center": "Two missions: the daily Atlas System Health Check (agent team, each n8n step's real state, the report it delivered) and Benjaire Product Discovery (a draft product brief from the public site, with your approval checkpoint).",
-  "career-studio": "Career Opportunity Research & Resume Studio: the job links it checked, the ranked shortlist, the master resume reference and what needs your review.",
   explorer: "How every part of Atlas connects: agents, automations, memory, data and goals, with what is proven and what is missing.",
   guide: "This guide.",
   intel: "Every project with its agents, automations, repositories and CI.",
   review: "Senior engineering reviews of the repositories, with recommendations you can hand to Claude.",
   repos: "Each repository's CI, pull requests and recent pushes.",
   activity: "A timeline of commits, CI runs, agent runs and catalog changes.",
+  production: "Is Atlas healthy, which workflows are failing, incidents and the emergency stop, and are the websites up.",
+  cloud: "The Oracle Cloud worker: is it running, its jobs, the agents that run there, AI spend and safety.",
   "intel-api": "Claude spend against its budget and GitHub requests against the hourly limit.",
   settings: "Connect GitHub, website sync and n8n.",
   preferences: "Time zone, map navigation, performance and other personal settings.",
@@ -83,7 +83,8 @@ export interface Operation { coordinator: string; leads: GuideLead[]; withSkills
 /** The role whose lead coordinates the others: goals into plans, the registry and new-agent proposals. */
 export const COORDINATOR_ROLE = "agent-operations-lead";
 
-const isSkill = (a: Pick<Agent, "framework">) => /\bagent skill$/i.test(a.framework.trim());
+/** A skill is one ESSENTIAL_ROLES lists (SKILL_OF), or one whose manifest calls it an agent skill. */
+const isSkill = (a: Pick<Agent, "id" | "framework">) => isRoleSkill(a) || /\bagent skill$/i.test(a.framework.trim());
 
 /** How the operation is organized, read from the catalog: the coordinator, one lead per role, the
  *  skills that run inside a lead's run, the automations each lead owns and the helpers in each role. */
@@ -108,7 +109,7 @@ export function operation(agents: Agent[]): Operation {
     coordinator: leads.find((l) => l.roleId === COORDINATOR_ROLE)?.lead ?? "the Atlas Operations Lead",
     leads,
     withSkills: leads.filter((l) => l.skills > 0).map((l) => l.lead),
-    agents: directoryItems(agents, "agents").length,
+    agents: professionalAgents(agents).length,
     automations: directoryItems(agents, "automations").length,
     orphans: owns.orphans.length,
   };

@@ -12,8 +12,8 @@ import { isTauri } from "./lib/env";
 import { applyGithubEvent } from "./live/apply";
 import { liveFeedOn, onLiveEvents } from "./live/feed";
 
-export type View = "overview" | "command-center" | "career-studio" | "workflows" | "tasks" | "business" | "agents" | "automations" | "repos" | "map" | "projects" | "grid" | "activity" | "intel" | "review" | "usage" | "api-costs" | "api-github" | "intel-api" | "settings" | "preferences" | "guide" | "life-strategy" | "explorer" | "studio";
-const VIEWS: View[] = ["overview", "command-center", "career-studio", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio"];
+export type View = "overview" | "workflows" | "tasks" | "business" | "agents" | "automations" | "repos" | "map" | "projects" | "grid" | "activity" | "intel" | "review" | "usage" | "api-costs" | "api-github" | "intel-api" | "settings" | "preferences" | "guide" | "life-strategy" | "explorer" | "studio" | "cloud" | "production";
+const VIEWS: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud", "production"];
 export type Selection = { kind: "agent"; id: string } | { kind: "repo"; id: string } | { kind: "project"; id: string } | { kind: "service"; id: string } | null;
 
 export interface Settings {
@@ -23,9 +23,17 @@ export interface Settings {
   /** GitHub accounts whose repositories are discovered even without a manifest. */
   owners: string[];
   includeForks: boolean;
+  /** The page Atlas opens on: Mission Control (the default) or the 3D map. */
+  startOn: StartOn;
 }
 
-const DEFAULT_SETTINGS: Settings = { refreshMinutes: 30, refreshOnLaunch: true, showMapLabels: true, owners: ["khaneilcampbell"], includeForks: false };
+export type StartOn = "mission" | "map";
+const DEFAULT_SETTINGS: Settings = { refreshMinutes: 30, refreshOnLaunch: true, showMapLabels: true, owners: ["khaneilcampbell"], includeForks: false, startOn: "mission" };
+
+/** The view Atlas opens on. Anything unknown in an old saved setting opens Mission Control. */
+export function startView(startOn: unknown): View {
+  return startOn === "map" ? "map" : "overview";
+}
 
 export interface Filters {
   query: string;
@@ -108,8 +116,8 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   // Cataloged repositories GitHub has confirmed no longer exist, with when that was seen.
   const [deleted, setDeleted] = useState<Record<string, string>>(() => load("deletedRepos", {}));
-  // The map is the landing view on every launch.
-  const [view, setViewState] = useState<View>("map");
+  // Mission Control is the landing view on every launch, unless Settings says to start on the map.
+  const [view, setViewState] = useState<View>(() => startView(settings.startOn));
   const [selection, select] = useState<Selection>(null);
   const [filters, setFiltersState] = useState<Filters>(EMPTY_FILTERS);
   const inflight = useRef(false);

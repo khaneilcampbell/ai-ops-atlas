@@ -103,6 +103,10 @@ describe("keys and status", () => {
     expect(agentFor(req(KEY), ENV.ATLAS_DATA_KEYS)).toBeNull();
   });
 
+  it("keeps the cloud worker's status to Khaneil", async () => {
+    expect((await agent("GET", "runtime")).status).toBe(403);
+  });
+
   it("refuses agents without a valid key", async () => {
     expect((await agent("GET", "context?q=x", undefined, {}, "wrong".repeat(10))).status).toBe(401);
   });
@@ -239,6 +243,7 @@ describe("the Mac app's read-only overview", () => {
     expect(appReadRoute("memory/search")).toBe("memory/search");
     expect(appReadRoute("memory/intake")).toBe("memory/intake");
     expect(appReadRoute("revenue")).toBe("commerce-payments");
+    expect(appReadRoute("runtime")).toBe("runtime");
     for (const bad of ["", "records/tasks", "memory/agents/", "memory/agents/../x", "memory/agents/A B", "memory/agents/x/y", "approvals", "constructor", "toString", "memory/intake/x/decide", "memory/prepare", "commerce-payments/reconcile"])
       expect(appReadRoute(bad), bad).toBeNull();
     const req = new Request(`${BASE}/api/hooks/app/records/tasks`, { headers: { authorization: `Bearer ${SYNC}` } });

@@ -9,6 +9,8 @@
 //   POST report     {worker_id, job_id, execution_id, status, summary, findings, report_markdown?, resources?}
 //   POST infer      {worker_id, job_id, task_key, call, sources, prior, live}  one model call for a crew task
 //                   (research.product_intelligence, ATLAS-INTEL-001), run by the site through the gateway (crew.ts)
+//   POST infer      {worker_id, job_id, live}  for engineering.repo_health: the site reads GitHub and asks
+//                   Claude once (repoHealth.ts); the worker gets the checked facts and assessment back
 //
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.
@@ -26,13 +28,14 @@ import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol
 import { MISSION_COORDINATOR } from "../../src/missions/types";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
+import { REPO_HEALTH_WORK, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
 import { executionTool, toolEnabled } from "../../src/realWorld/tools";
 import { checkUrl } from "../../src/realWorld/urlGuard";
 import type { MissionPlan } from "../../src/missions/types";
 
-export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & FirecrawlEnv & {
+export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & Partial<RepoHealthEnv> & FirecrawlEnv & {
   ATLAS_CREW_RUNTIME?: string;
   /** Emergency switch for browser jobs on the worker: "on" or none are handed out. */
   EXECUTION_BROWSER?: string;
@@ -49,6 +52,10 @@ export interface RuntimeSeams extends Seams {
   extract?: typeof extractPages;
   /** Screenshot filing; tests replace it. */
   fileImage?: (env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, base64: string) => Promise<string | null>;
+  /** GitHub and Anthropic for Samuel's repository health job; tests replace them. */
+  repoHealth?: RepoHealthDeps;
+  /** What the job's model calls cost, from the gateway's log; tests replace it. */
+  spend?: (env: RuntimeApiEnv, job: JobRow) => Promise<number>;
 }
 
 // Reports may carry one small JPEG screenshot (browser checks); a crew call carries up to 8 public pages
@@ -112,6 +119,10 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
         return await withDeps(env, seams, async (d) => {
           const job = await heldJob(d.db, short(b.job_id, 40), workerId, now());
           if (!job) return reply(409, { message: "This worker holds no current claim on that job." });
+          if (job.work === REPO_HEALTH_WORK) {
+            const r = await repoHealthInfer(env as RepoHealthEnv, job, b.live, seams.repoHealth, now());
+            return reply(r.status, r.body);
+          }
           if (!CREW_WORKS.includes(job.work)) return reply(409, { message: `This job is ${job.work}; it makes no crew calls.` });
           const records = job.work === OPS_CREW_WORK ? () => opsRecords(env, seams, d.db, now()) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
@@ -138,6 +149,7 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
     if (job.work === "research.public_extract" || job.work === "qa.browser_verify") return reply(200, await executionContext(env, seams, d.db, job, now));
     if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env, job, now));
+    if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
     return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) });
   });
@@ -192,6 +204,13 @@ async function opsRecords(env: RuntimeApiEnv, seams: RuntimeSeams, db: Db, now: 
   return { health, data, missions, open_tasks: tasks, runtime };
 }
 
+/** Live spend the gateway recorded for this job's run (sum of finished calls). */
+async function runSpend(env: RuntimeApiEnv, job: JobRow): Promise<number> {
+  if (!env.LIVE) return 0;
+  const row = (await env.LIVE.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM intelligence_log WHERE live = 1 AND agent = ? AND run_id = ? AND state IN ('done', 'failed')").bind(job.agent_id, runIdOf(job)).all<{ usd: number }>()).results[0];
+  return Math.round(Number(row?.usd ?? 0) * 1_000_000) / 1_000_000;
+}
+
 async function fileReport(env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, markdown: string): Promise<string | null> {
   if (!env.LIVE) return null;
   const e = job.envelope;
@@ -234,7 +253,9 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       idempotency_key: e.idempotency_key,
       nonce: e.nonce,
       execution_id: executionId,
-      cost_usd: 0, // runtime jobs use only free-tier models through the site's gateway, which records each call
+      // Free-tier jobs cost $0. Claude calls (repository health) are priced from the gateway's own log for this
+      // run, never from the worker's word.
+      cost_usd: job.work === REPO_HEALTH_WORK ? await (seams.spend ?? runSpend)(env, job).catch(() => 0) : 0,
       model_calls: Math.max(0, Math.min(10, Math.floor(Number(b.model_calls) || 0))),
       sent_at: new Date(now).toISOString(),
     };
@@ -260,7 +281,7 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
         if (shotId) evidence.push({ kind: "file", ref: shotId, title: `Screenshot sha256 ${actual.slice(0, 16)}` });
       } else findings.push("The screenshot didn't match the hash the worker reported, so it wasn't filed.");
     }
-    const ack = await receiveMessage(d, { ...base, message_id: `rt-ack-${job.id}`, message_type: "task_acknowledgment", status: "acknowledged", summary: `Claimed by cloud worker ${workerId}.`, findings: [], deliverable_ids: [], evidence_refs: [] }, { role: "agent" });
+    const ack = await receiveMessage(d, { ...base, cost_usd: 0, model_calls: 0, message_id: `rt-ack-${job.id}`, message_type: "task_acknowledgment", status: "acknowledged", summary: `Claimed by cloud worker ${workerId}.`, findings: [], deliverable_ids: [], evidence_refs: [] }, { role: "agent" });
     const out = await receiveMessage(
       d,
       completed

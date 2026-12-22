@@ -144,7 +144,7 @@ export interface AgentIntelligence {
  * The six pilot agents (Khaneil's brief, 2026-12-08; minimal OpenAI usage, 2026-12-15). Claude is first
  * for every agent that has a Claude share, so GPT runs only as a fallback or when a validation run asks
  * for the other provider. OpenAI shares add up to $3.50 under the $4 Atlas stop and the $5 platform
- * limit. Anthropic shares add up to $2.25, under the gateway's $2.50 share of Benjaire's $5 workspace.
+ * limit. Anthropic shares add up to $2.50, the gateway's $2.50 share of Benjaire's $5 workspace.
  */
 export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-executive": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.5, openai: 1 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
@@ -153,6 +153,9 @@ export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "development-hub-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
+  // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
+  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request); plans nothing himself." },
+  "repo-intelligence": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 2, frontier: false, note: "Samuel: repository health from GitHub facts, on the Oracle Cloud worker; never changes a repository." },
 };
 
 /** Total the pilot agents may spend with a provider each month. */

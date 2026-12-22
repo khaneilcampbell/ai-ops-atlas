@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud", "production"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
@@ -12,7 +12,7 @@ describe("sidebar sections", () => {
       ["Agents", ["Agents"]],
       ["Auto", ["Automations"]],
       ["Tasks", ["Tasks"]],
-      ["Intel", ["Explorer", "Overview", "Intelligence", "Engineering Review", "Repositories", "Activity", "API"]],
+      ["Intel", ["Explorer", "Overview", "Intelligence", "Engineering Review", "Production", "Repositories", "Cloud", "Activity", "API"]],
       ["Grid", ["Grid"]],
       ["Settings", ["Connections", "Preferences", "Atlas Studio"]],
     ]);
@@ -29,6 +29,14 @@ describe("sidebar sections", () => {
     expect(sectionOf("tasks").id).toBe("tasks");
     expect(sectionOf("activity").id).toBe("intel");
     expect(tabOf("workflows")).toBe("overview");
+  });
+
+  it("keeps Mission to one page; the deleted Command Center and Career Studio pages are gone (2026-12-21)", () => {
+    expect(SECTIONS.find((s) => s.id === "overview")!.tabs.map((t) => t.view)).toEqual(["overview"]);
+    const placed = SECTIONS.flatMap((s) => s.tabs.map((t) => t.view as string));
+    expect(placed).not.toContain("command-center");
+    expect(placed).not.toContain("career-studio");
+    expect(sectionOf("command-center" as View).id).toBe("map");
   });
 
   it("maps the old standalone entries to their new parent", () => {

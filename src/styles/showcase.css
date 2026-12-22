@@ -1,5 +1,11 @@
 /* Atlas Showcase, layout A "Guided tour" (2026-12-18). Read-only, full screen, Atlas tokens only. */
 .showcase-open { gap: 6px; }
+/* The header has no room for the word until the widest screens: the CI pill ran past the right edge
+   at 1728 and 1024 once Showcase was added (header.visual.ts). The icon keeps its title and label. */
+@media (max-width: 1800px) {
+  .showcase-open { padding: 6px 9px; }
+  .showcase-open-long { display: none; }
+}
 .showcase { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: radial-gradient(ellipse at 60% 90%, var(--forest-600) 0, var(--forest-800) 55%, var(--forest-900) 100%); color: var(--on-dark); font-family: var(--sans); }
 .showcase-bar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--forest-line); background: var(--forest-900); }
 .showcase-brand { font: 600 var(--text-2xl) var(--serif); }

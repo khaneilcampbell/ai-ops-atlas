@@ -91,7 +91,9 @@ const GATEWAY_FULL = ["intelligence.reason", "intelligence.research", "intellige
 
 /** What each agent in a saved plan may use (Benjaire launch, Phase 8 executive plans). An agent not listed has no capabilities through Atlas. */
 export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
-  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read"],
+  // intelligence.reason (Khaneil, 2026-12-22, card "Claude Haiku fallback"): Yusuf reads an Ask Atlas
+  // request the word rules can't, one light Claude call that only names department work (server/missions/understandModel.ts).
+  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read", "intelligence.reason"],
   "benjaire-product-lab-research": [...RESEARCHER, "research.opportunity_report"],
   "benjaire-product-lab-customers": RESEARCHER,
   "benjaire-product-lab-competitors": RESEARCHER,
@@ -113,7 +115,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "atlas-engineer": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "engineering.implement_fix", "engineering.deliver_pr", "status.read"],
   "atlas-qa": ["memory.retrieve", "qa.verify_change", "status.read", "decision.record"],
   // Phase 8 executive plans: read-only status work. None of these may change a repository through Atlas.
-  "repo-intelligence": ENGINEERING_READ,
+  // Samuel on the Oracle Cloud worker (Khaneil's card 2026-12-21, "Claude, a few cents a run"): one Claude call
+  // a report through the gateway (ENG-REPO-001). Still no repository change, no web and no outside write.
+  "repo-intelligence": [...ENGINEERING_READ, "intelligence.reason"],
   "atlas-ci": ENGINEERING_READ,
   // OPS-001 flagship (Khaneil, 2026-12-18, Operation Atlas Professional Launch): one model call and a report back
   // for the synthetic incident steps. Still no web, no repository change and no outside write.

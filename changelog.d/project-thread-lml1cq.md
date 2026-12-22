@@ -1,0 +1,1 @@
+- 2026-12-19 · Business data counts now fail loudly instead of silently saving nothing, and a convergence ledger and backlog for Operation Atlas Genesis (#777)

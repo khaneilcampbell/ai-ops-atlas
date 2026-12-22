@@ -1,0 +1,1 @@
+- 2026-12-21 · New views in Settings > Atlas Studio: Executive, Operator and Engineer each show a shorter left pane and open on their own page; everything else is one tap away under All. Classic stays the default, and permissions never change with a view (#800)

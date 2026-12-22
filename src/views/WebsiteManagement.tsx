@@ -3,7 +3,7 @@ import { PropertyDashboard } from "../components/PropertyDashboard";
 import { PROPERTIES } from "../properties/registry";
 import { usePropertyIncidents } from "../properties/state";
 
-/** Mission Control's website management: one live dashboard per site Atlas watches. */
+/** Intel → Production's website management: one live dashboard per site Atlas watches. */
 export function WebsiteManagement() {
   const { open } = usePropertyIncidents();
   return (

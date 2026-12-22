@@ -39,6 +39,9 @@ const strList = (v: unknown, max: number, len = 300) =>
   v.every((x) => typeof x === "string" && x.length > 0 && x.length <= len);
 
 /** Strict shape check. Unknown fields, wrong types and oversized values are refused, never repaired. */
+/** Same rule as the database's missions_template_check (migration 0025): PRODUCT-INTEL-001, OPS-CREW-001, ENG-REPO-001. */
+export const TEMPLATE_CODE = /^[A-Z]+(-[A-Z]+)*-\d{3}$/;
+
 export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
   const problems: string[] = [];
   if (!isObj(raw))
@@ -64,7 +67,7 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
     problems.push("Unknown plan schema.");
   if (
     raw.template !== null &&
-    (typeof raw.template !== "string" || !/^[A-Z]+-\d{3}$/.test(raw.template))
+    (typeof raw.template !== "string" || !TEMPLATE_CODE.test(raw.template))
   )
     problems.push("Bad template id.");
   if (

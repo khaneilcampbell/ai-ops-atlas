@@ -17,7 +17,8 @@ import "../styles/command-brief.css";
  * one a button to the screen that holds the detail. Read-only, from records already on this device
  * (Task Center, workflow runs, approvals, agent alerts, business goals); no polling, no model calls.
  */
-export function CommandBrief({ attention }: { attention: number }) {
+/** `inBriefing`: drawn inside Today's briefing (design v2, Dec 21), without its own card or heading. */
+export function CommandBrief({ attention, inBriefing = false }: { attention: number; inBriefing?: boolean }) {
   const { setView } = useAtlas();
   const tasks = useTasks();
   const runs = useRuns();
@@ -51,11 +52,13 @@ export function CommandBrief({ attention }: { attention: number }) {
   }, [tasks, runs, ledgers, business, attention, proposals, alerts]);
 
   return (
-    <section className="card command-brief" aria-label="Command brief">
-      <div className="card-head">
-        <h2 className="grow">Command brief</h2>
-        <span className="muted small">From Task Center, workflow runs, alerts and business records on this device</span>
-      </div>
+    <section className={inBriefing ? "command-brief in-briefing" : "card command-brief"} aria-label="Command brief">
+      {!inBriefing && (
+        <div className="card-head">
+          <h2 className="grow">Command brief</h2>
+          <span className="muted small">From Task Center, workflow runs, alerts and business records on this device</span>
+        </div>
+      )}
       <ul>
         {lines.map((l) => (
           <BriefRow key={l.key} l={l} go={() => setView(l.target)} />

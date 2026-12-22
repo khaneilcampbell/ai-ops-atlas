@@ -1,6 +1,6 @@
 import { parseFactCheck, type MissionMessage, type MessageType } from "../missions/protocol";
 import { classifyError } from "./policy";
-import type { TelemetryEvent, TelemetryKind, VerificationStatus } from "./types";
+import type { ErrorClass, TelemetryEvent, TelemetryKind, VerificationStatus } from "./types";
 
 // Where telemetry comes from: records Atlas already keeps. Each function reads ids, counts and
 // statuses from one record and nothing else, so a model's words never reach an event.
@@ -93,5 +93,59 @@ export function fromGatewayCall(
     errorClass: r.outcome === "failed" ? classifyError(r.error ?? "unknown") : "none",
     retrieval: r.memoryIds.length ? { mode: "memory", items: r.memoryIds.length } : undefined,
     dryRun: !row.live,
+  };
+}
+
+/** What the Gemini adapter (server/intelligence/gemini.ts infer) answered, as far as telemetry needs it. */
+export interface GeminiOutcome {
+  status: "done" | "denied" | "deferred" | "duplicate" | "expired" | "failed" | "dry_run";
+  model?: string;
+  usage?: { inputTokens: number; outputTokens: number; requests: number };
+  evidence?: unknown[];
+  unsupportedCitations?: unknown[];
+}
+
+const GEMINI_ERROR: Record<Exclude<GeminiOutcome["status"], "done" | "duplicate" | "dry_run">, ErrorClass> = {
+  denied: "policy",
+  deferred: "budget",
+  expired: "timeout",
+  failed: "provider",
+};
+
+/**
+ * One generation per Gemini request, on the run id (the mission task or n8n execution the call
+ * belongs to). A duplicate answer is the same request asked again, so it makes no second
+ * observation (null). Cost is $0 by policy (free tier); deferrals are quota, not failures.
+ */
+export function fromGeminiAnswer(
+  r: { agent: string; runId: string; call: number; missionType: string; slot: string; live: boolean },
+  out: GeminiOutcome,
+  startedAt: number,
+  endedAt: number,
+  links?: { traceId: string; spanId: string }[],
+): TelemetryEvent | null {
+  if (out.status === "duplicate") return null;
+  const done = out.status === "done";
+  return {
+    kind: "inference",
+    correlationId: r.runId,
+    stepKey: `gemini:${r.call}`,
+    at: new Date(endedAt).toISOString(),
+    durationMs: endedAt >= startedAt ? endedAt - startedAt : undefined,
+    status: done || out.status === "dry_run" ? "ok" : out.status === "deferred" ? "pending" : "error",
+    label: `gemini/${r.missionType}/${r.slot}`,
+    agentId: r.agent,
+    provider: "gemini",
+    model: out.model,
+    inputTokens: done ? out.usage?.inputTokens : undefined,
+    outputTokens: done ? out.usage?.outputTokens : undefined,
+    costUsd: done ? 0 : undefined,
+    costKind: done ? "free_tier" : undefined,
+    retries: done && out.usage ? Math.max(0, out.usage.requests - 1) : undefined,
+    errorClass: out.status === "done" || out.status === "dry_run" ? "none" : GEMINI_ERROR[out.status],
+    retrieval: done && out.evidence?.length ? { mode: "gemini-context", items: out.evidence.length } : undefined,
+    verification: done ? (out.unsupportedCitations?.length ? "failed" : "unverified") : undefined,
+    dryRun: !r.live || out.status === "dry_run",
+    links,
   };
 }

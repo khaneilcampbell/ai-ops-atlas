@@ -10,6 +10,7 @@ import { EXECUTIVE_OWNER, MISSION_COORDINATOR, MISSION_STATE_LABEL } from "../..
 import { useAtlas } from "../../state";
 import { taskService } from "../../tasks/store";
 import { KHANEIL } from "../../tasks/types";
+import { missionWord } from "../../commandCenter/statusWord";
 
 // Strategy meetings in the Intelligence Core: set one up, see exactly who takes part and what it may
 // cost, call it as a dry-run mission, and follow the Strategy Center's real state. The meeting runs
@@ -38,8 +39,8 @@ function Room({ room }: { room: StrategyRoom }) {
         <b className="selectable">
           {room.code} · {room.meeting.label}
         </b>
-        <span className="icore-exec-state">
-          {MISSION_STATE_LABEL[room.state]}
+        <span className="icore-exec-state" title={`Exact state: ${MISSION_STATE_LABEL[room.state]}`}>
+          {missionWord(room.state).label}
           {room.dryRun ? " · Dry run" : ""}
         </span>
       </header>

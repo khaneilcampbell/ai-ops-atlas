@@ -1,0 +1,43 @@
+/* Intel → Cloud (src/views/cloud/CloudView.tsx). Shares the card's .cloud-answers, .cloud-bars and .cloud-badge (app.css). */
+.cloud-page .page-head { align-items: center; gap: 12px; }
+.cloud-answers-4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0 0 14px; }
+.cloud-answers-4 > div { padding: 12px 14px; border-radius: var(--radius); }
+.cloud-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.cloud-page > .card { margin-bottom: 14px; }
+.cloud-page .cloud-bars > div { grid-template-columns: 64px minmax(0, 1fr) 130px; }
+.cloud-sub { font-size: var(--text-sm); font-weight: 600; margin: 14px 0 6px; color: var(--ink-2); }
+.cloud-chart { display: flex; align-items: flex-end; gap: 3px; height: 72px; padding-bottom: 16px; position: relative; }
+.cloud-chart > span { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; }
+.cloud-chart > span > i { display: block; width: 100%; background: var(--good); border-radius: 2px 2px 0 0; opacity: 0.75; }
+.cloud-chart > span[data-gap] { border-bottom: 2px dotted var(--sage-200); }
+.cloud-chart em { position: absolute; top: 100%; left: 0; font-style: normal; font-size: 10px; color: var(--ink-3); white-space: nowrap; }
+.cloud-empty { margin: 4px 0 8px; }
+.cloud-table th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: var(--text-sm); }
+.cloud-table td, .cloud-table th { padding: 8px 20px 8px 0; vertical-align: top; }
+.cloud-table td:first-child, .cloud-table th:first-child { padding-left: 20px; }
+.cloud-agent { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.cloud-scroll { overflow-x: auto; }
+.cloud-state { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--text-sm); background: var(--sage-200); }
+.cloud-state[data-tone="good"] { color: var(--good); }
+.cloud-state[data-tone="bad"] { color: var(--bad); }
+.cloud-error { display: block; margin-top: 2px; }
+.cloud-facts { list-style: none; margin: 0; padding: 0 20px 6px; }
+.cloud-facts li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--sage-200); }
+.cloud-facts li:first-child { border-top: 0; }
+.cloud-facts li > span:last-child { text-align: right; }
+@media (max-width: 640px) {
+  .cloud-grid { grid-template-columns: 1fr; }
+  .cloud-page .cloud-bars > div { grid-template-columns: 56px minmax(0, 1fr) 110px; }
+  .cloud-facts li { flex-direction: column; gap: 2px; }
+  .cloud-facts li > span:last-child { text-align: left; }
+  /* Tables become one block per row on a phone, each value under its column name. */
+  .cloud-stack thead { display: none; }
+  .cloud-stack, .cloud-stack tbody, .cloud-stack tr, .cloud-stack td { display: block; width: 100%; }
+  table.table.cloud-stack { min-width: 0; }
+  .cloud-stack tr { padding: 10px 20px; border-top: 1px solid var(--sage-200); }
+  .cloud-stack td, .cloud-stack td:first-child { padding: 2px 0; }
+  .cloud-stack td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; border-bottom: 0; }
+  .cloud-stack td[data-label] > span { text-align: right; }
+  .cloud-stack td[data-label]::before { content: attr(data-label); color: var(--ink-3); font-size: var(--text-sm); flex: none; }
+  .cloud-stack td:first-child { font-weight: 600; }
+}

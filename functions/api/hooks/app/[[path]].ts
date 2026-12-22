@@ -11,6 +11,7 @@ import { libraryChangeForApp, type OutputsEnv } from "../../../../server/outputs
 //   GET  /api/hooks/app/memory/center | memory/agents/<id> | memory/ask?q=
 //                                                 the Memory center, one agent's memory, Ask Memory
 //   GET  /api/hooks/app/revenue?since=&until=     Stripe-verified revenue totals
+//   GET  /api/hooks/app/runtime                   the Oracle Cloud worker's heartbeats and job counts
 //   GET  /api/hooks/app/missions[/<id>]           the missions overview, or one mission
 //   GET  /api/hooks/app/missions/learning | decisions[/<id>]   lessons, decisions (read only)
 //   POST /api/hooks/app/missions[/...]            create, check now, start, pause, resume, cancel,

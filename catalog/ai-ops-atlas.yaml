@@ -103,9 +103,9 @@ agents:
     purpose: Reads one selected repository from GitHub (read-only) and asks Claude for a structured health report with verified facts kept separate from AI recommendations.
     framework: Claude API (Messages, structured output)
     model: claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep
-    runtime: Inside the desktop app (Rust side)
+    runtime: Inside the desktop app (Rust side), and on the Oracle Cloud worker for ENG-REPO-001 (the site reads GitHub and calls Claude; no Mac needed)
     status: idle
-    trigger: Manual from a repository's panel; optional schedule, off by default
+    trigger: Manual from a repository's panel; or the ENG-REPO-001 mission (Repository health report), started by Khaneil; schedules off by default
     source: src-tauri/src/intel/mod.rs
     observe:
       atlas_intel: true
@@ -115,9 +115,12 @@ agents:
         event: Insights & Reporting on the Atlas Command Center mission screen. The mission's report is written by the Atlas System Health Check workflow's capped Claude step, not by this agent's own runs
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Repository Intelligence Analyst became Repository Intelligence Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-21
+        event: "Khaneil's card \"Claude, a few cents a run\": Samuel can run on the Oracle Cloud worker through the ENG-REPO-001 mission. The site reads one public repository with its read-only GitHub key and makes one Claude call through the intelligence gateway ($0.25 a month share, 2 runs a day). Not run live yet"
     permissions:
       - 'GitHub REST API: GET only, allowlisted paths, the selected repository only'
       - Anthropic Messages API (key in the macOS Keychain)
+      - "Cloud worker (ENG-REPO-001): GitHub reads by the site's read-only key, public repositories of khaneilcampbell only; one Claude call a run through the intelligence gateway (grant intelligence.reason)"
       - Reads and writes JSON files in the app data folder
     registry:
       identity:
@@ -621,12 +624,12 @@ agents:
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
     status: active
-    trigger: 'Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes'
+    trigger: 'Goal from Khaneil in Mission Control; open missions are re-checked every 15 minutes by the atlas-mission-heartbeat Worker. the n8n Atlas · Executive Schedule workflow is switched off and does not run'
     source: server/executive/engine.ts
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps its run history since Dec 7)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (draft, not published in n8n as of 2026-12-19; reconciles every 30 minutes only when published)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
@@ -682,6 +685,8 @@ agents:
         event: "At Khaneil's ask (\"finish what's missing\", picked \"Stripe sales, read-only\"): mission steps now see real Stripe-verified sales (counts and totals only, no buyer details) and each agent's own record from earlier missions (average score and reviewers' send-back reasons) next to what Atlas has learned. n8n Mission Orchestrator published b6332dd9 (pinned test 3461); rollback 134fcff4. Read-only, no new grant"
       - at: 2026-12-18
         event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator version ce4dc6ca adds the four IT Ops routes; Khaneil approved and it was published 2026-12-18 04:08 UTC (rollback 70b7c176)'
+      - at: 2026-12-19
+        event: "Checked in n8n (ATLAS-AUDIT-001): Atlas · Executive Schedule is an unpublished draft, not published as the trigger said; trigger and link label corrected. Nothing was published or changed in n8n"
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
@@ -1565,9 +1570,9 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
+    trigger: 'Published n8n workflow: daily at 9pm New York (every agent reports), or run by hand, or Run now in Atlas (signed start), or by itself after a push to main that changes an agent (Library agent refresh)'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-12-10T22:28:51Z
+    last_run: 2026-12-21T02:00:31Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
@@ -1585,9 +1590,13 @@ agents:
         event: 'From about 07:00 UTC Atlas refused every run batch that named a goal (HTTP 400, a goal lookup sent its codes in a format the live database driver could not read). The workflow stayed green, so runs stopped reaching the Agents and Operational Intelligence views. Incident: docs/operations/incidents/2026-12-07-run-recorder.md'
       - at: 2026-12-10
         event: 'Fixed and backfilled (PR #687). Hand run 2915 recorded 930 missed runs from Dec 7 to Dec 10 in 11 batches, none refused, no duplicates. Khaneil approved adding Stop If Atlas Refused after Append Run Log, so a refused batch now fails the run and the error workflow alerts; published n8n version 0f2bfd81'
+      - at: 2026-12-21
+        event: 'Checked in n8n: since Dec 15 it runs once a day at 9pm New York (runs 3379 to 3611, all succeeded), so the trigger now says so. Library agent refresh added at Khaneil''s request: a push to main that changes an agent starts this workflow through its signed Atlas Start, so the agents'' Library files are rebuilt right away (docs/agent-work-report-standard.md §4). It reuses the mission heartbeat key ATLAS_MISSION_TICK_TOKEN at Khaneil''s ask, so no new secret; not proven live until the first merge that changes an agent'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn
+      - label: 'GitHub workflow: Library agent refresh (after a push to main that changes an agent, asks Atlas to start this workflow now)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/library-agent-refresh.yml
       - label: Self-reports sheet
         url: https://docs.google.com/spreadsheets/d/1IJPNjdqPJ2OLhHZ_HI-pgai2dtPplq9oCx1Qw3DlR4s/edit
     permissions:
@@ -2219,6 +2228,8 @@ agents:
         event: "Skills Engine, at Khaneil's request (Claude only): the n8n Skill Runner draft (unpublished, run by hand only) runs her deep-research skill on Claude through the intelligence gateway, within a $1.25 a month share. Not run yet: it waits on its two Atlas keys and Claude being switched on"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Market Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Intelligence Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
     links:
       - label: n8n workflow draft (Atlas · Skill Runner, unpublished)
         url: https://khancam15.app.n8n.cloud/workflow/mA8Z82Yor3gnRSVK

@@ -1,0 +1,1 @@
+- 2026-12-20 · Andre, Eleanor and Grace finished the free 24-question Gemini exam: all three pass the certification rules (A+) and now wait for your review before anything counts (#780)

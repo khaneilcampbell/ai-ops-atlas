@@ -1,0 +1,102 @@
+/* Needs you: header button, drawer and cards (design v2, 2026-12-21). Tokens only. */
+
+.needs-open {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 5px 4px 14px; border-radius: var(--radius-pill);
+  border: 1px solid var(--gold); background: none; color: var(--gold); font: inherit; font-size: 12.5px; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+.needs-open.waiting { background: var(--gold); color: var(--forest-900); box-shadow: 0 0 0 3px var(--gold-ring); }
+.needs-open:hover { filter: brightness(1.06); }
+.needs-open-icon { display: none; }
+/* The header is full at these widths (header.visual.ts): "Needs" with the count between 1601 and
+   1800 px, where the sync text shows; the icon and count alone on small screens, like Ask and Showcase. */
+@media (min-width: 1601px) and (max-width: 1800px) { .needs-open-long { display: none; } }
+@media (max-width: 1100px) {
+  .needs-open { padding-left: 9px; gap: 5px; }
+  .needs-open-label { display: none; }
+  .needs-open-icon { display: inline-block; }
+}
+.needs-count {
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill); display: inline-grid; place-items: center;
+  background: var(--forest-800); color: var(--gold); font-size: 11.5px; font-variant-numeric: tabular-nums;
+}
+
+.needs-scrim { z-index: 39; }
+.needs-panel {
+  position: fixed; top: 64px; right: 0; bottom: 0; width: min(560px, 94vw); z-index: 40;
+  background: var(--sage-50); color: var(--ink); box-shadow: -12px 0 40px rgba(22, 33, 26, 0.22);
+  display: flex; flex-direction: column; animation: slide 0.18s ease;
+}
+.needs-panel.phone { top: 0; width: 100vw; bottom: calc(64px + env(safe-area-inset-bottom)); }
+
+.needs-head { padding: var(--space-12) var(--space-14) var(--space-8); border-bottom: 1px solid var(--sage-200); }
+.needs-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.needs-eyebrow { font-size: var(--text-2xs); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--gold-deep); }
+.needs-title { font-family: var(--serif); font-weight: 500; font-size: var(--text-6xl); margin: 4px 0 0; line-height: 1.15; }
+.needs-sub { margin: 6px 0 var(--space-8); color: var(--ink-2); font-size: var(--text-md); }
+.needs-filters { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.needs-filters button {
+  border: 1px solid var(--sage-300); background: var(--white); color: var(--ink); border-radius: var(--radius-pill);
+  padding: 6px 14px; font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.needs-filters button span { color: var(--ink-3); margin-left: 2px; }
+.needs-filters button.on { background: var(--forest-800); color: var(--on-dark); border-color: var(--forest-800); }
+.needs-filters button.on span { color: var(--on-dark-2); }
+
+.needs-body { flex: 1; overflow-y: auto; padding: var(--space-4) var(--space-14) var(--space-12); }
+.needs-group h3 {
+  margin: var(--space-12) 0 var(--space-6); font-size: var(--text-2xs); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-2); font-weight: 700; font-family: var(--sans);
+}
+.needs-empty { display: grid; justify-items: center; gap: var(--space-2); text-align: center; color: var(--ink-2); padding: var(--space-20) var(--space-8); }
+.needs-empty svg { color: var(--good); }
+
+.needs-card {
+  background: var(--white); border: 1px solid var(--sage-200); border-radius: var(--radius); padding: var(--space-9) var(--space-10);
+  margin-bottom: var(--space-6); box-shadow: 0 1px 2px rgba(22, 33, 26, 0.05);
+}
+.needs-card.leaves { border-left: 3px solid var(--gold); }
+.needs-card-top { display: flex; gap: var(--space-7); align-items: flex-start; }
+.needs-avatar-blank {
+  width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sage-100); color: var(--forest-700);
+}
+.needs-card-text { flex: 1; min-width: 0; }
+.needs-card-title { display: flex; justify-content: space-between; gap: var(--space-3); align-items: baseline; }
+.needs-card-title b { font-size: var(--text-xl); }
+.needs-card-title time { color: var(--ink-3); font-size: var(--text-xs); white-space: nowrap; }
+.needs-card-text p { margin: 4px 0 0; color: var(--ink-2); font-size: var(--text-lg); line-height: 1.45; overflow-wrap: anywhere; }
+.needs-card-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-6); margin-top: var(--space-8); flex-wrap: wrap; }
+.needs-card .needs-card-foot { padding-left: calc(38px + var(--space-7)); }
+.needs-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.needs-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--radius-sm);
+  background: var(--sage-100); color: var(--ink-2); font-size: var(--text-xs);
+}
+.needs-tag.out { background: var(--gold-soft); color: var(--gold-deep); }
+.needs-actions { display: flex; gap: var(--space-2); margin-left: auto; }
+.needs-actions .btn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.needs-actions .btn.gold { background: var(--gold); border-color: var(--gold); color: var(--forest-900); }
+.needs-actions .btn.gold:hover { background: var(--gold-deep); color: var(--white); }
+.needs-msg { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--good); }
+.needs-msg.bad { color: var(--bad); }
+
+.needs-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3);
+  padding: var(--space-8) var(--space-14); border-top: 1px solid var(--sage-200); color: var(--ink-2);
+}
+.needs-foot small { min-width: 0; overflow-wrap: anywhere; }
+.needs-stop {
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--bad); background: var(--white); color: var(--bad); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+}
+.needs-stop-dot { width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 2px; }
+
+@media (max-width: 640px) {
+  .needs-head, .needs-body, .needs-foot { padding-left: var(--space-8); padding-right: var(--space-8); }
+  .needs-title { font-size: var(--text-5xl); }
+  .needs-card { padding: var(--space-8); }
+  .needs-card .needs-card-foot { padding-left: 0; }
+  .needs-actions { width: 100%; }
+  .needs-actions .btn { flex: 1; justify-content: center; }
+}

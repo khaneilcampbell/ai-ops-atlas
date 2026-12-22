@@ -132,7 +132,7 @@ async function openMac(page: Page, overviewAnswer: unknown) {
   );
   await page.addInitScript(() => {
     localStorage.clear();
-    for (const [k, v] of Object.entries({ mapMode: "2d", installHintDismissed: true, timeZone: "UTC" })) localStorage.setItem(`atlas:${k}`, JSON.stringify(v));
+    for (const [k, v] of Object.entries({ mapMode: "2d", installHintDismissed: true, timeZone: "UTC", settings: { startOn: "map" } })) localStorage.setItem(`atlas:${k}`, JSON.stringify(v));
   });
   // The Mac app waits a moment before asking for Touch ID (VaultGate), so let that timer run.
   await page.clock.install({ time: NOW });

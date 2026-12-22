@@ -1,0 +1,2 @@
+- 2026-12-22 · Ask Atlas now understands everyday wording: "Test all agents connectivity" plans a system health check instead of asking which department, and when it isn't sure it offers its best guesses as choices (#812)
+- 2026-12-22 · In the Mac app (and the web page), anything the word rules still can't read goes to Claude Haiku (about $0.001 a request, inside your Claude spend caps), which names the work so Atlas can plan it. No Touch ID prompt, since reading a request changes nothing (#812)
