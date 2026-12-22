@@ -69,6 +69,11 @@ jobs:
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Which hardening option the sandbox trips on (Dec 22 diagnosis; trimmed to the chosen one after).
+        variant: ["full", "keep-caps", "no-nnp", "unconfined-apparmor"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,9 +88,16 @@ jobs:
         run: |
           set -o pipefail
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
-          docker run --rm --read-only --tmpfs /tmp:size=192m --shm-size 128m --cap-drop ALL \
-            --security-opt no-new-privileges:true --security-opt seccomp=ops/oracle-runtime/worker/seccomp/playwright.json \
-            --security-opt apparmor=atlas-browser \
+          CAPS="--cap-drop ALL"; NNP="--security-opt no-new-privileges:true"; AA="--security-opt apparmor=atlas-browser"
+          case "${{ matrix.variant }}" in
+            keep-caps) CAPS="" ;;
+            no-nnp) NNP="" ;;
+            unconfined-apparmor) AA="--security-opt apparmor=unconfined" ;;
+          esac
+          echo "variant ${{ matrix.variant }}: $CAPS $NNP $AA"
+          docker run --rm --read-only --tmpfs /tmp:size=192m --shm-size 128m $CAPS \
+            $NNP --security-opt seccomp=ops/oracle-runtime/worker/seccomp/playwright.json \
+            $AA \
             --memory 640m --memory-swap 1g --cpus 1 --pids-limit 512 \
             atlas-runtime-browser:local sh -c 'node pilot-browser.mjs /tmp/out; s=$?; cat /tmp/out/report.md 2>/dev/null; echo "memory.peak bytes: $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)"; echo "memory.swap.peak bytes: $(cat /sys/fs/cgroup/memory.swap.peak 2>/dev/null || echo unknown)"; exit $s' | tee "$RUNNER_TEMP/container.log"
       - name: Memory peak
