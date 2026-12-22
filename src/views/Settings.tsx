@@ -88,6 +88,16 @@ export function SettingsView({ part }: { part: "connections" | "preferences" }) 
         </div>
         <div className="setting">
           <div className="grow">
+            <div className="label">Open Atlas on</div>
+            <div className="muted small">The page you see first each time Atlas opens.</div>
+          </div>
+          <select aria-label="Open Atlas on" value={settings.startOn} onChange={(e) => setSettings({ startOn: e.target.value === "map" ? "map" : "mission" })}>
+            <option value="mission">Mission Control</option>
+            <option value="map">Map</option>
+          </select>
+        </div>
+        <div className="setting">
+          <div className="grow">
             <div className="label">Refresh when the app opens</div>
             <div className="muted small">Off means the app shows cached data until you press Refresh.</div>
           </div>

@@ -1,0 +1,10 @@
+/* One calm banner for sources Atlas can't reach (components/UnreadBanner.tsx, Dec 21). Tokens only. */
+.unread-banner { display: flex; gap: 12px; align-items: flex-start; background: var(--sage-50); border: 1px solid var(--sage-300); border-left: 4px solid var(--gold); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: var(--ink-2); line-height: 1.45; margin-bottom: 14px; }
+.unread-banner b { color: var(--ink); }
+.unread-banner .grow { flex: 1; min-width: 0; }
+.unread-i { width: 26px; height: 26px; border-radius: 8px; background: var(--gold-soft); color: var(--gold-deep); display: grid; place-items: center; flex: none; font-weight: 700; font-family: var(--serif); }
+.unread-actions { display: flex; gap: 8px; margin-top: 8px; }
+.unread-act { background: var(--sage-50); border: 1px solid var(--sage-300); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.unread-act:hover { border-color: var(--gold-deep); }
+.unread-why { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; overflow-wrap: anywhere; }
+.unread-banner.compact { font-size: 12.5px; margin: 0 0 10px; }

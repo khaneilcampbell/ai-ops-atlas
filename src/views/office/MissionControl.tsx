@@ -263,10 +263,9 @@ function WallCard({ tab, onClose }: { tab: WallTab; onClose: () => void }) {
     <aside className="sc-card">
       <button className="sc-x" onClick={onClose} aria-label="Close">×</button>
       <b>{WALL_TABS.find((t) => t.tab === tab)!.label}</b>
-      <span>Live from Atlas: the Task Center, the agent registry and the Command Center's n8n mission. Nothing here starts a workflow.</span>
+      <span>Live from Atlas: the Task Center, the agent registry and the System Health Check's n8n runs. Nothing here starts a workflow.</span>
       <div className="sc-actions">
         <button onClick={() => setView("tasks")}>Open Task Center</button>
-        <button onClick={() => setView("command-center")}>Open Command Center</button>
       </div>
     </aside>
   );

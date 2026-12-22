@@ -86,8 +86,14 @@ describe("Today", () => {
     const t = buildToday(base({ goals: off, measurements: off, missions: off, decisions: off, approvals: off }));
     expect(t.goals).toBeNull();
     expect(t.results).toBeNull();
-    expect(t.answers.matters).toBe("Goals can't be read here");
-    expect(t.answers.happened).toBe("Results can't be read here");
+    // A dash, with the source named; the page's banner says why (Dec 21).
+    expect(t.answers.matters).toBe("—");
+    expect(t.answers.mattersNote).toBe("Goals not reached");
+    expect(t.answers.happened).toBe("—");
+    expect(t.answers.happenedNote).toBe("Results not reached");
+    // Never "Nothing waits for you" when the sources weren't read.
+    expect(t.answers.needs).toBe("—");
+    expect(t.answers.needsNote).toBe("Not every source was reached");
     expect(t.missing).toHaveLength(4);
   });
 

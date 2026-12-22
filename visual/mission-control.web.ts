@@ -133,6 +133,8 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await settle(page, 3);
     const mc = page.getByRole("dialog", { name: "Atlas Mission Control" });
     await expect(mc).toBeVisible();
+    // One simple box first; the modes, autonomy and limits sit behind More options (Dec 21).
+    await mc.getByRole("button", { name: /More options/ }).click();
     await mc.getByRole("tab", { name: "Research" }).click();
     await shot("1-open");
 

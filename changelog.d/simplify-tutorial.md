@@ -1,0 +1,1 @@
+- 2026-12-21 · New Tutorial in the left pane (More on iPhone): a two-minute walkthrough over the real screens of how to ask for a mission, approve it in Needs you and read the briefing. Start here now opens it too (#805)

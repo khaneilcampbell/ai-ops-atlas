@@ -1,0 +1,27 @@
+/* A tidy header (Dec 21): one status button and its menu (components/StatusMenu.tsx), and the phone
+   search button that opens the search box across the bar. Tokens only. */
+.status-menu { position: relative; flex: none; }
+.status-menu-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: var(--radius-pill); background: none; color: var(--on-dark); border: 1px solid var(--forest-line); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.status-menu-btn:hover, .status-menu-btn[aria-expanded="true"] { border-color: var(--gold); }
+.status-menu-btn .dot, .status-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sage-400); flex: none; }
+.status-menu-btn.good .dot, .status-row .dot.good { background: var(--good); }
+.status-menu-btn.warn .dot, .status-row .dot.warn { background: var(--warn); }
+.status-menu-btn.bad .dot, .status-row .dot.bad { background: var(--bad); }
+.status-menu-btn.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.status-menu-list { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 340px; max-width: calc(100vw - 16px); background: var(--sage-50); color: var(--ink); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); box-shadow: var(--glass-shadow); padding: 6px; }
+.status-row { display: flex; align-items: center; gap: 10px; padding: 10px; }
+.status-row + .status-row { border-top: 1px solid var(--sage-200); }
+.status-row .grow { flex: 1; min-width: 0; }
+.status-row b { display: block; font-size: 13.5px; font-weight: 600; }
+.status-row small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.status-glyph { width: 8px; display: grid; place-items: center; color: var(--gold-deep); font-weight: 700; font-size: 12px; flex: none; }
+.status-act { display: inline-flex; align-items: center; gap: 5px; background: var(--sage-50); color: var(--gold-deep); border: 1px solid var(--sage-300); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; }
+.status-act:hover { border-color: var(--gold-deep); }
+.status-act:disabled { opacity: 0.5; cursor: default; }
+
+.search-phone { position: relative; }
+.header:has(.search-phone.expanded) { position: relative; }
+.search-phone:not(.expanded) .search { display: none; }
+.search-phone.expanded { position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); z-index: 30; }
+.search-phone.expanded .search { width: 100%; background: var(--forest-900); }
+.search-open { color: var(--on-dark); }

@@ -11,6 +11,7 @@ import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
 import { readyMade } from "../../missions/readyMade";
+import { takeReadyMade, useReadyMadeRequest } from "../../missions/readyMadeRequest";
 import {
   canRetry,
   canRunMissions,
@@ -31,7 +32,6 @@ import {
 import {
   MISSION_AUTONOMY_LABEL,
   MISSION_LIMITS,
-  MISSION_STATE_LABEL,
   TERMINAL_MISSION_STATES,
   type DeliverableView,
   type HandoffView,
@@ -44,6 +44,8 @@ import {
 } from "../../missions/types";
 import "../../styles/executive.css";
 import "../../styles/missions.css";
+import { StatusWordChip } from "../../components/bits";
+import { missionWord } from "../../commandCenter/statusWord";
 
 // Mission Control > Organizational Missions (Phase 3). Khaneil starts a mission, approves it and
 // each gate, follows the execution graph and handoffs between departments, and accepts the report.
@@ -202,6 +204,17 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
   const ready = useMemo(() => readyMade(), []);
   const chosen = ready.find((r) => r.template === template) ?? null;
   const full = openCount >= MISSION_LIMITS.maxActiveMissions;
+  // A ready-made chip tapped under the Ask box (2026-12-21) fills the form the same way as the chip here.
+  const asked = useReadyMadeRequest();
+  useEffect(() => {
+    if (!asked) return;
+    const x = ready.find((r) => r.template === takeReadyMade());
+    if (!x) return;
+    setTemplate(x.template);
+    setObjective(x.objective);
+    setTitle(x.title);
+    setBudget(String(x.budgetUsd));
+  }, [asked, ready]);
   return (
     <form
       className="exec-form task-form"
@@ -333,7 +346,7 @@ function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; ope
           {m.code} · {m.title}
         </span>
         <span className="exec-goal-meta">
-          <span className={`chip ${tone(m.state)}`}>{MISSION_STATE_LABEL[m.state]}</span>
+          <StatusWordChip w={missionWord(m.state, m.progress.awaitingApproval)} />
           <span className="chip">{m.mode === "live" ? "Live" : "Dry run"}</span>
           {m.goalId ? (
             <span className="chip ok">Goal {goal ?? "linked (not readable here)"}</span>

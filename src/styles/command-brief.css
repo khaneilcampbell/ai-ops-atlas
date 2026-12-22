@@ -12,3 +12,6 @@
 @media (max-width: 640px) {
   .command-brief ul { grid-template-columns: minmax(0, 1fr); padding: 0 8px 10px; }
 }
+/* Inside Today's briefing (design v2, Dec 21): no card of its own, flush with the briefing. */
+.command-brief.in-briefing { margin: var(--space-4) 0 0; }
+.command-brief.in-briefing ul { padding: 0; }

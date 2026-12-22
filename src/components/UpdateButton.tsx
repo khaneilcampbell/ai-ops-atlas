@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { isTauri } from "../lib/env";
-import { useAtlas } from "../state";
 
 type InstallState = { busy: boolean; pct?: number; error?: string };
 
 /**
  * What the button says. While the download runs it shows the percentage; once the update is
- * installed it says Atlas is restarting, which lasts until the new copy's window is up and
- * this one quits (a few seconds; up to about 20 if Atlas has to fall back to a cold start).
+ * installed it says Atlas is closing. Khaneil's rule (2026-12-21): after an update Atlas quits
+ * and stays closed, and Khaneil opens it again by hand. It never reopens on its own.
  */
 export function updateLabel(state: InstallState): string {
   if (state.error) return "Update failed, retry";
   if (!state.busy) return "Update available";
   if (state.pct !== undefined && state.pct < 100) return `Updating… ${state.pct}%`;
-  return state.pct === undefined ? "Updating…" : "Updating, restarting…";
+  return state.pct === undefined ? "Updating…" : "Updated, closing…";
+}
+
+/** Quits Atlas after an installed update. Nothing relaunches it: no restart, no new copy. */
+export async function quitAfterUpdate(
+  exit: (code?: number) => Promise<void> = async (code) =>
+    (await import("@tauri-apps/plugin-process")).exit(code),
+): Promise<void> {
+  await exit(0);
 }
 
 const RECHECK_MS = 10 * 60 * 1000;
@@ -24,12 +31,11 @@ const FOCUS_GAP_MS = 60 * 1000;
 /**
  * Shown in the header once a newer build of main is published. The desktop app checks the
  * signed update feed on launch, every ten minutes and whenever the window comes back into focus; pressing the button downloads the
- * update, verifies its signature and replaces the app. The new copy opens on the same view
- * and window position and takes over the unlocked keys, so there's no Touch ID prompt.
+ * update, verifies its signature and replaces the app, then quits. Atlas stays closed until
+ * Khaneil opens it again (Khaneil's rule, 2026-12-21), so that first launch asks for Touch ID.
  * Hovering the button shows the feed's notes: the newest CHANGELOG.md entries.
  */
 export function UpdateButton() {
-  const { view, selection } = useAtlas();
   const [update, setUpdate] = useState<Update | null>(null);
   const [state, setState] = useState<InstallState>({ busy: false });
 
@@ -72,10 +78,9 @@ export function UpdateButton() {
           if (total) setState({ busy: true, pct: Math.round((done / total) * 100) });
         }
       });
-      // Installed: say so before the restart, which keeps this window up for a few seconds.
+      // Installed: say so, then quit without reopening. Khaneil opens the new version by hand.
       setState({ busy: true, pct: 100 });
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("update_relaunch", { resume: JSON.stringify({ view, selection }) });
+      await quitAfterUpdate();
     } catch (e) {
       setState({ busy: false, error: String(e) });
     }
@@ -89,7 +94,7 @@ export function UpdateButton() {
       title={
         state.error
           ? `The update failed: ${state.error}. Press to try again.`
-          : `Install version ${update.version}. Atlas reopens where you are, still unlocked.${update.body ? `\n\nWhat's new:\n${update.body}` : ""}`
+          : `Install version ${update.version}. Atlas closes once it's installed; open it again yourself.${update.body ? `\n\nWhat's new:\n${update.body}` : ""}`
       }
     >
       <span className="dot" />

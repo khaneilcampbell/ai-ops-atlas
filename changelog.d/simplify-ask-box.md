@@ -1,0 +1,1 @@
+- 2026-12-21 · Mission Control now opens with a greeting and one box: type what you want done and press Plan mission, and Atlas drafts the plan for you to send and approve. Four ready-made missions sit under it (#799)

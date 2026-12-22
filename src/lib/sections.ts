@@ -16,7 +16,9 @@ export const SECTIONS: Section[] = [
   { id: "projects", label: "Projects", icon: "layers", tabs: [{ view: "projects", label: "Projects" }] },
   // Life Strategy Center (Khaneil, 2026-12-04): life objectives, KPIs and decisions in one place.
   { id: "life", label: "Compass", icon: "compass-rose", tabs: [{ view: "life-strategy", label: "Atlas Compass" }] },
-  { id: "overview", label: "Mission", icon: "overview", tabs: [{ view: "overview", label: "Overview" }, { view: "command-center", label: "Command Center" }, { view: "career-studio", label: "Career Studio" }] },
+  // Mission is one page (Khaneil, 2026-12-21: "still overwhelming"). The Command Center and Career Studio pages were
+  // deleted at his pick; an old saved "command-center" or "career-studio" view opens the Map like any unknown view.
+  { id: "overview", label: "Mission", icon: "overview", tabs: [{ view: "overview", label: "Overview" }] },
   { id: "grid", label: "Grid", icon: "grid", tabs: [{ view: "grid", label: "Grid" }] },
   { id: "business", label: "Business", icon: "briefcase", tabs: [{ view: "business", label: "Business" }] },
   // Task Center, listed as Tasks in the left sidebar.

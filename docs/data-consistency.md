@@ -171,6 +171,7 @@ read by any browser). Writes add a change notice where noted.
 | `agent_usage` | `server/agentUsage.ts` | model spend per agent |
 | `n8n_dispatch`, `n8n_reports` | `server/n8nBridge.ts` | mission steps sent to n8n and their reports |
 | `n8n_starts` | `server/n8nStart.ts` | workflows Khaneil started from Atlas |
+| `library_agent_changes` | `server/libraryRefresh.ts` | agent changes on main that asked for a Library rebuild (one row per commit, 90 days) |
 | `registry_sheet` | `server/registrySheet.ts` | the copy of the agents sheet |
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
@@ -195,6 +196,7 @@ migration that reads the old one.
 | Keys or files | Owner | Holds |
 | --- | --- | --- |
 | `atlas:studio` | `src/studio/store.ts` | Atlas Studio: the owner's sidebar order, labels, icons and hidden tabs as revisions over the repository defaults (`docs/studio/README.md`); presentation only, grants nothing |
+| `atlas:startHere` | `src/views/missions/StartHere.tsx` | Start here on Mission Control: only whether the tour was taken and whether the strip is hidden; the other steps are read from missions, never stored |
 | `atlas:tasks`, `atlas:tasks-probe` | `src/tasks/store.ts` | Task Center tasks made on this device (the probe checks storage works) |
 | `atlas:executive`, `atlas:executive-intel` | `src/executive/store.ts`, `src/intelligenceCore/executive.ts` | the local Executive file and its briefings (frozen; the server engine is the source for goals) |
 | `atlas:mission-control`, `atlas:mission-control-autonomy` | `src/intelligenceCore/` | Mission Control conversation and autonomy choice |

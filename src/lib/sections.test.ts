@@ -31,6 +31,14 @@ describe("sidebar sections", () => {
     expect(tabOf("workflows")).toBe("overview");
   });
 
+  it("keeps Mission to one page; the deleted Command Center and Career Studio pages are gone (2026-12-21)", () => {
+    expect(SECTIONS.find((s) => s.id === "overview")!.tabs.map((t) => t.view)).toEqual(["overview"]);
+    const placed = SECTIONS.flatMap((s) => s.tabs.map((t) => t.view as string));
+    expect(placed).not.toContain("command-center");
+    expect(placed).not.toContain("career-studio");
+    expect(sectionOf("command-center" as View).id).toBe("map");
+  });
+
   it("maps the old standalone entries to their new parent", () => {
     expect(sectionOf("repos").id).toBe("intel");
     expect(sectionOf("usage").id).toBe("intel");

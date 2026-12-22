@@ -112,8 +112,8 @@ test.describe("phone tab bar", () => {
     const bar = await page.locator(".sidebar").evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     expect(bar.sw).toBeLessThanOrEqual(bar.cw);
     await expect(page.locator(".sidebar .nav-item")).toHaveCount(5);
-    const ci = await page.locator(".header .ci-pill").boundingBox();
-    expect(ci && ci.x + ci.width).toBeLessThanOrEqual(390);
+    const status = await page.locator(".header .status-menu-btn").boundingBox();
+    expect(status && status.x + status.width).toBeLessThanOrEqual(390);
     await page.getByRole("button", { name: "More sections" }).click();
     await settle(page, 1);
     await expect(page.locator(".more-status")).toContainText("repositories loaded");
