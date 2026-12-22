@@ -7,7 +7,8 @@
 //   POST claim      {worker_id, max}                                    -> {jobs, stop}
 //   POST context    {worker_id, job_id}  read-only Atlas records the claimed job's work needs
 //   POST report     {worker_id, job_id, execution_id, status, summary, findings, report_markdown?, resources?}
-//   POST infer      {worker_id, job_id, task_key, call, sources, prior, live}  one model call for a crew task
+//   POST infer      {worker_id, job_id, task_key, call, sources, prior, live, steps?, feedback?}  one model call for a crew task;
+//                   steps: the tools Andre picked so far in his investigation (opsTools.ts), which the site reads itself
 //                   (research.product_intelligence, ATLAS-INTEL-001), run by the site through the gateway (crew.ts)
 //   POST infer      {worker_id, job_id, live}  for engineering.repo_health: the site reads GitHub and asks
 //                   Claude once (repoHealth.ts); the worker gets the checked facts and assessment back
@@ -28,6 +29,7 @@ import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol
 import { MISSION_COORDINATOR } from "../../src/missions/types";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
+import { recentFailures } from "./opsTools";
 import { REPO_HEALTH_WORK, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
 import { keepServedContext, recheckReport } from "./recheck";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
@@ -38,6 +40,7 @@ import type { MissionPlan } from "../../src/missions/types";
 
 export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & Partial<RepoHealthEnv> & FirecrawlEnv & {
   ATLAS_CREW_RUNTIME?: string;
+  SERPER_API_KEY?: string;
   /** Emergency switch for browser jobs on the worker: "on" or none are handed out. */
   EXECUTION_BROWSER?: string;
 };
@@ -59,8 +62,8 @@ export interface RuntimeSeams extends Seams {
   spend?: (env: RuntimeApiEnv, job: JobRow) => Promise<number>;
 }
 
-// Reports may carry one small JPEG screenshot (browser checks); a crew call carries up to 8 public pages
-// and the crew's earlier answers.
+// Reports may carry one small JPEG screenshot (browser checks); a crew call carries up to 8 public pages,
+// the crew's earlier answers and its signed search results.
 const MAX_BODY = 220_000;
 const MAX_SCREENSHOT_B64 = 200_000;
 const MAX_REPORT = 40_000;
@@ -125,9 +128,10 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
             return reply(r.status, r.body);
           }
           if (!CREW_WORKS.includes(job.work)) return reply(409, { message: `This job is ${job.work}; it makes no crew calls.` });
-          const records = job.work === OPS_CREW_WORK ? () => opsRecords(env, seams, d.db, now()) : undefined;
+          // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
+          const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [] }, now(), records, shopSales);
           return reply(r.status, r.body);
         });
       }

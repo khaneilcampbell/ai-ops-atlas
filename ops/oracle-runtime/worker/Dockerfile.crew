@@ -11,6 +11,11 @@ COPY ops/crew-runtime/requirements.txt /opt/crew/requirements.txt
 RUN python3 -m venv /opt/crew/venv \
   && /opt/crew/venv/bin/pip install --no-cache-dir -r /opt/crew/requirements.txt
 COPY ops/crew-runtime/atlas_crew/ /opt/crew/atlas_crew/
+# The worker starts Python with -I (isolated: no PYTHONPATH, no current folder on the path), so the crew package is
+# registered with the venv itself through a .pth file. Without it ATLAS-016 failed on Dec 22 with "No module named
+# 'atlas_crew'". The import check fails the image build instead of a live mission if that ever breaks again.
+RUN echo /opt/crew > "$(/opt/crew/venv/bin/python -I -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/atlas-crew.pth" \
+  && cd / && CREWAI_DISABLE_TELEMETRY=true OTEL_SDK_DISABLED=true /opt/crew/venv/bin/python -I -c "import atlas_crew.runner"
 WORKDIR /app
 COPY ops/oracle-runtime/worker/ ./
 USER node
