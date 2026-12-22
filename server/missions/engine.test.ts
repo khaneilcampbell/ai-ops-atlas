@@ -1,3 +1,6 @@
+import { DELIVERABLES } from "../../src/missions/templates";
+import { loadOrgInputs } from "./orgReport";
+import { buildOrgReport } from "../../src/missions/orgReport";
 import { readdirSync, readFileSync } from "node:fs";
 import type { D1, D1Statement } from "../live";
 import { join } from "node:path";
@@ -169,7 +172,11 @@ describe("ATLAS-001 dry run", () => {
     expect((await task(m.id, "pricing")).state).toBe("pending");
 
     expect(await approvePending()).toBe(1);
-    await advance(deps(), m.id);
+    // The organization report is filed when every task settles, and again when Khaneil accepts (2026-12-22).
+    const filed: string[] = [];
+    const reporting = deps({ report: async (id: string) => filed.push(id) });
+    await advance(reporting, m.id);
+    expect(filed).toEqual([m.id]);
     v = await view(m.id);
     expect(v.state).toBe("REVIEW");
     expect(v.tasks.every((t) => t.state === "completed")).toBe(true);
@@ -212,8 +219,19 @@ describe("ATLAS-001 dry run", () => {
     // Dry runs never become organizational knowledge.
     expect(await db.query("SELECT 1 FROM atlas.memory_items")).toHaveLength(0);
 
-    await acceptMission(deps(), m.id, OWNER);
+    await advance(reporting, m.id);
+    expect(filed).toEqual([m.id]);
+    await acceptMission(reporting, m.id, OWNER);
     expect((await view(m.id)).state).toBe("COMPLETED");
+    expect(filed).toEqual([m.id, m.id]);
+    const inputs = (await loadOrgInputs(db, m.id))!;
+    const md = buildOrgReport(inputs, new Date(clock).toISOString());
+    expect(md).toMatch(/^# Organization Mission Report: /);
+    expect(md).toContain("DRY RUN (simulated)");
+    expect(md).toContain("**Did the team succeed?** Unverified. Dry run: nothing real happened, so nothing is verified."); // the Mission Receipt's answer
+    for (const t of v.tasks) expect(md).toContain(t.title);
+    expect(md).toContain("## 7. Full record");
+    expect(md).toContain("owner.accepted");
   });
 
   it("refuses an approval decided by the requester, and cancels on rejection", async () => {
@@ -431,6 +449,68 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const ups = goNoGo.upstream_results as Up[];
     expect(ups.find((u) => u.task_key === "finance-review")!.corrections).toEqual([older]);
     expect(ups.filter((u) => u.corrections).map((u) => u.task_key)).toEqual(["finance-review"]);
+  });
+
+  it("live: a sectioned report files each deliverable its own text, and a pick an earlier step marked NO-GO is flagged (ATLAS-008, 2026-12-22)", async () => {
+    type Env = { work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: () => true, dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    const report = async (e: Env, summary: string) => {
+      const [{ deliverables: dl, department: dept, agent_id: agent }] = await db.query<{ deliverables: string[]; department: string; agent_id: string }>("SELECT deliverables, department, agent_id FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+      const ok = await receiveMessage(d, {
+        schema_version: SCHEMA_VERSION, message_id: `orch-integrity-${e.work}`, mission_id: e.mission_id, task_id: e.task_id,
+        source_department: dept, source_agent: agent, target_department: "agent_operations", target_agent: "agent-operations-lead",
+        message_type: "completion_report", objective: e.work, status: "completed", summary, findings: [], deliverable_ids: dl,
+        evidence_refs: [{ kind: "url", ref: "https://example.com/fees", title: "Fees" }], dependencies: [], approval_required: false,
+        correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+      }, { role: "agent" });
+      expect([ok.status, ok.body]).toEqual([200, expect.anything()]);
+      return dl;
+    };
+    const latest = async (keys: string[]) =>
+      db.query<{ deliverable_key: string; summary: string; verified: boolean; verification: { reason?: string } }>(
+        "SELECT DISTINCT ON (deliverable_key) deliverable_key, summary, verified, verification FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = ANY($2) ORDER BY deliverable_key, version DESC", [m.id, keys]);
+
+    // 1. The costing promises several deliverables; a report with a heading for each files each its own section.
+    await db.query("UPDATE atlas.mission_tasks SET state = 'completed' WHERE mission_id = $1 AND plan_key IN ('market', 'competitors', 'customer', 'shortlist-approval')", [m.id]);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'ready' WHERE mission_id = $1 AND plan_key = 'economics'", [m.id]);
+    await advance(d, m.id);
+    const costing = sent.find((x) => x.work === "business.profitability")!;
+    const [{ deliverables: promised }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [costing.task_id]);
+    expect(promised.length).toBeGreaterThan(1);
+    const sectioned = ["Etsy fees [S1]; refunds 5% [assumption].", ...promised.map((k) => `## ${DELIVERABLES[k]?.label ?? k}\nFigures for ${k} only: workflow pack $19.00, net $16.00 a sale [S1].`)].join("\n\n");
+    await report(costing, sectioned);
+    const filed = await latest(promised);
+    expect(filed).toHaveLength(promised.length);
+    expect(new Set(filed.map((f) => f.summary)).size).toBe(promised.length);
+    for (const f of filed) {
+      expect(f.summary).toContain(`Figures for ${f.deliverable_key} only`);
+      expect(f.summary).toContain("Etsy fees [S1]");
+    }
+
+    // 2. The final recommendation picks a candidate the go/no-go ranking marked NO-GO: filed, but unverified and
+    // with the contradiction written in, for Khaneil to decide.
+    const [viability] = await db.query<{ id: string }>("SELECT id FROM atlas.mission_tasks WHERE mission_id = $1 AND plan_key = 'viability'", [m.id]);
+    await db.query(
+      `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by)
+       VALUES ($1, $2, 'go-no-go-ranking', 1, 'Ranking', 'md', $3, '[]', false, '{}', false, 'benjaire-ops-monitor')`,
+      [m.id, viability.id, "I rank the candidates 1) workflow pack: conditional GO, 2) creator media kit: NO-GO for now."]);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'completed' WHERE mission_id = $1 AND plan_key IN ('economics', 'fulfillment', 'finance-review', 'viability')", [m.id]);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'ready' WHERE mission_id = $1 AND plan_key = 'consolidate'", [m.id]);
+    await advance(d, m.id);
+    const consolidate = sent.find((x) => x.work === "commercial.strategy")!;
+    const dl = await report(consolidate, "Recommendation: run one test of the creator media-kit template (upstream price $12), only if Khaneil approves each step.");
+    const [final] = await latest(dl);
+    expect(final.verified).toBe(false);
+    expect(final.summary).toMatch(/Atlas check: The recommendation picks "creator media kit".*viability.*NO-GO/);
+    expect(final.verification.reason).toMatch(/Khaneil decides which call stands/);
   });
 
   it("live: Marcus's review can send the costing back while Atlas is still waiting on it (ATLAS-008, 2026-12-17)", async () => {

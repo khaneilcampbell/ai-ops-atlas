@@ -382,12 +382,20 @@ def _markdown(job: dict, outputs: dict, ledger: Ledger, checks: dict, simulated:
     if web:
         lines += ["", "## Web searches (Serper, run by the Atlas site)", "", "| Id | Search | Results |", "|---|---|---|"]
         lines += [f"| W{i} | {str(o.get('label', '')).replace('|', '/')} | {len(str(o.get('text', '')).splitlines())} lines |" for i, o in enumerate(web, 1)]
+        # Full transparency (Khaneil, 2026-12-22): every result the site returned, as the agent read it, cited or not.
+        lines += ["", "## Web search results, in full", ""]
+        for i, o in enumerate(web, 1):
+            body = str(o.get("text", "")).replace(FENCE, "~~~").strip() or "No results."
+            lines += [f"### W{i}: {str(o.get('label', '')).strip()}", "", FENCE + "text", body, FENCE, ""]
     if tools:
         lines += ["", "## n8n tools", "", "| Task | Tool | n8n workflow | State |", "|---|---|---|---|"]
         lines += [f"| {t.get('task')} | {t.get('tool')} (T1) | {t.get('workflow')} | {t.get('state')}{': ' + str(t.get('reason')) if t.get('reason') else ''} |" for t in tools]
     lines += ["", "## Checks", ""]
     lines += [f"- {k}: {'passed' if not ps else '; '.join(ps)}" for k, ps in checks.items()]
     return "\n".join(lines)
+
+
+FENCE = "`" * 3
 
 
 def _fail(job: dict, reason: str, notes: list[str], events: list | None = None, guard: Guard | None = None, ledger: Ledger | None = None) -> dict[str, Any]:

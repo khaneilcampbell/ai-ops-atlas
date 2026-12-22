@@ -1,0 +1,1 @@
+- 2026-12-22 · Missions now keep each promised result separate instead of filing one answer under every heading, flag a pick that goes against an earlier step's NO-GO call so you decide which stands, save Leila's web search results in full, and file an Organization mission report in the Library that shows how the whole team worked together (#PR)
