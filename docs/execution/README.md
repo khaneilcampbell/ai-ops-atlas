@@ -16,7 +16,7 @@ sends, submits or changes an outside account.
 | Model plans | Gemini (INTEL-001) and gateway give recommendations | No check that turns a proposed action into a runnable one | `src/realWorld/actionPlan.ts`: deterministic validation; the model can't lower risk, add sites or parameters |
 | SSRF / network | None needed before (no agent opened URLs) | | `src/realWorld/urlGuard.ts` + worker copy; DNS check per host on the worker |
 | Evidence | Mission evidence refs, Intelligence Library, R2 | | Firecrawl rows from the site's own log; screenshot filed only if its bytes match the worker's hash |
-| Live state | Oracle VM: **not running** (Ashburn A1 "out of host capacity" in AD-1 and AD-2). Migration 0023: **not applied**. Firecrawl: **no account/key**. 47 of 59 n8n workflows active; orchestrator `rCZxvlIzXlXCSr1c` unchanged. | Real execution needs all three | Code is ready; see "Turning it on" |
+| Live state (checked Dec 22) | Oracle worker **running** since Dec 20 on the free E2.1.Micro (1 job at a time, 952 MB RAM, crews on), heartbeat every 5 min. Migrations up to 0026 applied (0023 included). Firecrawl: **no account/key**. No EXEC-001 mission has run. | The browser container is sized for 2 GB, so it can't run on the Micro beside the crew; Firecrawl needs the key | See "Turning it on" and "Open gaps" |
 
 Langfuse (ATLAS-OBS-001) and Promptfoo (ATLAS-EVAL-001) are on PR #761, not on `main` yet. The plan
 validator and the URL guard are plain functions with deterministic tests here, so #761's eval suite can
@@ -66,9 +66,30 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
    [Cloudflare Pages settings](https://dash.cloudflare.com/2ff911bc5c9acdcb7f6088b9a25f002f/pages/view/ai-ops-atlas/settings/production)
    add secret `FIRECRAWL_API_KEY`, text `FIRECRAWL_FREE_TIER=confirmed` (after checking the dashboard shows Free),
    text `EXECUTION_FIRECRAWL=on`. Redeploy. Check: `POST /api/hooks/execution/status` with the gateway key.
-3. Oracle: finish the stack Apply (capacity), apply migration 0023, then on the VM
-   `docker compose --profile browser up -d browser-worker` and set `EXECUTION_BROWSER=on` on Pages.
+3. Oracle (decision first, see "Open gaps"): the browser check needs a VM with room for Chromium. Starting
+   it goes through the stack (a variable read by cloud-init plus the AppArmor `userns` profile for the
+   Chromium binaries), never by hand on the VM, and is applied with the next planned rebuild. Then set
+   `EXECUTION_BROWSER=on` on Pages.
 4. Start mission EXEC-001 in Mission Control (budget $1.50; only Leila's research and Claire's listing call a model).
+
+## Open gaps (Dec 22)
+
+1. **Where the browser runs.** The Micro VM (952 MB) can't hold the 2 GB browser container next to the crew.
+   Options: an A1 VM when Oracle has capacity, or a smaller browser container that runs only while no crew
+   job does. Khaneil decides; nothing starts a browser until then.
+2. **Starting it on the VM.** The stack has no switch for the `browser` profile or the AppArmor profile yet,
+   and the VM only picks up new worker jobs at a rebuild. One stack change, timed with the rebuild after #791.
+3. **Verified evidence (Mission Receipts, #814).** Oracle reports count as unverified unless the site can
+   recheck them. Firecrawl evidence can be rechecked from the site's own `execution_log` (URLs and sha256);
+   the browser check can't be rerun on the site, so it stays "unverified, worker's word plus screenshot hash"
+   unless Khaneil accepts that. Follow-up after #814 merges.
+4. **Serper (#791) and Firecrawl.** They don't overlap: Serper returns search snippets for the crew; Firecrawl
+   reads full pages from a fixed approved list. A later step could let the crew read a page Serper found, only
+   if it is on the list.
+5. **Mac app.** The Cloud tab already lists Leila's extraction and Priya's browser check (read from the
+   template). No screen shows Firecrawl credits or the execution log yet, and EXEC-001 has no start chip:
+   both are screens, so mockups first.
+6. **Firecrawl account.** Still needed (step 2 above).
 
 ## Threat model (short)
 
