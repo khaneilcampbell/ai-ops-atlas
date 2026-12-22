@@ -3,6 +3,7 @@
 //   /api/missions/*           Khaneil, through Cloudflare Access (checked by the middleware)
 //     GET  overview           the latest missions with their tasks and progress
 //     GET  <id>               one mission, its events and its department handoffs
+//     GET  <id>/receipt       its Mission Receipt: outcome, actions, evidence, problems, cost, impact (read-only)
 //     POST missions           {objective, template?, title?, priority?, budgetUsd?, deadline?, autonomy?, constraints?, deliverables?}
 //     POST <id>/start | pause | resume | cancel | accept | close-partial | advance
 //     POST <id>/tasks/<taskId>/retry   {reassignTo?, note?}
@@ -44,6 +45,7 @@ import {
   createMission,
   missionEvents,
   missionDeliverables,
+  missionReceiptOf,
   missionHandoffs,
   missionLearning,
   MissionRefusal,
@@ -280,6 +282,17 @@ async function ownerRoute(
           200,
           await withDeps(env, seams, async (d) => ({ ...(await getDecision(d.db, parts[1].toLowerCase())), actions: await actionsFor(d.db, parts[1].toLowerCase()) })),
         );
+      // ATLAS-PRODUCT-001: the Mission Receipt, derived on read from the mission's own records (read-only).
+      if (parts.length === 2 && isUuid(parts[0]) && parts[1] === "receipt") {
+        const id = parts[0].toLowerCase();
+        return reply(
+          200,
+          await withDeps(env, seams, async (d, names) => {
+            await d.roster().catch(() => []);
+            return missionReceiptOf(d.db, id, names);
+          }),
+        );
+      }
       if (parts.length === 1 && isUuid(parts[0])) {
         const id = parts[0].toLowerCase();
         return reply(
@@ -438,7 +451,7 @@ const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "acce
 
 /**
  * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
- * list mirrored by src-tauri live.rs app_read_path and app_action_path: read the overview, one mission,
+ * list mirrored by src-tauri live.rs app_read_path and app_action_path: read the overview, one mission, its receipt,
  * mission learning, or decisions and one decision's history; create one,
  * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
  * one task; decide a proposal, send its approved action once, or check sent actions on GitHub.
@@ -451,6 +464,8 @@ export function appMissionRoute(method: string, sub: string): string | null {
     // What live missions taught Atlas, and decision proposals with their history (read only: deciding stays on the web page).
     if (sub === "learning" || sub === "decisions") return sub;
     if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1])) return `decisions/${parts[1].toLowerCase()}`;
+    // One mission's receipt (read only), the same record the web page reads.
+    if (parts.length === 2 && isUuid(parts[0]) && parts[1] === "receipt") return `${parts[0].toLowerCase()}/receipt`;
     return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
   }
   if (m !== "POST") return null;

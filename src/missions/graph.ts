@@ -135,6 +135,7 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
         "deliverables",
         "acceptance",
         "maxCostUsd",
+        "targets",
       ]);
       for (const k of Object.keys(t))
         if (!tk.has(k)) problems.push(`${at}: unknown field "${k}".`);
@@ -172,6 +173,10 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
         problems.push(`${at}: bad condition.`);
       if (t.authorizes !== undefined && !strList(t.authorizes, 6, 40))
         problems.push(`${at}: authorizes must list up to 6 task keys.`);
+      // Real-world execution (ATLAS-EXEC-001): exact https pages, only on execution work. The site checks
+      // each again against the tool's approved sites before anything opens it.
+      if (t.targets !== undefined && (!strList(t.targets, 10, 2000) || !(t.targets as string[]).every((u) => /^https:\/\//.test(u)) || !["research.public_extract", "qa.browser_verify"].includes(String(t.work))))
+        problems.push(`${at}: targets must list up to 10 https pages, on execution work only.`);
       if (!strList(t.deliverables, 8, 80))
         problems.push(`${at}: bad deliverables.`);
       if (

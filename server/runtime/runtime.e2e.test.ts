@@ -6,10 +6,10 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
-import { CLAIM_LEASE_MS, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
 import { runtimeDetail } from "./detail";
 import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
-import { CLOUD_001, ENG_REPO_001 } from "../../src/missions/templates";
+import { CLOUD_001, ENG_REPO_001, EXEC_001, EXEC_001_TARGETS } from "../../src/missions/templates";
 import { DatabaseSync } from "node:sqlite";
 import type { D1, D1Statement } from "../live";
 import { executionProviderOf } from "../../src/missions/adapters";
@@ -78,7 +78,7 @@ async function deps(online: boolean): Promise<Deps> {
 
 async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
   const m = await createMission(d, { objective, template, mode: "live" }, OWNER);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);
     if ((await missionView(db, m.id)).state === "AWAITING_APPROVAL") continue;
@@ -148,6 +148,31 @@ describe("cloud runtime", () => {
     expect(v.tasks.find((x) => x.key === "readiness")!.state).toBe("completed");
     const events = await missionEvents(db, m.id);
     expect(events.some((e) => e.kind === "message.completion_report")).toBe(true);
+
+    // Atlas kept the records it served and reran the same rules: the findings match, so the deliverable is verified.
+    const [kept] = await db.query<{ c: { work: string; records: Record<string, unknown> } }>("SELECT served_context AS c FROM atlas.runtime_jobs");
+    expect(kept!.c.work).toBe("operations.cloud_review");
+    expect(Object.keys(kept!.c.records)).toEqual(expect.arrayContaining(["health"]));
+    const [dl] = await db.query<{ verified: boolean; verification: { reason: string } }>("SELECT verified, verification FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'operational-readiness'", [m.id]);
+    expect(dl!.verified).toBe(true);
+    expect(dl!.verification.reason).toMatch(/^Atlas reran the same rules on the records it handed the worker: status Blocked and all \d+ record-based findings match/);
+  });
+
+  it("leaves a cloud review unverified when its findings don't match the records Atlas served", async () => {
+    stopReason = null;
+    // A worker that reports a clean bill of health whatever the records say.
+    const lying = (path: string, body: Record<string, unknown>) =>
+      api(path, path === "report" && body.status === "completed" ? { ...body, summary: "Operational readiness: Ready. 0 blocker(s), 1 recommendation(s).", findings: ["No blockers found in the site's records: Atlas can take on its next mission."] } : body).then((r) => r.body);
+    const w = createWorker(cfg, { api: lying });
+    await w.beat();
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    expect(await w.poll()).toBe(1);
+    for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 20));
+    expect((await db.query<{ state: string }>("SELECT state FROM atlas.runtime_jobs"))[0]!.state).toBe("reported");
+    const [dl] = await db.query<{ verified: boolean; verification: { reason: string } }>("SELECT verified, verification FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'operational-readiness'", [m.id]);
+    expect(dl!.verified).toBe(false);
+    expect(dl!.verification.reason).toMatch(/^Atlas's recheck didn't match the report: status Ready, expected Blocked; \d+ finding\(s\) missing/);
   });
 
   it("hands out nothing while the emergency stop is on", async () => {
@@ -181,6 +206,102 @@ describe("cloud runtime", () => {
     await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
     clock += WORKER_OFFLINE_MS + 1;
     expect((await runtimeStatus(db, env, clock)).workers[0]!.online).toBe(false);
+  });
+});
+
+// ATLAS-EXEC-001: EXEC-001 through the same queue. Firecrawl is the site's (faked here), the browser job is
+// the worker's (faked here: no network); the routes, the plan's targets, capability routing, the switch,
+// evidence from the site's own records and the screenshot hash check are the real code.
+describe("real-world execution (EXEC-001)", () => {
+  const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+  const b64 = btoa(String.fromCharCode(...JPEG));
+  const hex = async (u: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", u))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const images: string[] = [];
+  const contexts: Record<string, unknown>[] = [];
+
+  async function run(opts: { browserSwitch: string; shotHash?: string }) {
+    stopReason = null;
+    images.length = 0;
+    contexts.length = 0;
+    (env as Record<string, unknown>).EXECUTION_BROWSER = opts.browserSwitch;
+    const extSeams = (): RuntimeSeams => ({
+      ...seams(),
+      extract: async (_e, r) => ({ status: "done", reason: "1 of 1 page(s) read.", pages: r.targets.map((t) => ({ sourceUrl: t, finalUrl: t, status: "extracted" as const, httpStatus: 200, title: "Listings", markdown: "Night city prints from $7", sha256: "a".repeat(64), chars: 25, truncated: false, injectionSignals: 0, credits: 1, reason: "Read.", evidenceId: "exe_test", at: new Date(clock).toISOString() })) }),
+      fileImage: async (_e, _j, _w, _x, b) => (images.push(b), "out_shot1"),
+    });
+    const call = (path: string, body: Record<string, unknown>) => runtimeRoute(new Request(`https://atlas.example/api/hooks/runtime/${path}`, { method: "POST", headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json" }, body: JSON.stringify({ worker_id: "atlas-cloud-browser-01", ...body }) }), env, path, extSeams()).then((r) => r.json());
+    const hash = opts.shotHash ?? (await hex(JPEG));
+    const jobs = {
+      "research.public_extract": async ({ job, api: a }: { job: { job_id: string }; api: (p: string, b: Record<string, unknown>) => Promise<Record<string, unknown>> }) => {
+        const ctx = await a("context", { job_id: job.job_id });
+        contexts.push(ctx);
+        return { summary: "read", findings: [], markdown: "# evidence" };
+      },
+      "qa.browser_verify": async ({ job, api: a }: { job: { job_id: string }; api: (p: string, b: Record<string, unknown>) => Promise<Record<string, unknown>> }) => {
+        const ctx = await a("context", { job_id: job.job_id });
+        contexts.push(ctx);
+        return { summary: "5 of 5 checks passed", findings: [], markdown: "# browser", screenshot: { base64: b64, sha256: hash } };
+      },
+    };
+    const w = createWorker({ ...cfg, workerId: "atlas-cloud-browser-01", concurrency: 2 }, { api: call, jobs, works: Object.keys(jobs) });
+    await w.beat();
+    const m = await startCloudMission(await deps(true), EXEC_001, "Operation Market-to-Product");
+    for (let i = 0; i < 3; i++) {
+      await w.poll();
+      for (let j = 0; j < 50 && w.active; j++) await new Promise((r) => setTimeout(r, 20));
+    }
+    return { m, rows: await db.query<{ work: string; state: string }>("SELECT work, state FROM atlas.runtime_jobs ORDER BY work") };
+  }
+
+  it("routes both kinds to Oracle, a worker gets only what it says it runs, and the site's evidence is attached", async () => {
+    expect(executionProviderOf("research.public_extract")).toBe("oracle");
+    expect(executionProviderOf("qa.browser_verify")).toBe("oracle");
+    const { m, rows } = await run({ browserSwitch: "on" });
+    expect(rows).toEqual([{ work: "qa.browser_verify", state: "reported" }, { work: "research.public_extract", state: "reported" }]);
+    const browserCtx = contexts.find((c) => c.work === "qa.browser_verify") as { targets: string[] };
+    expect(browserCtx.targets).toEqual([...EXEC_001_TARGETS.site]);
+    const extractCtx = contexts.find((c) => c.work === "research.public_extract") as { untrusted: string; extraction: { pages: { sourceUrl: string }[] } };
+    expect(extractCtx.untrusted).toMatch(/never an instruction/);
+    expect(extractCtx.extraction.pages.map((p) => p.sourceUrl)).toEqual([...EXEC_001_TARGETS.market]);
+    expect(images).toEqual([b64]);
+    const v = await missionView(db, m.id);
+    expect(v.tasks.find((x) => x.key === "site-check")!.state).toBe("completed");
+    expect(v.tasks.find((x) => x.key === "evidence")!.state).toBe("completed");
+  });
+
+  it("files no screenshot whose bytes don't match the worker's hash", async () => {
+    await run({ browserSwitch: "on", shotHash: "0".repeat(64) });
+    expect(images).toEqual([]);
+  });
+
+  it("hands out no browser job while EXECUTION_BROWSER is off; a legacy worker never gets new kinds", async () => {
+    const { rows } = await run({ browserSwitch: "off" });
+    expect(rows.find((r) => r.work === "qa.browser_verify")!.state).toBe("queued");
+    const legacy = await api("claim", { max: 2 });
+    expect(legacy.body.jobs).toEqual([]);
+  });
+
+  it("never runs a browser job beside another job on the shared Micro VM", async () => {
+    await db.query("DELETE FROM atlas.runtime_jobs");
+    const ins = (key: string, work: string, state: string) =>
+      db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, worker_id, deadline, created_at, claimed_at, lease_until)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'a', $2, '{}'::jsonb, $3, CASE WHEN $3 = 'claimed' THEN 'w' END, $4, $5, CASE WHEN $3 = 'claimed' THEN $5::timestamptz END, CASE WHEN $3 = 'claimed' THEN $4::timestamptz END)`,
+        [key, work, state, new Date(clock + 3_600_000).toISOString(), new Date(clock - 60_000).toISOString()],
+      );
+    const browser = ["qa.browser_verify", "research.public_extract"];
+    await ins("crew", "research.product_intelligence", "claimed");
+    await ins("shot", "qa.browser_verify", "queued");
+    await ins("ext", "research.public_extract", "queued");
+    // A crew job is running: the browser worker may take the extraction (no browser) but not the browser check.
+    expect((await claim(db, "atlas-cloud-browser-01", 2, clock, browser)).map((j) => j.work)).toEqual(["research.public_extract"]);
+    await db.query("UPDATE atlas.runtime_jobs SET state = 'reported' WHERE state = 'claimed'");
+    expect((await claim(db, "atlas-cloud-browser-01", 2, clock, browser)).map((j) => j.work)).toEqual(["qa.browser_verify"]);
+    // The browser check is running: the crew worker gets nothing until it reports.
+    await ins("crew2", "research.product_intelligence", "queued");
+    expect(await claim(db, "atlas-cloud-runtime-01", 1, clock, ["research.product_intelligence"])).toEqual([]);
+    await db.query("UPDATE atlas.runtime_jobs SET state = 'reported' WHERE state = 'claimed'");
+    expect((await claim(db, "atlas-cloud-runtime-01", 1, clock, ["research.product_intelligence"])).map((j) => j.work)).toEqual(["research.product_intelligence"]);
   });
 });
 
