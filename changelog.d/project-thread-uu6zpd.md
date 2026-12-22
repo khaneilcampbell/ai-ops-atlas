@@ -1,1 +1,1 @@
-- 2026-12-22 · Operation Market-to-Product is now a Ready-made mission in Missions › New mission: one tap fills it in, and nothing runs until you plan and approve it (#PR)
+- 2026-12-22 · Operation Market-to-Product is now a Ready-made mission in Missions › New mission: one tap fills it in, and nothing runs until you plan and approve it (#817)
