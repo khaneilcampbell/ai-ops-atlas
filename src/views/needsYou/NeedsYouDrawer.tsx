@@ -127,7 +127,7 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
 
         <footer className="needs-foot">
           <small>{unread.length ? "Some sources not reached, see the note above" : "Read from approvals, decisions, missions and results"}</small>
-          <button type="button" className="needs-stop" onClick={emergencyStop} title="Open the emergency stop on Mission Control">
+          <button type="button" className="needs-stop" onClick={emergencyStop} title="Open the emergency stop in Intel → Production">
             <span className="needs-stop-dot" aria-hidden />Emergency stop
           </button>
         </footer>

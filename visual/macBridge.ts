@@ -12,7 +12,8 @@ export async function openMacAtlas(page: Page, reads: Record<string, unknown>) {
   await page.addInitScript(
     ({ reads }) => {
       let id = 1;
-      const answers: Record<string, unknown> = { vault_status: { state: "unlocked" }, vault_unlock: { state: "unlocked" } };
+      // actions_audit returns a list in Rust (Vec<AuditRecord>), never null: Intel → Activity reads it.
+      const answers: Record<string, unknown> = { vault_status: { state: "unlocked" }, vault_unlock: { state: "unlocked" }, actions_audit: [] };
       (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
         transformCallback: () => id++,
