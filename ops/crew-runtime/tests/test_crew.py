@@ -225,9 +225,9 @@ class Transports(unittest.TestCase):
             raise urllib.error.HTTPError(req.full_url, 409, "held", {}, io.BytesIO(b'{"message":"no claim"}'))
 
         g = GatewayTransport("https://atlas.example", "t" * 40, "w-1", "job-1", live=True, opener=opener)
-        a = g.infer(call=9, task_key="market_analysis", schema="s", system="SYSTEM PROMPT", prompt="PROMPT", sources=[{"url": "https://etsy.com/x", "text": "t"}], prior={"niche_scout": {"a": 1}})
+        a = g.infer(call=99, task_key="brand_strategy", schema="s", system="SYSTEM PROMPT", prompt="PROMPT", sources=[{"url": "https://etsy.com/x", "text": "t"}], prior={"niche_scout": {"a": 1}})
         self.assertEqual(json.loads(a.text)["evidence"], ["E1"])
-        self.assertEqual(sent[0]["call"], 2)  # fixed by task, not by the caller
+        self.assertEqual(sent[0]["call"], 8)  # fixed by task, not by the caller
         self.assertNotIn("system", sent[0])
         self.assertNotIn("prompt", sent[0])
         self.assertEqual(sent[0]["prior"], {"niche_scout": {"a": 1}})
@@ -239,6 +239,51 @@ class Transports(unittest.TestCase):
         claimed = {"job_id": "j1", "work": runner.WORK, "agent_id": "benjaire-product-lab", "envelope": {"mission_id": "m", "mission_code": "PRODUCT-INTEL-001", "correlation_id": "c", "idempotency_key": "k", "objective": "o"}}
         j = runner.worker_job(claimed, {"flags": {"crew_runtime": True}, "sources": ["https://benjaire.com/"], "allowed_hosts": ["benjaire.com"]})
         self.assertEqual((j["job_id"], j["mission_id"], j["idempotency_key"], j["flags"]["crew_runtime"]), ("j1", "m", "k", True))
+
+
+def search_job():
+    j = job(limits={**BASE["limits"], "tools": ["public_page", "web_search"], "max_model_calls": 11, "max_iter": 4})
+    a = copy.deepcopy(j["shadow"]["answers"])
+    niche, market = a["niche_scout"], a["market_analysis"]
+    niche["candidates"][0]["evidence"] = niche["candidates"][0]["evidence"] + ["C4"]  # the site's 4th block: search 1
+    a["niche_scout"] = [{"thought": "TEST: check demand first.", "action": "web_search", "query": "irregular income budget planner etsy"},
+                        {"thought": "TEST: enough.", "action": "final", "final": niche}]
+    a["market_analysis"] = [{"thought": "TEST: top shops.", "action": "web_search", "query": "best freelancer budget planner shops"},
+                            {"thought": "TEST: reviews.", "action": "web_search", "query": "freelancer planner reviews complaints"},
+                            {"thought": "TEST: enough.", "action": "final", "final": market}]
+    return j, a
+
+
+@unittest.skipUnless(HAVE, "CrewAI not installed")
+class SearchingResearchers(unittest.TestCase):
+    """The agentic standard for research: the scout and analyst pick their own Google searches."""
+
+    def test_scout_and_analyst_search_then_answer(self):
+        j, a = search_job()
+        r, t = go(j, a)
+        self.assertEqual(r["status"], "completed", r["summary"])
+        calls = [(c["task"], c["call"], c["observations"]) for c in t.calls[:5]]
+        self.assertEqual(calls, [("niche_scout", 1, []), ("niche_scout", 2, ["irregular income budget planner etsy"]),
+                                 ("market_analysis", 4, []), ("market_analysis", 5, ["best freelancer budget planner shops"]),
+                                 ("market_analysis", 6, ["best freelancer budget planner shops", "freelancer planner reviews complaints"])])
+        self.assertEqual([c["task"] for c in t.calls[5:]], ["brand_strategy", "visual_identity", "copy_seo", "launch_plan"])
+        self.assertEqual(r["execution"]["web_searches"], ["irregular income budget planner etsy", "best freelancer budget planner shops", "freelancer planner reviews complaints"])
+        self.assertIn("| W1 | irregular income budget planner etsy |", r["report_markdown"])
+        self.assertIn("    - W1\n", r["report_markdown"])  # the scout's C4 (the site's 4th block) became W1
+
+    def test_citing_a_search_that_never_ran_gets_one_retry(self):
+        j, a = search_job()
+        bad = copy.deepcopy(a["niche_scout"][1])
+        bad["final"]["candidates"][0]["evidence"] = ["C9"]
+        a["niche_scout"].insert(1, bad)
+        r, t = go(j, a)
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertTrue(any(ev.get("event") == "agent.check" and ev.get("task") == "niche_scout" for ev in r["execution"]["events"]))
+
+    def test_without_web_search_in_the_limits_nobody_searches(self):
+        r, t = go(job())
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertTrue(all(not c["observations"] for c in t.calls))
 
 
 OPS = json.loads((FIX / "ops-shadow-mission.json").read_text())

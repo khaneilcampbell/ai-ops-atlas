@@ -28,7 +28,13 @@ class Investigation:
     tools: frozenset[str]
     max_steps: int
     check: Callable[[dict, set[str]], list[str]]
+    first_call: int = 1                 # the site's number for this task's first call
+    send_steps: bool = True             # Andre's record tools: the site re-reads the tools named
+    cite: Callable[[Any, "Investigation"], Any] | None = None   # the answer's C ids -> evidence ids
+    ids: Callable[["Investigation"], set[str]] | None = None    # the evidence ids the answer may cite
     steps: list[str] = field(default_factory=list)
+    queries: list[str] = field(default_factory=list)
+    signed: list[dict] = field(default_factory=list)   # web search: signed results the site returned
     calls: int = 0
     retried: bool = False
     feedback: list[str] = field(default_factory=list)
@@ -136,8 +142,9 @@ class AtlasLLM(BaseLLM):
                 self._guard.before_call()
                 inv.calls += 1
                 system, prompt = _flatten(messages)
-                answer = self._transport.infer(call=inv.calls, task_key=task_key, schema=schema, system=system, prompt=prompt, sources=[], prior=self._prior_for(from_task),
-                                               steps=list(inv.steps), feedback=list(inv.feedback))
+                answer = self._transport.infer(call=inv.first_call + inv.calls - 1, task_key=task_key, schema=schema, system=system, prompt=prompt, sources=self._sources if not inv.send_steps else [],
+                                               prior=self._prior_for(from_task), steps=list(inv.steps) if inv.send_steps else None, feedback=list(inv.feedback) if inv.send_steps else None,
+                                               observations=None if inv.send_steps else list(inv.signed))
                 self._guard.after_call(answer.model, answer.input_tokens, answer.output_tokens, answer.cost_usd)
             except Exception as e:
                 self._events.append({"event": "model.stop", "task": task_key, "kind": getattr(e, "kind", "refused" if type(e).__name__ == "TransportRefused" else "error"), "reason": str(e)[:500]})
@@ -149,18 +156,26 @@ class AtlasLLM(BaseLLM):
             action = step.get("action") if isinstance(step, dict) else None
             self._events.append({"event": "model.call", "call": inv.calls, "task": task_key, "schema": schema, "model": answer.model, "input_tokens": answer.input_tokens,
                                  "output_tokens": answer.output_tokens, "cost_usd": answer.cost_usd, "simulated": answer.simulated, "ref": answer.provider_ref,
-                                 "step": inv.calls, "action": action, "thought": str(step.get("thought", ""))[:300] if isinstance(step, dict) else ""})
+                                 "step": inv.calls, "action": action, "thought": str(step.get("thought", ""))[:300] if isinstance(step, dict) else "",
+                                 "query": str(step.get("query", ""))[:200] if isinstance(step, dict) and action == "web_search" else None, "tools": answer.tools or []})
             inv.feedback = []
+            for o in answer.signed or []:
+                if isinstance(o, dict) and o not in inv.signed:
+                    inv.signed.append(o)
             if action in inv.tools:
                 inv.steps.append(action)
                 inv.observations[action] = (answer.observation or "")[:12_000]
-                thought = str(step.get("thought", "")).replace("\n", " ")[:300] or f"I should read {action}."
+                thought = str(step.get("thought", "")).replace("\n", " ")[:300] or f"I should use {action}."
+                if action == "web_search":
+                    q = str(step.get("query", ""))[:200]
+                    inv.queries.append(q)
+                    return f"Thought: {thought}\nAction: {action}\nAction Input: {json.dumps({'query': q})}"
                 return f"Thought: {thought}\nAction: {action}\nAction Input: {{}}"
             final = step.get("final") if action == "final" and isinstance(step, dict) else None
             if isinstance(final, dict):
-                final = _cites_to_steps(final, len(inv.steps))
-                ids = {f"S{i}" for i in range(1, len(inv.steps) + 1)}
-                problems = inv.check(final, ids) + ([] if inv.steps else ["read no tool"])
+                final = inv.cite(final, inv) if inv.cite else _cites_to_steps(final, len(inv.steps))
+                ids = inv.ids(inv) if inv.ids else {f"S{i}" for i in range(1, len(inv.steps) + 1)}
+                problems = inv.check(final, ids) + ([] if inv.steps or not inv.send_steps else ["read no tool"])
             else:
                 problems = ["no final review in the answer" if action == "final" else f"unknown action {action!r}"]
             if not problems:

@@ -33,7 +33,7 @@ import { recentFailures } from "./opsTools";
 import { REPO_HEALTH_WORK, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
 import { claim, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 
-export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & Partial<RepoHealthEnv> & { ATLAS_CREW_RUNTIME?: string };
+export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & Partial<RepoHealthEnv> & { ATLAS_CREW_RUNTIME?: string; SERPER_API_KEY?: string };
 
 export interface RuntimeSeams extends Seams {
   /** Health of the site's integrations; tests replace it. */
@@ -48,7 +48,7 @@ export interface RuntimeSeams extends Seams {
   spend?: (env: RuntimeApiEnv, job: JobRow) => Promise<number>;
 }
 
-const MAX_BODY = 96_000; // a crew call carries up to 8 public pages and the crew's earlier answers
+const MAX_BODY = 128_000; // a crew call carries up to 8 public pages, the crew's earlier answers and its signed search results
 const MAX_REPORT = 40_000;
 
 const short = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -112,7 +112,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [] }, now(), records, shopSales);
           return reply(r.status, r.body);
         });
       }

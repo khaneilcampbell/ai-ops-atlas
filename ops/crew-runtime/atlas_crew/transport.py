@@ -29,7 +29,8 @@ class Answer:
     simulated: bool = False
     provider_ref: str | None = None
     tools: list[dict[str, Any]] | None = None  # tool answers the site attached to this call (state read/unavailable)
-    observation: str | None = None  # an agentic step that picked a tool: the counts the site read for it
+    observation: str | None = None  # an agentic step that picked a tool: what the site read or found for it
+    signed: list[dict[str, Any]] | None = None  # web search: results the site signed, sent back on later steps
 
 
 class TransportRefused(RuntimeError):
@@ -37,12 +38,13 @@ class TransportRefused(RuntimeError):
 
 
 class Transport(Protocol):
-    def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]], prior: dict[str, Any], steps: list[str] | None = None, feedback: list[str] | None = None) -> Answer: ...
+    def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]], prior: dict[str, Any], steps: list[str] | None = None, feedback: list[str] | None = None, observations: list[dict[str, Any]] | None = None) -> Answer: ...
 
 
 # Fixed on the site (server/runtime/crew.ts CREW_TASKS): one call per task, in this order.
 # Andre's ops_review is an investigation of up to 5 calls, numbered by the runtime (llm.py), so it isn't here.
-TASK_CALL = {"niche_scout": 1, "market_analysis": 2, "brand_strategy": 3, "visual_identity": 4, "copy_seo": 5, "launch_plan": 6,
+# Leila's scout and analyst search in steps (calls 1-3 and 4-7, numbered by the runtime), so they aren't here either.
+TASK_CALL = {"brand_strategy": 8, "visual_identity": 9, "copy_seo": 10, "launch_plan": 11,
              "security_review": 6, "action_plan": 7}
 
 
@@ -69,9 +71,9 @@ class ScriptedTransport:
         self.tools = tools or {}
         self.calls: list[dict[str, Any]] = []
 
-    def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None, steps: list[str] | None = None, feedback: list[str] | None = None) -> Answer:
+    def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None, steps: list[str] | None = None, feedback: list[str] | None = None, observations: list[dict[str, Any]] | None = None) -> Answer:
         self.calls.append({"call": call, "task": task_key, "schema": schema, "prompt_chars": len(prompt), "system_chars": len(system), "sources": len(sources or []), "prior": sorted(prior or {}),
-                           "steps": list(steps or []), "feedback": list(feedback or [])})
+                           "steps": list(steps or []), "feedback": list(feedback or []), "observations": [o.get("label") for o in observations or []]})
         if task_key not in self.answers:
             raise TransportRefused(f"No scripted answer for {task_key}.")
         a = self.answers[task_key]
@@ -82,9 +84,10 @@ class ScriptedTransport:
                 raise TransportRefused(f"No scripted step {n} for {task_key}.")
             a = a[n - 1]
             if isinstance(a, dict) and a.get("action") not in (None, "final"):
-                observation = f"SIMULATED counts for {a['action']}"
+                observation = f"SIMULATED {'results for ' + repr(a.get('query')) if a['action'] == 'web_search' else 'counts for ' + a['action']}"
+        signed = [{"kind": "web_search", "label": a["query"], "text": observation, "sig": "simulated"}] if isinstance(a, dict) and a.get("action") == "web_search" else None
         text = a if isinstance(a, str) else json.dumps(a)
-        return Answer(text=text, model=self.model, input_tokens=(len(system) + len(prompt)) // 4, output_tokens=len(text) // 4, simulated=True, tools=self.tools.get(task_key), observation=observation)
+        return Answer(text=text, model=self.model, input_tokens=(len(system) + len(prompt)) // 4, output_tokens=len(text) // 4, simulated=True, tools=self.tools.get(task_key), observation=observation, signed=signed)
 
 
 class GatewayTransport:
@@ -96,7 +99,7 @@ class GatewayTransport:
         self.url = site.rstrip("/") + "/api/hooks/runtime/infer"
         self.token, self.worker_id, self.job_id, self.live, self.opener = token, worker_id, job_id, live, opener
 
-    def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None, steps: list[str] | None = None, feedback: list[str] | None = None) -> Answer:
+    def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None, steps: list[str] | None = None, feedback: list[str] | None = None, observations: list[dict[str, Any]] | None = None) -> Answer:
         # The site builds the prompt itself from fixed task instructions; only data goes up: the pages read
         # and the crew's earlier answers. CrewAI's own prompt text stays on the worker.
         sources = sources or []
@@ -104,6 +107,8 @@ class GatewayTransport:
         if steps is not None:  # an agentic step: only the tool names Andre picked; the site reads them itself
             payload["steps"] = list(steps)
             payload["feedback"] = list(feedback or [])
+        if observations is not None:  # a search step: the results the site signed earlier, sent back as they came
+            payload["observations"] = list(observations)
         body = json.dumps(payload).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers={"authorization": f"Bearer {self.token}", "content-type": "application/json", "user-agent": "atlas-crew-runtime/1"})
         try:
@@ -121,7 +126,10 @@ class GatewayTransport:
             raise TransportRefused(f"Atlas did not answer: {data.get('state')} {data.get('reason', '')}".strip())
         u = data.get("usage") or {}
         tools = [t for t in data.get("tools") or [] if isinstance(t, dict)]
-        answer = c_to_e(data.get("answer"), len(sources), sum(1 for t in tools if t.get("state") == "read"))
+        # A step answer's ids are mapped by the investigation (llm.py), which knows every block it was sent.
+        agentic = steps is not None or observations is not None
+        answer = data.get("answer") if agentic else c_to_e(data.get("answer"), len(sources), sum(1 for t in tools if t.get("state") == "read"))
         return Answer(text=json.dumps(answer) if not isinstance(answer, str) else answer, model=str(data.get("model", "")),
                       input_tokens=int(u.get("input_tokens", 0)), output_tokens=int(u.get("output_tokens", 0)), cost_usd=float(u.get("cost_usd", 0.0)), provider_ref=data.get("log_id"), tools=tools,
-                      observation=data.get("observation") if isinstance(data.get("observation"), str) else None)
+                      observation=data.get("observation") if isinstance(data.get("observation"), str) else None,
+                      signed=[o for o in data.get("signed") or [] if isinstance(o, dict)][:4])

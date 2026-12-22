@@ -344,5 +344,23 @@ made one fixed call per agent with no tools. The standard every Atlas crew agent
 6. **Recorded.** The report lists each step (tool and reason), any check and retry, and evidence as S1..Sn.
 
 Calls: Andre 1-5, Connor 6, plan 7 (runtime ceiling 7 calls, 6 loop turns). All on the Gemini free tier
-until Khaneil picks a model. Next under the same standard: Serper web search for Leila's niche scout and
-market analyst, run on the site with the Pages secret `SERPER_API_KEY`.
+until Khaneil picks a model.
+
+### 14.1 Leila's researchers search Google (Serper), like the April pipeline
+
+Khaneil, 2026-12-22: "I was using serper lets implement". The niche scout and market analyst each get a
+`web_search` tool (`server/runtime/webSearch.ts`) and work in steps: search, read the results, search
+again or answer. Scout: up to 3 steps (2 searches), calls 1-3. Analyst: up to 4 steps (3 searches),
+calls 4-7. The other four specialists make one call each, 8-11. At most 5 searches a run.
+
+- **The site searches** with its Pages secret `SERPER_API_KEY` (Khaneil's existing Serper key, free
+  credits only; nothing buys credits). The key never reaches Oracle. Without the key the tool answers
+  "Search unavailable" and the specialist answers from the pages.
+- **No repeated searches.** A search costs a credit, so the site signs each result (HMAC, a key derived
+  from site-only secrets) and the worker sends the signed results back on later steps; the site checks
+  every signature and refuses the call if one is changed or invented. The shop sales counts (n8n) are
+  read once per task the same way, instead of on every step.
+- **Evidence.** Results are data blocks after the pages (and T1): the report cites them as W1, W2...
+  across the job and lists each search. Snippets are the pages' own claims, not verified facts.
+- **Checks and one retry** as in section 14. Leila's Gemini cap is 22 calls a day (two runs' worth).
+

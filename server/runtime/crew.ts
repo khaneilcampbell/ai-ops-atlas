@@ -13,6 +13,7 @@ import type { JobRow } from "./queue";
 import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
 import { longEnough, postN8nWebhook, type N8nWebhookEnv } from "../n8nWebhook";
 import { OPS_MAX_STEPS, OPS_TOOLS, parseSteps, stepInstructions } from "./opsTools";
+import { SEARCH_CALLS, SEARCH_TASKS, cleanQuery, searchInstructions, serperSearch, sign, verifyObservations, type Observation, type SearchEnv } from "./webSearch";
 
 export const CREW_WORK = "research.product_intelligence";
 /** The Andre + Connor operations crew (ATLAS-INTEL-001 second brief): read-only health and security review. */
@@ -28,7 +29,8 @@ export const MAX_SOURCES = 8;
 const MAX_SOURCE_CHARS = 12_000;
 const MAX_PRIOR_CHARS = 12_000;
 
-interface CrewTask { call: number; schema: string; missionType: GeminiMissionType; slot: "light" | "advanced"; needsSources: boolean; prior: readonly string[]; instructions: string }
+/** search: the task searches the web in steps (webSearch.ts); call is then its first call. */
+interface CrewTask { call: number; search?: { firstCall: number; maxSteps: number }; schema: string; missionType: GeminiMissionType; slot: "light" | "advanced"; needsSources: boolean; prior: readonly string[]; instructions: string }
 
 /** Leila's six specialists, one file read by both the worker (CrewAI Agents and Tasks) and this route. */
 export const LEILA_SPECIALISTS = leilaCrew.specialists;
@@ -41,15 +43,16 @@ function specialistInstructions(sp: (typeof leilaCrew.specialists)[number]): str
   ].join("\n");
 }
 
-/** Fixed per task. The call number is the task's place, so a job makes at most one call per task. The
- *  research specialists read the public pages; the rest read only the earlier answers their task names. */
+/** Fixed per task. The research specialists (scout, analyst) search and answer in a few steps with their
+ *  own call numbers (webSearch.ts SEARCH_TASKS) and read the public pages; the rest make one call each,
+ *  numbered after them, and read only the earlier answers their task names. */
 export const CREW_TASKS: Readonly<Record<string, CrewTask>> = Object.fromEntries(
   leilaCrew.specialists.map((sp, i) => [sp.key, {
-    call: i + 1, schema: `crew_${sp.key}`, missionType: i < 2 ? "market_research" : "product_opportunity", slot: SPECIALIST_SLOT[sp.key] ?? "light",
+    call: SEARCH_TASKS[sp.key]?.firstCall ?? SEARCH_CALLS + i - Object.keys(SEARCH_TASKS).length + 1, search: SEARCH_TASKS[sp.key], schema: `crew_${sp.key}`, missionType: i < 2 ? "market_research" : "product_opportunity", slot: SPECIALIST_SLOT[sp.key] ?? "light",
     needsSources: i < 2, prior: sp.reads, instructions: specialistInstructions(sp),
   } satisfies CrewTask]),
 );
-export const CREW_MAX_CALLS = leilaCrew.specialists.length;
+export const CREW_MAX_CALLS = SEARCH_CALLS + leilaCrew.specialists.length - Object.keys(SEARCH_TASKS).length;
 
 /**
  * The research specialists' one n8n tool (Khaneil's card 2026-12-19, "New read-only shop sales tool"):
@@ -116,7 +119,7 @@ export function crewContext(env: { ATLAS_CREW_RUNTIME?: string }, job: JobRow, n
     generated_at: new Date(now).toISOString(),
     flags: { crew_runtime: crewSwitchOn(env) },
     profile: professionalProfile(job.agent_id),
-    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd: 0, tools: ["public_page"], commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
+    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd: 0, tools: ["public_page", "web_search"], max_iter: 4, commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
     allowed_hosts: [...CREW_ALLOWED_HOSTS],
     sources: crewSources(e.objective, e.findings_to_address),
   };
@@ -130,15 +133,20 @@ function brief(agentId: string): string {
 }
 
 /** steps and feedback: only for Andre's ops_review investigation (opsTools.ts). */
-export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown; steps?: unknown; feedback?: unknown }
+export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown; steps?: unknown; feedback?: unknown; observations?: unknown }
 
 /** Builds the gateway request for one crew task, or says why not. Pure: tests call it directly. */
-export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, toolCounts?: string, records?: Record<string, unknown>): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
+export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, toolCounts?: string, records?: Record<string, unknown>, observations: readonly Observation[] = []): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
   if (job.work === OPS_CREW_WORK) return opsRequest(job, b, aggregate, records);
   if (job.work !== CREW_WORK) return { ok: false, status: 409, message: `This job is ${job.work}; only ${CREW_WORK} jobs make crew calls.` };
   const task = typeof b.task_key === "string" ? CREW_TASKS[b.task_key] : undefined;
   if (!task) return { ok: false, status: 400, message: `task_key is one of ${Object.keys(CREW_TASKS).join(", ")}.` };
-  if (b.call !== task.call) return { ok: false, status: 400, message: `${b.task_key as string} is call ${task.call}.` };
+  const searches = observations.filter((o) => o.kind === "web_search");
+  if (task.search) {
+    const last = task.search.firstCall + task.search.maxSteps - 1;
+    if (typeof b.call !== "number" || b.call < task.search.firstCall || b.call > last) return { ok: false, status: 400, message: `${b.task_key as string} is call ${task.search.firstCall} to ${last}.` };
+    if (searches.length > b.call - task.search.firstCall) return { ok: false, status: 400, message: `Step ${b.call - task.search.firstCall + 1} can follow at most ${b.call - task.search.firstCall} search(es).` };
+  } else if (b.call !== task.call) return { ok: false, status: 400, message: `${b.task_key as string} is call ${task.call}.` };
   if (typeof b.live !== "boolean") return { ok: false, status: 400, message: "Say live: true (a real call) or false (a dry run)." };
   const context: ContextItem[] = [];
   if (task.needsSources) {
@@ -148,7 +156,11 @@ export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, t
       context.push({ kind: "public", source: s.url, text: s.text.slice(0, MAX_SOURCE_CHARS) });
     }
     // Right after the pages, so its block id follows theirs (the worker reads it back as T1).
-    if (toolCounts) context.push({ kind: "aggregate", source: `https://atlas.local/tools/${SHOP_SALES_TOOL.id}/${job.id}`, text: `Benjaire shop sales from the n8n shop sales tool (counts only):\n${toolCounts}` });
+    // On a later search step the counts come back signed from the first step, so n8n runs once a task.
+    const counts = toolCounts ?? observations.find((o) => o.kind === "shop_sales")?.text;
+    if (counts) context.push({ kind: "aggregate", source: `https://atlas.local/tools/${SHOP_SALES_TOOL.id}/${job.id}`, text: `Benjaire shop sales from the n8n shop sales tool (counts only):\n${counts}` });
+    // Then each search, in the order run (the worker reads them back as W1, W2...).
+    for (const o of searches) context.push({ kind: "public", source: `https://www.google.com/search?q=${encodeURIComponent(o.label)}`, text: `Google results for "${o.label}" (via Serper; snippets are the pages' own claims):\n${o.text}` });
   }
   const prior = b.prior && typeof b.prior === "object" ? (b.prior as Record<string, unknown>) : {};
   for (const k of task.prior) {
@@ -160,8 +172,10 @@ export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, t
   return {
     ok: true,
     value: {
-      agent: job.agent_id, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: task.call, slot: task.slot,
-      objective: e.objective.slice(0, 2_000), instructions: task.instructions.slice(0, 2_000), context, schema: task.schema,
+      agent: job.agent_id, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: task.search ? (b.call as number) : task.call, slot: task.slot,
+      objective: e.objective.slice(0, 2_000),
+      instructions: task.search ? `${task.instructions.slice(0, 2_400)}\n${searchInstructions(b.task_key as string, b.call as number, searches.map((o) => o.label))}` : task.instructions.slice(0, 2_000),
+      context, schema: task.search ? `${task.schema}_step` : task.schema,
       priority: "normal", deadline: e.deadline, live: b.live,
     },
   };
@@ -172,6 +186,7 @@ type ShopSalesReader = () => Promise<{ ok: true; data: unknown } | { ok: false; 
 /** Runs the n8n tools a valid research call gets, and returns their counts for the gateway request. */
 export async function crewTools(job: JobRow, b: CrewInferBody, shopSales?: ShopSalesReader): Promise<{ tools: ToolUse[]; toolCounts?: string }> {
   if (job.work !== CREW_WORK || typeof b.task_key !== "string" || !(SHOP_SALES_TOOL.tasks as readonly string[]).includes(b.task_key) || !shopSales || !crewRequest(job, b).ok) return { tools: [] };
+  if (CREW_TASKS[b.task_key]?.search && b.call !== CREW_TASKS[b.task_key].search!.firstCall) return { tools: [] }; // later steps send it back signed
   const t = await shopSales();
   const counts = t.ok ? opsAggregate(t.data) : "";
   const base = { tool: SHOP_SALES_TOOL.id, workflow: SHOP_SALES_TOOL.workflowId };
@@ -187,7 +202,7 @@ export function observationFor(answer: unknown, records: Record<string, unknown>
 }
 
 /** POST /api/hooks/runtime/infer for a held crew job. */
-export async function crewInfer(env: GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader) {
+export async function crewInfer(env: GeminiEnv & SearchEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader, search: typeof serperSearch = serperSearch) {
   if (!crewSwitchOn(env)) return { status: 503, body: { state: "refused", reason: "The CrewAI runtime isn't switched on for the site (ATLAS_CREW_RUNTIME)." } };
   let aggregate: string | undefined;
   let rec: Record<string, unknown> | undefined;
@@ -198,15 +213,33 @@ export async function crewInfer(env: GeminiEnv & { ATLAS_CREW_RUNTIME?: string }
     rec = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     if (opsTask.aggregate) aggregate = opsAggregate(rec);
   }
+  const searchTask = job.work === CREW_WORK && typeof b.task_key === "string" ? CREW_TASKS[b.task_key]?.search : undefined;
+  const obs = searchTask ? await verifyObservations(env, job.id, b.observations) : { ok: true as const, value: [] as Observation[] };
+  if (!obs.ok) return { status: 400, body: { state: "refused", reason: obs.message } };
   const { tools, toolCounts } = await crewTools(job, b, shopSales);
-  const r = crewRequest(job, b, aggregate, toolCounts, rec);
+  const r = crewRequest(job, b, aggregate, toolCounts, rec, obs.value);
   if (!r.ok) return { status: r.status, body: { state: "refused", reason: r.message } };
   const a = await infer(env, r.value, deps, now);
   if (a.status === "done") {
     // Andre picked a tool: the site reads it and hands back its counts, which CrewAI shows him as the
     // observation. On his next step the site reads it again itself rather than trusting this copy.
-    const observation = opsTask?.investigates && rec ? observationFor(a.answer, rec) : undefined;
-    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations, tools, observation } };
+    let observation = opsTask?.investigates && rec ? observationFor(a.answer, rec) : undefined;
+    const signed: Observation[] = [];
+    if (searchTask) {
+      // The first step's shop sales counts go back signed, so later steps reuse them without n8n.
+      if (toolCounts) { const o = await sign(env, job.id, { kind: "shop_sales", label: SHOP_SALES_TOOL.id, text: toolCounts }); if (o) signed.push(o); }
+      const step = a.answer && typeof a.answer === "object" ? (a.answer as Record<string, unknown>) : {};
+      if (step.action === "web_search") {
+        const q = cleanQuery(step.query);
+        const used = obs.value.filter((o) => o.kind === "web_search").length;
+        const res = !q ? { ok: false as const, reason: "The search was empty or too long." } : used >= searchTask.maxSteps - 1 ? { ok: false as const, reason: "No searches left for this task." } : await search(env, q);
+        const o = res.ok ? await sign(env, job.id, { kind: "web_search", label: q!, text: res.text }) : null;
+        if (o) signed.push(o);
+        observation = res.ok ? res.text : `Search unavailable: ${res.reason}`;
+        tools.push({ tool: "serper.web_search", workflow: "", state: o ? "read" : "unavailable", ...(o ? {} : { reason: res.ok ? "The site can't sign results." : res.reason }) });
+      }
+    }
+    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations, tools, observation, signed } };
   }
   return { status: 200, body: { state: a.status, reason: a.reason, retry_at: "retryAt" in a ? a.retryAt : undefined, tools } };
 }
