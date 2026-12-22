@@ -1,1 +1,1 @@
-- 2026-12-18 · Real-World Execution Engine (EXEC-001): Atlas agents can now read approved public web pages through Firecrawl's free plan and check Benjaire's site in a sandboxed browser on the Oracle cloud worker, with every read and check recorded as evidence. Both start switched off; nothing is published, bought or sent. (#766)
+- 2026-12-22 · Operation Market-to-Product is now a Ready-made mission in Missions › New mission: one tap fills it in, and nothing runs until you plan and approve it (#PR)

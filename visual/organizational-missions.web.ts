@@ -146,6 +146,14 @@ for (const width of [1512, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await form.screenshot({ path: join(OUT, `form-repo-${width}.png`) });
     await repo.click();
+    // Operation Market-to-Product (EXEC-001, Khaneil picked "A. Ready-made chip" 2026-12-22): Firecrawl reads + browser check.
+    const exec = form.getByRole("button", { name: "Operation Market-to-Product" });
+    await exec.click();
+    await expect(form).toContainText("4 departments · 6 steps · no decisions after you start it");
+    await expect(form).toContainText("Read named public marketplace pages for demand and price evidence");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await form.screenshot({ path: join(OUT, `form-exec-${width}.png`) });
+    await exec.click();
     // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
     const plan = form.getByRole("button", { name: "Plan mission" });
     await expect(form).toContainText("Goal it serves");
