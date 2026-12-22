@@ -8,6 +8,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { review } from "./jobs/operations-review.mjs";
+import { browserVerify } from "./jobs/browser-verify.mjs";
+import { publicExtract } from "./jobs/public-extract.mjs";
 import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { repoHealth } from "./jobs/repo-health.mjs";
 import { sample } from "./metrics.mjs";
@@ -24,6 +26,9 @@ export const JOBS = {
     const host = await sample();
     return review(ctx, host, { ...meta, missionCode: job.envelope.mission_code, finishedAt: new Date().toISOString() });
   },
+  // ATLAS-EXEC-001. Firecrawl runs on the site during "context"; this only files the result.
+  "research.public_extract": async ({ job, api, meta }) => publicExtract(await api("context", { job_id: job.job_id }, { attempts: 1 }), { ...meta, missionCode: job.envelope.mission_code }),
+  "qa.browser_verify": async ({ job, api, meta }) => browserVerify(await api("context", { job_id: job.job_id }), { ...meta, missionCode: job.envelope.mission_code }),
   // ATLAS-INTEL-001: Leila's CrewAI crew. Needs the crew image and ATLAS_CREW_RUNTIME=on here and on the
   // site; otherwise the job fails with the reason and nothing is spent.
   "research.product_intelligence": async ({ job, api, meta }) => {
@@ -39,6 +44,11 @@ export const JOBS = {
   // ENG-REPO-001: Samuel's repository health report. The site reads GitHub and makes the one Claude call.
   "engineering.repo_health": repoHealth,
 };
+
+/** Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on). */
+export function worksFor(env, jobs = JOBS) {
+  return Object.keys(jobs).filter((w) => w !== "qa.browser_verify" || String(env.ATLAS_WORKER_BROWSER ?? "").trim() === "on");
+}
 
 export function config(env) {
   const token = (env.ATLAS_RUNTIME_TOKEN ?? "").trim();
@@ -80,7 +90,7 @@ export function client(cfg, fetcher = fetch) {
 
 const log = (event, detail = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...detail }));
 
-export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => Date.now() } = {}) {
+export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => Date.now(), works = worksFor(process.env, jobs) } = {}) {
   const active = new Map();
   const counts = { completed_jobs: 0, failed_jobs: 0 };
   let state = "running";
@@ -112,7 +122,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     const after = await sample().catch(() => ({}));
     const body = result.error
       ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
-      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0 };
+      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0, ...(result.screenshot ? { screenshot_base64: result.screenshot.base64, screenshot_sha256: result.screenshot.sha256 } : {}) };
     const r = await api("report", body);
     if (result.error || !r.accepted) counts.failed_jobs++;
     else counts.completed_jobs++;
@@ -123,7 +133,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     if (state !== "running" || stop) return 0;
     const free = cfg.concurrency - active.size;
     if (free <= 0) return 0;
-    const r = await api("claim", { max: free });
+    const r = await api("claim", { max: free, works });
     stop = r.stop ?? null;
     for (const job of r.jobs ?? []) {
       log("job.claimed", { job: job.job_id, work: job.work, agent: job.agent_id });

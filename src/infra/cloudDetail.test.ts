@@ -30,7 +30,7 @@ const status = (d?: RuntimeDetail): RuntimeWithDetail => ({
   detail: d,
 });
 
-const NAMES: Record<string, string> = { "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh" };
+const NAMES: Record<string, string> = { "atlas-health-monitor": "Priya Raman", "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh" };
 const nameOf = (id: string) => NAMES[id] ?? id;
 
 describe("cloud agents", () => {
@@ -42,10 +42,14 @@ describe("cloud agents", () => {
         ["benjaire-ops-monitor", "operations.crew_health", "Lead"],
         ["repo-intelligence", "engineering.repo_health", "Lead"],
         ["soc-detection-lead", "operations.crew_health", "Crew member"],
+        // ATLAS-EXEC-001: Leila's Firecrawl evidence and Priya's sandboxed browser check, both $0 and no AI.
+        ["benjaire-product-lab", "research.public_extract", "Lead"],
+        ["atlas-health-monitor", "qa.browser_verify", "Lead"],
       ]),
     );
-    expect(CLOUD_AGENTS).toHaveLength(5);
-    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead"]));
+    expect(CLOUD_AGENTS).toHaveLength(7);
+    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor"]));
+    expect(CLOUD_AGENTS.find((a) => a.work === "qa.browser_verify")).toMatchObject({ missions: ["EXEC-001"], modelCalls: 0 });
     expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "operations.cloud_review")).toMatchObject({ modelCalls: 0 });
   });
@@ -66,11 +70,13 @@ describe("cloud page", () => {
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
     const rows = cloudPage(status(detail()), nameOf, NOW).agents;
-    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead"]);
+    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "soc-detection-lead"]);
     expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Gemini free tier", role: "Lead" });
     expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Gemini free tier" });
-    expect(rows[2]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
-    expect(rows[3]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
+    expect(rows[1]!.work).toContain("Public web evidence");
+    expect(rows[2]).toMatchObject({ work: "Browser verification of the product page", lastRun: "not run yet", ai: "None" });
+    expect(rows[3]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
+    expect(rows[4]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
   });
 
   it("times each job from its own record", () => {
