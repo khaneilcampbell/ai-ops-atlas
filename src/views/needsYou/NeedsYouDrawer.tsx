@@ -17,7 +17,7 @@ import { useAtlas } from "../../state";
 import { AgentAvatar, useAgentIdentity } from "../../components/AgentIdentity";
 import { Icon } from "../../components/Icon";
 import { useOpenTodayTarget, useTodayInputs } from "../missions/todayInputs";
-import { revealIn } from "../missions/overviewFolds";
+import { scrollWhenMounted } from "../missions/overviewFolds";
 import { UnreadBanner } from "../../components/UnreadBanner";
 import { unreadSources } from "../../commandCenter/unread";
 import "../../styles/needs-you.css";
@@ -78,8 +78,8 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
     onClose();
   };
   const emergencyStop = () => {
-    setView("overview");
-    revealIn("health", "autonomous-operations");
+    setView("production");
+    scrollWhenMounted("autonomous-operations");
     onClose();
   };
 
