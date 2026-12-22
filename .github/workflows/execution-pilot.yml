@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         # Which hardening option the sandbox trips on (Dec 22 diagnosis; trimmed to the chosen one after).
-        variant: ["full", "keep-caps", "no-nnp", "unconfined-apparmor"]
+        variant: ["chroot", "chroot-setid", "keep-caps"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,8 +91,8 @@ jobs:
           CAPS="--cap-drop ALL"; NNP="--security-opt no-new-privileges:true"; AA="--security-opt apparmor=atlas-browser"
           case "${{ matrix.variant }}" in
             keep-caps) CAPS="" ;;
-            no-nnp) NNP="" ;;
-            unconfined-apparmor) AA="--security-opt apparmor=unconfined" ;;
+            chroot) CAPS="--cap-drop ALL --cap-add SYS_CHROOT" ;;
+            chroot-setid) CAPS="--cap-drop ALL --cap-add SYS_CHROOT --cap-add SETUID --cap-add SETGID" ;;
           esac
           echo "variant ${{ matrix.variant }}: $CAPS $NNP $AA"
           docker run --rm --read-only --tmpfs /tmp:size=192m --shm-size 128m $CAPS \
