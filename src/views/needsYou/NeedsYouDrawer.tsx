@@ -17,7 +17,7 @@ import { useAtlas } from "../../state";
 import { AgentAvatar, useAgentIdentity } from "../../components/AgentIdentity";
 import { Icon } from "../../components/Icon";
 import { useOpenTodayTarget, useTodayInputs } from "../missions/todayInputs";
-import { revealIn } from "../missions/overviewFolds";
+import { scrollWhenMounted } from "../missions/overviewFolds";
 import { UnreadBanner } from "../../components/UnreadBanner";
 import { unreadSources } from "../../commandCenter/unread";
 import "../../styles/needs-you.css";
@@ -78,8 +78,8 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
     onClose();
   };
   const emergencyStop = () => {
-    setView("overview");
-    revealIn("health", "autonomous-operations");
+    setView("production");
+    scrollWhenMounted("autonomous-operations");
     onClose();
   };
 
@@ -127,7 +127,7 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
 
         <footer className="needs-foot">
           <small>{unread.length ? "Some sources not reached, see the note above" : "Read from approvals, decisions, missions and results"}</small>
-          <button type="button" className="needs-stop" onClick={emergencyStop} title="Open the emergency stop on Mission Control">
+          <button type="button" className="needs-stop" onClick={emergencyStop} title="Open the emergency stop in Intel → Production">
             <span className="needs-stop-dot" aria-hidden />Emergency stop
           </button>
         </footer>

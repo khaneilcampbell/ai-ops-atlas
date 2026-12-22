@@ -41,7 +41,7 @@ function stepChip(step: NextStep): { text: string; tone: string } {
   return { text: "Done", tone: "done" };
 }
 
-/** Mission Control's client inbox: website inquiries, a drafted reply for each, and follow-up reminders. */
+/** Business → Leads & customers' client inbox: website inquiries, a drafted reply for each, and follow-up reminders. */
 export function ClientInquiries() {
   const inbox = useInquiries();
   const progress = useInquiryProgress();

@@ -16,11 +16,20 @@ export function updateLabel(state: InstallState): string {
   return state.pct === undefined ? "Updating…" : "Updated, closing…";
 }
 
-/** Quits Atlas after an installed update. Nothing relaunches it: no restart, no new copy. */
+/**
+ * Quits Atlas after an installed update. Nothing reopens it: no restart, no window.
+ * `update_quit` first lets the new build take over the unlocked Keychain item without opening
+ * (src-tauri/src/handoff.rs), so the next launch asks for Touch ID only, not the login password
+ * as well (Khaneil, 2026-12-22). It quits by itself; plain exit is the fallback if it can't run.
+ */
 export async function quitAfterUpdate(
   exit: (code?: number) => Promise<void> = async (code) =>
     (await import("@tauri-apps/plugin-process")).exit(code),
+  quit: () => Promise<void> = async () =>
+    (await import("@tauri-apps/api/core")).invoke("update_quit"),
 ): Promise<void> {
+  // A failed handover only means the next launch asks for the password once, as before.
+  await quit().catch(() => undefined);
   await exit(0);
 }
 
@@ -32,7 +41,7 @@ const FOCUS_GAP_MS = 60 * 1000;
  * Shown in the header once a newer build of main is published. The desktop app checks the
  * signed update feed on launch, every ten minutes and whenever the window comes back into focus; pressing the button downloads the
  * update, verifies its signature and replaces the app, then quits. Atlas stays closed until
- * Khaneil opens it again (Khaneil's rule, 2026-12-21), so that first launch asks for Touch ID.
+ * Khaneil opens it again (Khaneil's rule, 2026-12-21); that first launch asks for Touch ID only.
  * Hovering the button shows the feed's notes: the newest CHANGELOG.md entries.
  */
 export function UpdateButton() {
