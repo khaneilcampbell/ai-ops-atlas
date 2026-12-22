@@ -403,16 +403,22 @@ export function useMissionDetail(id: string | null, version: unknown): DetailSta
 
 /**
  * Ask Atlas's AI fallback (server/missions/understandModel.ts): the department work Claude reads in a
- * request the word rules can't match. Hosted web page only (the Mac app's owner routes don't carry it);
- * null whenever there's no reading, so Atlas keeps its own question.
+ * request the word rules can't match. The Mac app (the main app) asks through the Rust shell with the
+ * website sync key, without Touch ID since it changes nothing; the web page asks its own route. null
+ * whenever there's no reading, so Atlas keeps its own question.
  */
-export async function understandWithAi(text: string, fetcher: typeof fetch = fetch, hosted = isHostedWeb()): Promise<string[] | null> {
+export async function understandWithAi(text: string, fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<string[] | null> {
+  const body = { text: text.slice(0, 600) };
+  const workOf = (b: Record<string, unknown> | null) =>
+    b?.state === "read" && Array.isArray(b.work) ? b.work.filter((w): w is string => typeof w === "string") : null;
+  if (app) {
+    const r = await actForApp("missions/understand", body, "read this request", undefined, ask);
+    return r.ok ? workOf(r.body) : null;
+  }
   if (!hosted) return null;
   try {
-    const r = await fetcher("/api/missions/understand", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 600) }), signal: AbortSignal.timeout(20_000) });
-    if (!r.ok) return null;
-    const b = (await r.json().catch(() => null)) as { state?: string; work?: unknown } | null;
-    return b?.state === "read" && Array.isArray(b.work) ? b.work.filter((w): w is string => typeof w === "string") : null;
+    const r = await fetcher("/api/missions/understand", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+    return r.ok ? workOf((await r.json().catch(() => null)) as Record<string, unknown> | null) : null;
   } catch {
     return null;
   }

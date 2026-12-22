@@ -456,6 +456,8 @@ export function appMissionRoute(method: string, sub: string): string | null {
   if (m !== "POST") return null;
   if (sub === "") return "missions";
   if (sub === "tick") return "tick";
+  // Ask Atlas's AI reading of a request the word rules can't match (Mac app is the main app, Khaneil Dec 22).
+  if (sub === "understand") return "understand";
   if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
   if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
   // Decisions: decide one, send one approved action once, or check sent actions on GitHub. Drafting,

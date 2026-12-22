@@ -322,4 +322,12 @@ describe("Ask Atlas AI client", () => {
     const down = vi.fn(async () => new Response("{}", { status: 503 }));
     expect(await understandWithAi("x", down as unknown as typeof fetch, true)).toBeNull();
   });
+
+  it("reads on the Mac app through the Rust shell, without a Touch ID reason that changes anything", async () => {
+    const ask = vi.fn(async () => ({ status: 200, body: { state: "read", work: ["monitor.health"] } }));
+    expect(await understandWithAi("Test all agents connectivity", fetch, false, true, ask)).toEqual(["monitor.health"]);
+    expect(ask).toHaveBeenCalledWith("live_owner_act", expect.objectContaining({ path: "missions/understand", body: { text: "Test all agents connectivity" } }));
+    const off = vi.fn(async () => null);
+    expect(await understandWithAi("x", fetch, false, true, off)).toBeNull();
+  });
 });
