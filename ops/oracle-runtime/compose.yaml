@@ -25,8 +25,10 @@ services:
       - /opt/atlas/disk-probe:/host/root:ro
     restart: "no"
 
-  # Browser checks (ATLAS-EXEC-001). Off unless started with `--profile browser`, and Atlas hands out browser
-  # jobs only while the site's EXECUTION_BROWSER switch is "on". One browser at a time, its own worker id.
+  # Browser checks (ATLAS-EXEC-001). Part of the "browser" profile, which host/atlas-runtime.service turns on
+  # (COMPOSE_PROFILES=browser) unless /etc/atlas/runtime.conf sets COMPOSE_PROFILES= to leave it off. Atlas hands
+  # out browser jobs only while the site's EXECUTION_BROWSER switch is "on", so the real switch is on the site.
+  # One browser at a time, its own worker id, and it asks only for browser jobs (ATLAS_WORKER_ONLY).
   browser-worker:
     profiles: ["browser"]
     build:
@@ -37,6 +39,7 @@ services:
     environment:
       ATLAS_WORKER_ID: atlas-cloud-browser-01
       ATLAS_WORKER_CONCURRENCY: "1"
+      ATLAS_WORKER_ONLY: qa.browser_verify
     read_only: true
     tmpfs:
       - /tmp:size=192m

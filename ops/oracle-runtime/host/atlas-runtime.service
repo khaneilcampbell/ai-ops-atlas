@@ -9,6 +9,10 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=/opt/atlas/src/ops/oracle-runtime
+# The browser container (ATLAS-EXEC-001) builds and starts with the worker. It takes browser jobs only while the
+# site's EXECUTION_BROWSER switch is "on". runtime.conf can set COMPOSE_PROFILES= to leave it out; it is read after
+# this line, so it wins. This means a plain rebuild turns it on, with no new stack file (Dec 22).
+Environment=COMPOSE_PROFILES=browser
 # Container size for this VM (ATLAS_WORKER_MEM_LIMIT, ATLAS_WORKER_CPUS). No keys live in this file.
 EnvironmentFile=-/etc/atlas/runtime.conf
 # Building the image is part of starting, and the CrewAI image takes many minutes on the 1/8-OCPU Micro VM.

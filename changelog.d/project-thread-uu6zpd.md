@@ -1,1 +1,1 @@
-- 2026-12-22 · Operation Market-to-Product is now a Ready-made mission in Missions › New mission: one tap fills it in, and nothing runs until you plan and approve it (#817)
+- 2026-12-22 · Operation Market-to-Product is now a Ready-made mission in Missions › New mission: one tap fills it in, and nothing runs until you plan and approve it. The cloud machine also starts its sandboxed browser at its next rebuild, with no new stack file to upload (#817)

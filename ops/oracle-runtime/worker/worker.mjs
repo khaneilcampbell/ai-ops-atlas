@@ -45,9 +45,16 @@ export const JOBS = {
   "engineering.repo_health": repoHealth,
 };
 
-/** Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on). */
+/**
+ * Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on).
+ * ATLAS_WORKER_ONLY (comma-separated) narrows it further: the browser container sets it to qa.browser_verify, so it
+ * never takes the main worker's jobs (its image has no Python for crews). An unknown name there matches nothing.
+ */
 export function worksFor(env, jobs = JOBS) {
-  return Object.keys(jobs).filter((w) => w !== "qa.browser_verify" || String(env.ATLAS_WORKER_BROWSER ?? "").trim() === "on");
+  const only = String(env.ATLAS_WORKER_ONLY ?? "").split(",").map((w) => w.trim()).filter(Boolean);
+  return Object.keys(jobs)
+    .filter((w) => w !== "qa.browser_verify" || String(env.ATLAS_WORKER_BROWSER ?? "").trim() === "on")
+    .filter((w) => !only.length || only.includes(w));
 }
 
 export function config(env) {

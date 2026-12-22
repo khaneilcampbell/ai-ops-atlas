@@ -48,6 +48,14 @@ describe("Oracle runtime stack", () => {
     expect(read("host/atlas-runtime.service")).toMatch(/EnvironmentFile=-\/etc\/atlas\/runtime\.conf/);
     // The image is built while the service starts; the crew image takes minutes on a Micro, past systemd's 90 s default.
     expect(read("host/atlas-runtime.service")).toMatch(/^TimeoutStartSec=infinity$/m);
+    // The browser container starts with the worker (no new stack file needed); runtime.conf, read after, can turn it off.
+    const svc = read("host/atlas-runtime.service");
+    expect(svc).toMatch(/^Environment=COMPOSE_PROFILES=browser$/m);
+    expect(svc.indexOf("Environment=COMPOSE_PROFILES=browser")).toBeLessThan(svc.indexOf("EnvironmentFile=-/etc/atlas/runtime.conf"));
+    // It asks only for browser jobs, keeps Chromium's sandbox (no --no-sandbox) and never mounts the Docker socket.
+    expect(compose).toMatch(/browser-worker:[\s\S]*ATLAS_WORKER_ONLY: qa\.browser_verify/);
+    expect(compose).toMatch(/browser-worker:[\s\S]*cap_add: \[SYS_CHROOT\]/);
+    expect(all).not.toMatch(/no-sandbox|docker\.sock/);
   });
 
   it("moves between shapes by building the new VM before removing the old one", () => {

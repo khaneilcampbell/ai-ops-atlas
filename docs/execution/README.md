@@ -66,9 +66,10 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
    [Cloudflare Pages settings](https://dash.cloudflare.com/2ff911bc5c9acdcb7f6088b9a25f002f/pages/view/ai-ops-atlas/settings/production)
    add secret `FIRECRAWL_API_KEY`, text `FIRECRAWL_FREE_TIER=confirmed` (after checking the dashboard shows Free),
    text `EXECUTION_FIRECRAWL=on`. Redeploy. Check: `POST /api/hooks/execution/status` with the gateway key.
-3. Oracle: the browser container starts through the stack (a variable read by cloud-init that adds the
-   compose `browser` profile), never by hand on the VM, and is applied with the next planned rebuild. Then set
-   `EXECUTION_BROWSER=on` on Pages.
+3. Oracle: the browser container builds and starts with the worker (`host/atlas-runtime.service` sets
+   `COMPOSE_PROFILES=browser`; `/etc/atlas/runtime.conf` can set it empty to leave it out). So it needs no new
+   stack file: one rebuild after this is on main (Resource Manager > stack > Edit > `rebuild` + 1 > Apply). It asks
+   only for browser jobs (`ATLAS_WORKER_ONLY`). Then set `EXECUTION_BROWSER=on` on Pages; until then it idles.
 4. Start mission EXEC-001 in Mission Control (budget $1.50; only Leila's research and Claire's listing call a model).
 
 ## Open gaps (Dec 22)
@@ -79,8 +80,10 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
    limits (pilot runs 51047176384, 51048139447): 206 to 215 MB peak for a real check of two sites, no swap,
    9 of 10 checks (the one fail is expected: "Benjaire" isn't on khaneilcampbell.com). Limit 384 MB, 640 MB
    with swap.
-2. **Starting it on the VM.** The stack has no switch for the compose `browser` profile yet, and the VM only
-   picks up new worker jobs at a rebuild. One stack change, timed with the rebuild after #791.
+2. **Starting it on the VM.** Done without a stack change (Dec 22): the service starts the `browser` profile,
+   and the VM picks it up at its next rebuild (the `rebuild` variable, no new zip). Until then a started EXEC-001
+   reads pages and drafts the listing, but its browser step waits in the queue until its deadline and the
+   final report waits on it, so start EXEC-001 only after that rebuild and `EXECUTION_BROWSER=on`.
 3. **Verified evidence (Mission Receipts, #814).** Oracle reports count as unverified unless the site can
    recheck them. Firecrawl evidence can be rechecked from the site's own `execution_log` (URLs and sha256);
    the browser check can't be rerun on the site, so it stays "unverified, worker's word plus screenshot hash"
