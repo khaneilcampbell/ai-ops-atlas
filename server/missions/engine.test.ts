@@ -942,13 +942,13 @@ describe("owner routes", () => {
     expect((await app(mission.id)).status).toBe(200);
     expect((await app(`${mission.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
     expect(((await (await app(mission.id)).json()) as { mission: { state: string } }).mission.state).toBe("CANCELLED");
-    // The receipt reads the same on the Mac app and the web page; a mission cancelled before any step finished failed.
+    // The receipt reads the same on the Mac app and the web page; a mission cancelled before any step finished is "cancelled", not failed.
     const receipt = await app(`${mission.id}/receipt`);
     expect(receipt.status).toBe(200);
     const webReceipt = await forOwner(new Request(`https://atlas.test/api/missions/${mission.id}/receipt`), {}, `${mission.id}/receipt`, seams());
     const shown = await receipt.json();
     expect(shown).toEqual(await webReceipt.json());
-    expect(shown).toMatchObject({ code: expect.any(String), state: "CANCELLED", outcome: "failed", impact: { measured: false } });
+    expect(shown).toMatchObject({ code: expect.any(String), state: "CANCELLED", outcome: "cancelled", impact: { measured: false } });
     expect((await app(`${mission.id}/receipt`, SYNC, "POST", {})).status).toBe(404);
     expect((await app("", null)).status).toBe(401);
     expect((await app("", "wrong".repeat(10))).status).toBe(401);

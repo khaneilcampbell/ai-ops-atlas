@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missionReceipt, type ReceiptReview } from "./receipt";
+import { missionReceipt, receiptCountsTowardSuccess, type ReceiptReview } from "./receipt";
 import type { MissionDetail, MissionTaskView } from "./types";
 
 // Controlled fixtures only: no row here is production evidence.
@@ -138,7 +138,11 @@ describe("Mission Receipt", () => {
   it("is failed, blocked or not finished from the mission state, with the reason", () => {
     expect(missionReceipt(detail({ state: "FAILED", stateReason: "n8n timed out" })).reasons[0]).toMatch(/n8n timed out/);
     expect(missionReceipt(detail({ state: "FAILED" })).outcome).toBe("failed");
-    expect(missionReceipt(detail({ state: "CANCELLED" }, [task({ state: "cancelled" })])).outcome).toBe("failed");
+    const stopped = missionReceipt(detail({ state: "CANCELLED", stateReason: "Cancelled by Khaneil" }, [task({ state: "cancelled" })]));
+    expect(stopped.outcome).toBe("cancelled");
+    expect(stopped.reasons).toEqual(["Cancelled before any step finished: Cancelled by Khaneil"]);
+    // Cancelled after some work finished is still judged on what finished (never accepted, so unverified).
+    expect(missionReceipt(detail({ state: "CANCELLED" }, [task(), task({ id: "t2", key: "pricing", state: "cancelled" })])).outcome).toBe("unverified");
     const blocked = missionReceipt(detail({ state: "BLOCKED" }, [task({ state: "blocked", blockedReason: "No verified adapter" })]));
     expect(blocked.outcome).toBe("blocked");
     expect(blocked.reasons).toContain("Market research: No verified adapter.");
@@ -169,6 +173,11 @@ describe("Mission Receipt", () => {
     expect(r.resources).toMatchObject({ budgetUsd: 1.5, spentUsd: 0.14, modelCalls: 2, inputTokens: 3300, outputTokens: 900, attempts: 2 });
     expect(r.recoveries.map((x) => x.detail)).toEqual(["Retried by Khaneil"]);
     expect(r.problems[0]).toMatchObject({ task: "market", error: "First send timed out" });
+  });
+
+  it("leaves open, blocked and never-started missions out of a success rate", () => {
+    expect(["successful", "partial", "failed", "unverified"].every((o) => receiptCountsTowardSuccess(o as never))).toBe(true);
+    expect(["in_progress", "cancelled", "blocked"].some((o) => receiptCountsTowardSuccess(o as never))).toBe(false);
   });
 
   it("reports no token use when no step reported it, instead of zero", () => {

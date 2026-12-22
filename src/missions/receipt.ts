@@ -17,7 +17,9 @@ import type { MissionDetail, MissionState, MissionTaskState } from "./types";
 
 export const RECEIPT_VERSION = 1;
 
-export type ReceiptOutcome = "successful" | "partial" | "failed" | "blocked" | "unverified" | "in_progress";
+// "cancelled" is a mission stopped before any step finished: nothing was attempted, so it is neither a success
+// nor a failure, and a success rate leaves it out (receiptCountsTowardSuccess).
+export type ReceiptOutcome = "successful" | "partial" | "failed" | "blocked" | "unverified" | "in_progress" | "cancelled";
 
 export const RECEIPT_OUTCOME_LABEL: Record<ReceiptOutcome, string> = {
   successful: "Successful",
@@ -26,7 +28,11 @@ export const RECEIPT_OUTCOME_LABEL: Record<ReceiptOutcome, string> = {
   blocked: "Blocked",
   unverified: "Unverified",
   in_progress: "Not finished yet",
+  cancelled: "Cancelled before work began",
 };
+
+/** Whether a receipt belongs in a mission success rate: finished or stopped work, not open or never-started missions. */
+export const receiptCountsTowardSuccess = (o: ReceiptOutcome): boolean => o !== "in_progress" && o !== "cancelled" && o !== "blocked";
 
 /** One independent review verdict (atlas.deliverable_reviews), for the latest version of a deliverable. */
 export interface ReceiptReview {
@@ -209,9 +215,12 @@ export function missionReceipt(d: MissionDetail, reviews: readonly ReceiptReview
   const failedChecks = result.checks.filter((c) => !c.ok);
   const reasons: string[] = [];
   let outcome: ReceiptOutcome;
-  if (m.state === "FAILED" || (m.state === "CANCELLED" && done === 0)) {
+  if (m.state === "FAILED") {
     outcome = "failed";
-    reasons.push(`Mission ${m.state === "FAILED" ? "failed" : "was cancelled before any step finished"}${m.stateReason ? `: ${m.stateReason}` : "."}`);
+    reasons.push(`Mission failed${m.stateReason ? `: ${m.stateReason}` : "."}`);
+  } else if (m.state === "CANCELLED" && done === 0) {
+    outcome = "cancelled";
+    reasons.push(`Cancelled before any step finished${m.stateReason ? `: ${m.stateReason}` : "."}`);
   } else if (BLOCKED_STATES.has(m.state)) {
     outcome = "blocked";
     reasons.push(m.state === "AWAITING_APPROVAL" ? "Waiting for Khaneil's approval." : m.state === "PAUSED" ? "Paused." : `Blocked${m.stateReason ? `: ${m.stateReason}` : "."}`);
