@@ -7,7 +7,9 @@ call is counted against the job's limits before it is made and priced after it r
 from __future__ import annotations
 
 import json
-from typing import Any
+import re
+from dataclasses import dataclass, field
+from typing import Any, Callable
 
 from crewai.llms.base_llm import BaseLLM
 
@@ -16,6 +18,43 @@ from .transport import Transport
 
 # CrewAI's agent loop reads "Final Answer:". The transport returns only the answer, so it is wrapped here.
 FINAL = "Thought: I have the evidence I need.\nFinal Answer: "
+
+
+@dataclass
+class Investigation:
+    """An agentic task (the agentic standard, Khaneil 2026-12-22): the agent picks one read-only tool per
+    step, sees what the site read, and decides what next, until it gives its answer or runs out of steps.
+    `check` reviews the answer in code; a weak answer gets one retry with a fixed note the site words."""
+    tools: frozenset[str]
+    max_steps: int
+    check: Callable[[dict, set[str]], list[str]]
+    steps: list[str] = field(default_factory=list)
+    calls: int = 0
+    retried: bool = False
+    feedback: list[str] = field(default_factory=list)
+    observations: dict[str, str] = field(default_factory=dict)
+
+
+def _cites_to_steps(value: Any, n: int) -> Any:
+    """The site numbers an investigation's blocks C1.. in the order the tools were read; S<i> = step i."""
+    if isinstance(value, dict):
+        return {k: _cites_to_steps(v, n) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_cites_to_steps(v, n) for v in value]
+    if isinstance(value, str) and re.fullmatch(r"C\d{1,2}", value) and 1 <= int(value[1:]) <= n:
+        return "S" + value[1:]
+    return value
+
+
+def _feedback_codes(problems: list[str], read_any: bool) -> list[str]:
+    if not read_any:
+        return ["no_tools"]
+    codes = []
+    if any(".evidence" in p for p in problems):
+        codes.append("evidence")
+    if any("findings" in p and ".evidence" not in p for p in problems):
+        codes.append("findings")
+    return (codes or ["shape"])[:2]
 
 
 def _flatten(messages: Any) -> tuple[str, str]:
@@ -35,7 +74,7 @@ class AtlasLLM(BaseLLM):
 
     model_config = {"arbitrary_types_allowed": True}
 
-    def __init__(self, *, transport: Transport, guard: Guard, task_schemas: dict[str, str], events: list[dict], sources: list[dict[str, str]] | None = None, prior_for: Any = None, **kw: Any):
+    def __init__(self, *, transport: Transport, guard: Guard, task_schemas: dict[str, str], events: list[dict], sources: list[dict[str, str]] | None = None, prior_for: Any = None, agentic: dict[str, Investigation] | None = None, **kw: Any):
         super().__init__(model="atlas-gateway", provider="atlas", **kw)
         object.__setattr__(self, "_transport", transport)
         object.__setattr__(self, "_guard", guard)
@@ -43,12 +82,20 @@ class AtlasLLM(BaseLLM):
         object.__setattr__(self, "_events", events)
         object.__setattr__(self, "_sources", sources or [])
         object.__setattr__(self, "_prior_for", prior_for or (lambda task: {}))
+        object.__setattr__(self, "_agentic", agentic or {})
+
+    def observation(self, task_key: str, tool: str) -> str:
+        """What a CrewAI tool returns: the counts the site read for this step (crews/ops_health.py)."""
+        inv = self._agentic.get(task_key)
+        return (inv.observations.get(tool) if inv else None) or "The site returned no counts for this tool."
 
     def call(self, messages: Any, tools: Any = None, callbacks: Any = None, available_functions: Any = None, from_task: Any = None, from_agent: Any = None, response_model: Any = None) -> str:
         task_key = getattr(from_task, "name", None) or "unknown"
         schema = self._schemas.get(task_key)
         if not schema:
             raise RuntimeError(f"Task {task_key} has no answer shape on record, so no call was made.")
+        if task_key in self._agentic:
+            return self._step(task_key, schema, messages, from_task)
         try:
             n = self._guard.before_call()
             system, prompt = _flatten(messages)
@@ -76,3 +123,52 @@ class AtlasLLM(BaseLLM):
 
     def get_context_window_size(self) -> int:
         return 32_000
+
+    def _step(self, task_key: str, schema: str, messages: Any, from_task: Any) -> str:
+        """One turn of an investigation, as CrewAI ReAct text: an Action for a tool, or the Final Answer."""
+        inv: Investigation = self._agentic[task_key]
+        while True:
+            if inv.calls >= inv.max_steps:
+                reason = f"{task_key} used all {inv.max_steps} steps without an answer that passed its checks."
+                self._events.append({"event": "model.stop", "task": task_key, "kind": "steps", "reason": reason})
+                raise RuntimeError(reason)
+            try:
+                self._guard.before_call()
+                inv.calls += 1
+                system, prompt = _flatten(messages)
+                answer = self._transport.infer(call=inv.calls, task_key=task_key, schema=schema, system=system, prompt=prompt, sources=[], prior=self._prior_for(from_task),
+                                               steps=list(inv.steps), feedback=list(inv.feedback))
+                self._guard.after_call(answer.model, answer.input_tokens, answer.output_tokens, answer.cost_usd)
+            except Exception as e:
+                self._events.append({"event": "model.stop", "task": task_key, "kind": getattr(e, "kind", "refused" if type(e).__name__ == "TransportRefused" else "error"), "reason": str(e)[:500]})
+                raise
+            try:
+                step = json.loads(answer.text)
+            except ValueError:
+                step = {}
+            action = step.get("action") if isinstance(step, dict) else None
+            self._events.append({"event": "model.call", "call": inv.calls, "task": task_key, "schema": schema, "model": answer.model, "input_tokens": answer.input_tokens,
+                                 "output_tokens": answer.output_tokens, "cost_usd": answer.cost_usd, "simulated": answer.simulated, "ref": answer.provider_ref,
+                                 "step": inv.calls, "action": action, "thought": str(step.get("thought", ""))[:300] if isinstance(step, dict) else ""})
+            inv.feedback = []
+            if action in inv.tools:
+                inv.steps.append(action)
+                inv.observations[action] = (answer.observation or "")[:12_000]
+                thought = str(step.get("thought", "")).replace("\n", " ")[:300] or f"I should read {action}."
+                return f"Thought: {thought}\nAction: {action}\nAction Input: {{}}"
+            final = step.get("final") if action == "final" and isinstance(step, dict) else None
+            if isinstance(final, dict):
+                final = _cites_to_steps(final, len(inv.steps))
+                ids = {f"S{i}" for i in range(1, len(inv.steps) + 1)}
+                problems = inv.check(final, ids) + ([] if inv.steps else ["read no tool"])
+            else:
+                problems = ["no final review in the answer" if action == "final" else f"unknown action {action!r}"]
+            if not problems:
+                return FINAL + json.dumps(final)
+            self._events.append({"event": "agent.check", "task": task_key, "step": inv.calls, "problems": problems[:5], "retry": not inv.retried})
+            if inv.retried:
+                reason = f"{task_key}'s answer failed its checks after one retry: {'; '.join(problems[:3])}"
+                self._events.append({"event": "model.stop", "task": task_key, "kind": "checks", "reason": reason[:500]})
+                raise RuntimeError(reason)
+            inv.retried = True
+            inv.feedback = _feedback_codes(problems, bool(inv.steps))

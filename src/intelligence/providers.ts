@@ -214,7 +214,7 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   "benjaire-ops-monitor": {
     slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 10, maxContextTokens: 24_000,
     missionTypes: ["market_research", "product_opportunity", "competitor_analysis", "mission_planning", "operations_review"],
-    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_ops_review", "crew_action_plan"],
+    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_agent_step", "crew_ops_review", "crew_action_plan"],
     review: "Independent review (another agent or Khaneil) before any finding becomes knowledge; Khaneil approves any spend, listing or message.",
     note: "Andre Thompson, Business Operations: public market and product research for Benjaire's first revenue.",
   },

@@ -15,12 +15,16 @@ from typing import Any
 
 # Level 0 advisory .. 4 governed operational autonomy (ATLAS-INTEL-001 section 10). The runtime itself
 # never takes an outside action, so every level here only widens which READ tools a job may use.
+# Andre's read-only Atlas record tools (server/runtime/opsTools.ts OPS_TOOLS). The site runs them; on the
+# worker they only hand CrewAI the counts the site returned for the step Andre took.
+ATLAS_RECORD_TOOLS = frozenset({"site_health", "database_health", "mission_board", "cloud_worker", "recent_failures"})
+
 AUTONOMY_TOOLS: dict[int, frozenset[str]] = {
     0: frozenset(),
-    1: frozenset({"public_page"}),
-    2: frozenset({"public_page"}),
-    3: frozenset({"public_page"}),
-    4: frozenset({"public_page"}),
+    1: frozenset({"public_page"}) | ATLAS_RECORD_TOOLS,
+    2: frozenset({"public_page"}) | ATLAS_RECORD_TOOLS,
+    3: frozenset({"public_page"}) | ATLAS_RECORD_TOOLS,
+    4: frozenset({"public_page"}) | ATLAS_RECORD_TOOLS,
 }
 
 # Tools that would act outside Atlas. None is implemented; a job naming one is refused before it starts.
@@ -67,8 +71,10 @@ class RuntimePolicy:
         return d
 
 
-CEILING = RuntimePolicy(autonomy=2, max_model_calls=6, max_iter=3, max_runtime_s=540, max_rpm=8, budget_usd=1.50)
-"""Hard ceilings. $1.50 matches Leila's existing n8n session budget, so the runtime can never exceed it."""
+CEILING = RuntimePolicy(autonomy=2, max_model_calls=7, max_iter=6, max_runtime_s=540, max_rpm=8, budget_usd=1.50)
+"""Hard ceilings. $1.50 matches Leila's existing n8n session budget, so the runtime can never exceed it.
+7 calls and 6 loop turns fit the operations crew: Andre's investigation (up to 5 steps, one retry
+included), Connor's review and the plan (Khaneil 2026-12-22, the agentic standard)."""
 
 
 class PolicyError(ValueError):

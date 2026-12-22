@@ -12,6 +12,7 @@ import type { GeminiMissionType } from "../../src/intelligence/providers";
 import type { JobRow } from "./queue";
 import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
 import { longEnough, postN8nWebhook, type N8nWebhookEnv } from "../n8nWebhook";
+import { OPS_MAX_STEPS, OPS_TOOLS, parseSteps, stepInstructions } from "./opsTools";
 
 export const CREW_WORK = "research.product_intelligence";
 /** The Andre + Connor operations crew (ATLAS-INTEL-001 second brief): read-only health and security review. */
@@ -104,7 +105,8 @@ export function crewContext(env: { ATLAS_CREW_RUNTIME?: string }, job: JobRow, n
       generated_at: new Date(now).toISOString(),
       flags: { crew_runtime: crewSwitchOn(env) },
       profiles: { [OPS_CREW.lead]: professionalProfile(OPS_CREW.lead), [OPS_CREW.security]: professionalProfile(OPS_CREW.security) },
-      limits: { autonomy: 1, max_model_calls: 3, budget_usd: 0, tools: [] },
+      // Andre: up to OPS_MAX_STEPS investigation calls (one retry included), then Connor, then the plan.
+      limits: { autonomy: 1, max_model_calls: OPS_MAX_STEPS + 2, max_iter: OPS_MAX_STEPS + 1, budget_usd: 0, tools: Object.keys(OPS_TOOLS) },
       allowed_hosts: [],
       sources: [],
     };
@@ -127,11 +129,12 @@ function brief(agentId: string): string {
   return [`You are ${p.name}, ${p.title} at Benjaire.`, lead ? `Method: ${lead.method.slice(0, 4).join(" ")}` : "", lead ? `Before answering, check: ${lead.judgment.slice(0, 3).join("; ")}.` : ""].filter(Boolean).join(" ").slice(0, 1_200);
 }
 
-export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown }
+/** steps and feedback: only for Andre's ops_review investigation (opsTools.ts). */
+export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown; steps?: unknown; feedback?: unknown }
 
 /** Builds the gateway request for one crew task, or says why not. Pure: tests call it directly. */
-export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, toolCounts?: string): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
-  if (job.work === OPS_CREW_WORK) return opsRequest(job, b, aggregate);
+export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, toolCounts?: string, records?: Record<string, unknown>): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
+  if (job.work === OPS_CREW_WORK) return opsRequest(job, b, aggregate, records);
   if (job.work !== CREW_WORK) return { ok: false, status: 409, message: `This job is ${job.work}; only ${CREW_WORK} jobs make crew calls.` };
   const task = typeof b.task_key === "string" ? CREW_TASKS[b.task_key] : undefined;
   if (!task) return { ok: false, status: 400, message: `task_key is one of ${Object.keys(CREW_TASKS).join(", ")}.` };
@@ -176,40 +179,56 @@ export async function crewTools(job: JobRow, b: CrewInferBody, shopSales?: ShopS
   return { tools: [{ ...base, state: "unavailable", reason: t.ok ? "No counts in the answer." : t.reason }] };
 }
 
+/** The counts of the tool Andre's step picked, read from this call's records; undefined for final. */
+export function observationFor(answer: unknown, records: Record<string, unknown>): string | undefined {
+  const pick = answer && typeof answer === "object" ? (answer as Record<string, unknown>).action : undefined;
+  if (typeof pick !== "string" || !(pick in OPS_TOOLS)) return undefined;
+  return opsAggregate(OPS_TOOLS[pick].read(records)).slice(0, MAX_SOURCE_CHARS) || "(no counts)";
+}
+
 /** POST /api/hooks/runtime/infer for a held crew job. */
 export async function crewInfer(env: GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader) {
   if (!crewSwitchOn(env)) return { status: 503, body: { state: "refused", reason: "The CrewAI runtime isn't switched on for the site (ATLAS_CREW_RUNTIME)." } };
   let aggregate: string | undefined;
-  if (job.work === OPS_CREW_WORK && typeof b.task_key === "string" && OPS_TASKS[b.task_key]?.aggregate) {
+  let rec: Record<string, unknown> | undefined;
+  const opsTask = job.work === OPS_CREW_WORK && typeof b.task_key === "string" ? OPS_TASKS[b.task_key] : undefined;
+  if (opsTask?.aggregate || opsTask?.investigates) {
     if (!records) return { status: 503, body: { state: "refused", reason: "Atlas's records can't be read for this crew call." } };
-    aggregate = opsAggregate(await records());
+    const raw = await records();
+    rec = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    if (opsTask.aggregate) aggregate = opsAggregate(rec);
   }
   const { tools, toolCounts } = await crewTools(job, b, shopSales);
-  const r = crewRequest(job, b, aggregate, toolCounts);
+  const r = crewRequest(job, b, aggregate, toolCounts, rec);
   if (!r.ok) return { status: r.status, body: { state: "refused", reason: r.message } };
   const a = await infer(env, r.value, deps, now);
   if (a.status === "done") {
-    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations, tools } };
+    // Andre picked a tool: the site reads it and hands back its counts, which CrewAI shows him as the
+    // observation. On his next step the site reads it again itself rather than trusting this copy.
+    const observation = opsTask?.investigates && rec ? observationFor(a.answer, rec) : undefined;
+    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations, tools, observation } };
   }
   return { status: 200, body: { state: a.status, reason: a.reason, retry_at: "retryAt" in a ? a.retryAt : undefined, tools } };
 }
 
 // ── Operations crew (Andre + Connor) ────────────────────────────────────────────────────────────────────
 
-interface OpsTask { call: number; agent: string; schema: string; missionType: GeminiMissionType; slot: "light" | "advanced"; aggregate: boolean; prior: readonly string[]; instructions: string }
+/** investigates: Andre's agentic investigation, calls 1 to OPS_MAX_STEPS, one tool he picks per step (opsTools.ts). */
+interface OpsTask { call: number; agent: string; schema: string; missionType: GeminiMissionType; slot: "light" | "advanced"; aggregate: boolean; investigates?: boolean; prior: readonly string[]; instructions: string }
 
 /** Fixed per task, including who answers: the worker can't pick the agent. */
 export const OPS_TASKS: Readonly<Record<string, OpsTask>> = {
   ops_review: {
-    call: 1, agent: OPS_CREW.lead, schema: "crew_ops_review", missionType: "operations_review", slot: "advanced", aggregate: true, prior: [],
-    instructions: "Act as Atlas's operations analyst. From the record counts only, judge Atlas's operational health and give at most eight findings, each with a severity, what the counts show, a concrete improvement and the block ids. Say what the counts can't show under unknowns. Never guess numbers that aren't in the blocks.",
+    // Instructions for each step come from opsTools.ts stepInstructions.
+    call: 1, agent: OPS_CREW.lead, schema: "crew_agent_step", missionType: "operations_review", slot: "advanced", aggregate: false, investigates: true, prior: [],
+    instructions: "",
   },
   security_review: {
-    call: 2, agent: OPS_CREW.security, schema: "crew_security_review", missionType: "security_review", slot: "advanced", aggregate: true, prior: ["ops_review"],
+    call: OPS_MAX_STEPS + 1, agent: OPS_CREW.security, schema: "crew_security_review", missionType: "security_review", slot: "advanced", aggregate: true, prior: ["ops_review"],
     instructions: "Act as Atlas's cybersecurity specialist. For each of the operations analyst's findings, say whether it carries a security risk (exposure, credentials, access, integrity, availability) and how to reduce it, with block ids. List findings with no risk under no_risk_found. Add a 'new' risk only if the counts show it. Never invent incidents or alerts.",
   },
   action_plan: {
-    call: 3, agent: OPS_CREW.lead, schema: "crew_action_plan", missionType: "operations_review", slot: "light", aggregate: false, prior: ["ops_review", "security_review"],
+    call: OPS_MAX_STEPS + 2, agent: OPS_CREW.lead, schema: "crew_action_plan", missionType: "operations_review", slot: "light", aggregate: false, prior: ["ops_review", "security_review"],
     instructions: "Consolidate both reviews into an ordered action plan for Khaneil: at most ten steps, each with an owner, the finding ids behind it, and needs_approval true for anything that changes production, permissions, spending or sends outside Atlas. This plan is advice; nothing is changed by it.",
   },
 };
@@ -251,10 +270,11 @@ export function opsAggregate(records: unknown): string {
   return lines.join("\n");
 }
 
-function opsRequest(job: JobRow, b: CrewInferBody, aggregate?: string): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
+function opsRequest(job: JobRow, b: CrewInferBody, aggregate?: string, records?: Record<string, unknown>): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
   if (job.agent_id !== OPS_CREW.lead) return { ok: false, status: 409, message: `The operations crew is led by ${OPS_CREW.lead}.` };
   const task = typeof b.task_key === "string" ? OPS_TASKS[b.task_key] : undefined;
   if (!task) return { ok: false, status: 400, message: `task_key is one of ${Object.keys(OPS_TASKS).join(", ")}.` };
+  if (task.investigates) return investigateRequest(job, b, task, records);
   if (b.call !== task.call) return { ok: false, status: 400, message: `${b.task_key as string} is call ${task.call}.` };
   if (typeof b.live !== "boolean") return { ok: false, status: 400, message: "Say live: true (a real call) or false (a dry run)." };
   // The worker sends no data for this crew: a sources list is refused rather than ignored.
@@ -275,6 +295,30 @@ function opsRequest(job: JobRow, b: CrewInferBody, aggregate?: string): { ok: tr
     value: {
       agent: task.agent, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: task.call, slot: task.slot,
       objective: e.objective.slice(0, 2_000), instructions: `${brief(task.agent)}\n${task.instructions}`.slice(0, 2_000), context, schema: task.schema,
+      priority: "normal", deadline: e.deadline, live: b.live,
+    },
+  };
+}
+
+/**
+ * One step of Andre's investigation. The worker names the tools he picked so far; the site reads each one
+ * itself from this call's records (C1 = first tool read, C2 = second, ...), so every observation he sees
+ * is one the site computed. The answer is a crew_agent_step: another tool, or final with the review.
+ */
+function investigateRequest(job: JobRow, b: CrewInferBody, task: OpsTask, records?: Record<string, unknown>): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
+  const p = parseSteps(b.call, b.steps, b.feedback);
+  if (!p.ok) return { ok: false, status: 400, message: p.message };
+  if (typeof b.live !== "boolean") return { ok: false, status: 400, message: "Say live: true (a real call) or false (a dry run)." };
+  if (Array.isArray(b.sources) && b.sources.length) return { ok: false, status: 400, message: "The operations crew reads Atlas's records on the site; send no sources." };
+  if (!records) return { ok: false, status: 503, message: "Atlas's records can't be read for this step." };
+  const read = new Date().toISOString().slice(0, 16);
+  const context: ContextItem[] = p.steps.map((t, i) => ({ kind: "aggregate", source: `https://atlas.local/tools/${job.id}/${i + 1}/${t}`, text: `Tool ${t} (step ${i + 1}), read ${read}Z:\n${(opsAggregate(OPS_TOOLS[t].read(records)) || "(no counts)").slice(0, MAX_SOURCE_CHARS)}` }));
+  const e = job.envelope;
+  return {
+    ok: true,
+    value: {
+      agent: task.agent, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: b.call as number, slot: task.slot,
+      objective: e.objective.slice(0, 2_000), instructions: `${brief(task.agent)}\n${stepInstructions(b.call as number, p.steps, p.feedback)}`.slice(0, 4_000), context, schema: task.schema,
       priority: "normal", deadline: e.deadline, live: b.live,
     },
   };

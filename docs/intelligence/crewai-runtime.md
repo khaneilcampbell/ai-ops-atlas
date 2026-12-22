@@ -322,3 +322,27 @@ Crew, not isolated calls. The first build had folded them into three calls; this
 - **Not built:** any listing, pricing, publishing or design work. No new database, queue, scheduler or
   worker.
 
+
+## 14. The agentic standard: Andre investigates with his own tools (Khaneil, 2026-12-22)
+
+Khaneil: "Are my agents agentic, they move like automation" and "I want my agents to run like my pipeline".
+His April pipeline was smart because two agents chose their own Google searches in a loop. Atlas's crews
+made one fixed call per agent with no tools. The standard every Atlas crew agent now follows:
+
+1. **A goal, not a script.** The task states the goal and the tools; the agent decides what to read.
+2. **Real tools, chosen by the agent.** CrewAI `BaseTool`s in a ReAct loop (`Action` → `Observation`).
+   Andre's five tools are read-only Atlas counts (`server/runtime/opsTools.ts` `OPS_TOOLS`): `site_health`,
+   `database_health`, `mission_board`, `cloud_worker`, `recent_failures`.
+3. **The site runs every tool.** The worker sends only the names of the tools picked so far; on each step
+   the site reads the records again and rebuilds every earlier observation itself (blocks C1, C2, ... in
+   the order read). The worker can't feed the agent data the site didn't read, and no key sits on Oracle.
+4. **Bounded.** Up to 5 steps (`OPS_MAX_STEPS`, one answer shape `crew_agent_step`: a tool or `final`),
+   the job's call, time and $0 budget limits, and the last step must answer.
+5. **Checked, with one retry.** Code checks the answer (findings, severity, evidence only from tools read).
+   A weak answer gets one retry with a fixed note the site words (`OPS_FEEDBACK`); a second weak answer
+   stops the crew. Connor then reviews the findings for security risk.
+6. **Recorded.** The report lists each step (tool and reason), any check and retry, and evidence as S1..Sn.
+
+Calls: Andre 1-5, Connor 6, plan 7 (runtime ceiling 7 calls, 6 loop turns). All on the Gemini free tier
+until Khaneil picks a model. Next under the same standard: Serper web search for Leila's niche scout and
+market analyst, run on the site with the Pages secret `SERPER_API_KEY`.

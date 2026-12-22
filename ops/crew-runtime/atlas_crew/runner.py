@@ -216,7 +216,11 @@ def _run_ops(job: dict[str, Any], *, transport: Transport, cancelled: Callable[[
         return out
 
     guard = Guard(policy, clock=clock, cancelled=cancelled)
-    llm = AtlasLLM(transport=transport, guard=guard, task_schemas=oh.SCHEMAS, events=events, sources=[], prior_for=prior_for)
+    from .llm import Investigation
+    inv = Investigation(tools=frozenset(oh.TOOLS) & policy.tools, max_steps=oh.MAX_STEPS, check=check_ops_review)
+    if not inv.tools:
+        return _fail(job, "The operations crew needs Andre's read-only Atlas tools in its limits.", notes)
+    llm = AtlasLLM(transport=transport, guard=guard, task_schemas=oh.SCHEMAS, events=events, sources=[], prior_for=prior_for, agentic={"ops_review": inv})
     crew = oh.build(specs, llm, policy, str(job.get("objective", ""))[:2000])
     stop: str | None = None
     try:
@@ -236,11 +240,12 @@ def _run_ops(job: dict[str, Any], *, transport: Transport, cancelled: Callable[[
     for t in crew.tasks:
         raw = getattr(t.output, "raw", None) if t.output else None
         outputs[t.name] = parse(raw) if raw else None
-    ids = {"C1"}  # the site's record-counts block; earlier answers are context, not evidence
+    ids = {"C1"}  # Connor's block: the site's record counts; earlier answers are context, not evidence
+    step_ids = {f"S{i}" for i in range(1, len(inv.steps) + 1)}  # Andre's: the tools he read, in order
     checks: dict[str, list[str]] = {}
     review, sec, plan = outputs.get("ops_review"), outputs.get("security_review"), outputs.get("action_plan")
     fids = {str(f.get("id")) for f in (review or {}).get("findings") or [] if isinstance(f, dict)}
-    for name, value, check in (("ops_review", review, lambda v: check_ops_review(v, ids)),
+    for name, value, check in (("ops_review", review, lambda v: check_ops_review(v, step_ids)),
                                ("security_review", sec, lambda v: check_security_review(v, fids, ids)),
                                ("action_plan", plan, lambda v: check_action_plan(v, fids, MEMBERS))):
         if value is not None:
@@ -266,7 +271,12 @@ def _run_ops(job: dict[str, Any], *, transport: Transport, cancelled: Callable[[
     for k, title in (("action_plan", "Action plan"), ("ops_review", "Operations review (Andre)"), ("security_review", "Security review (Connor)")):
         if outputs.get(k):
             lines += [f"## {title}", "", "```json", json.dumps(outputs[k], indent=2)[:12000], "```", ""]
-    lines += ["## Evidence", "", "C1: Atlas's record counts and states, computed by the site on each call (never sent to this runtime).", "", "## Checks", ""]
+    lines += ["## How Andre investigated", ""]
+    lines += [f"{i}. {ev.get('action')}: {ev.get('thought', '')}" for i, ev in enumerate([ev for ev in events if ev["event"] == "model.call" and ev.get("task") == "ops_review"], 1)] or ["(no steps)"]
+    lines += [f"- Check before answering: {'; '.join(ev['problems'])}{' (one retry given)' if ev.get('retry') else ''}" for ev in events if ev["event"] == "agent.check"]
+    lines += ["", "## Evidence", ""]
+    lines += [f"S{i}: tool {t}, read by the site at step {i} (counts and states only)." for i, t in enumerate(inv.steps, 1)]
+    lines += ["C1 (Connor's review): Atlas's record counts and states, computed by the site on each call (never sent to this runtime).", "", "## Checks", ""]
     lines += [f"- {k}: {'passed' if not ps else '; '.join(ps)}" for k, ps in checks.items()]
     result = {
         "status": status,
@@ -278,7 +288,7 @@ def _run_ops(job: dict[str, Any], *, transport: Transport, cancelled: Callable[[
             "agent_id": job["agent_id"], "crew": list(MEMBERS), "correlation_id": job["correlation_id"], "idempotency_key": key,
             "n8n_execution_id": job.get("n8n_execution_id"), "policy": policy.to_dict(), "policy_notes": notes, "stop": stop,
             "duration_s": guard.elapsed_s(), "usage": vars(guard.usage), "events": events, "task_calls": callers, "sources": [], "refused_sources": [],
-            "checks": checks, "simulated": simulated,
+            "checks": checks, "simulated": simulated, "investigation": {"steps": list(inv.steps), "calls": inv.calls, "retried": inv.retried},
         },
     }
     _done[key] = result

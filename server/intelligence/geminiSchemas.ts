@@ -194,6 +194,17 @@ const CREW_OPS_REVIEW: JsonSchema = {
     unknowns: strs(6, "Something the records don't show."), confidence: level,
   },
 };
+/** One step of Andre's investigation (server/runtime/opsTools.ts): read a tool, or give the review. */
+export const OPS_STEP_ACTIONS = ["site_health", "database_health", "mission_board", "cloud_worker", "recent_failures", "final"];
+const CREW_AGENT_STEP: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["thought", "action"],
+  properties: {
+    thought: s("One or two sentences: what the counts so far show and why this next step."),
+    action: { type: "string", enum: OPS_STEP_ACTIONS, description: "A tool to read next, or final." },
+    final: { ...CREW_OPS_REVIEW, description: "Only with action final: the review." },
+  },
+};
 const CREW_SECURITY_REVIEW: JsonSchema = {
   type: "object", additionalProperties: false,
   required: ["risks", "no_risk_found", "confidence"],
@@ -220,6 +231,7 @@ const CREW_ACTION_PLAN: JsonSchema = {
 
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
   crew_action_plan: CREW_ACTION_PLAN,
+  crew_agent_step: CREW_AGENT_STEP,
   crew_ops_review: CREW_OPS_REVIEW,
   crew_security_review: CREW_SECURITY_REVIEW,
   crew_niche_scout: CREW_NICHE_SCOUT,

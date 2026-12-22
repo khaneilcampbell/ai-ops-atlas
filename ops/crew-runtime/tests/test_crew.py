@@ -259,16 +259,21 @@ def ops_go(j, answers=None):
 
 @unittest.skipUnless(HAVE, "CrewAI not installed")
 class OpsCrew(unittest.TestCase):
-    def test_two_agents_three_calls_all_checks(self):
+    def test_andre_investigates_then_connor_and_the_plan(self):
         r, t = ops_go(ops_job())
         self.assertEqual(r["status"], "completed", r["summary"])
         self.assertTrue(r["summary"].startswith("SHADOW RUN"))
-        self.assertEqual([c["task"] for c in t.calls], ["ops_review", "security_review", "action_plan"])
-        self.assertEqual([c["prior"] for c in t.calls], [[], ["ops_review"], ["ops_review", "security_review"]])
-        self.assertEqual([c["sources"] for c in t.calls], [0, 0, 0])  # the site attaches the records, not the runtime
+        self.assertEqual([c["task"] for c in t.calls], ["ops_review"] * 3 + ["security_review", "action_plan"])
+        # Andre's calls are numbered 1, 2, 3 and carry only the names of the tools he picked so far.
+        self.assertEqual([(c["call"], c["steps"]) for c in t.calls[:3]], [(1, []), (2, ["mission_board"]), (3, ["mission_board", "database_health"])])
+        self.assertEqual([c["prior"] for c in t.calls[3:]], [["ops_review"], ["ops_review", "security_review"]])
+        self.assertEqual([c["sources"] for c in t.calls], [0] * 5)  # the site attaches the records, not the runtime
         e = r["execution"]
         self.assertEqual(e["crew"], ["benjaire-ops-monitor", "soc-detection-lead"])
-        self.assertEqual(e["usage"]["calls"], 3)
+        self.assertEqual(e["investigation"], {"steps": ["mission_board", "database_health"], "calls": 3, "retried": False})
+        self.assertIn("S1: tool mission_board", r["report_markdown"])
+        self.assertIn('"S2"', r["report_markdown"])  # Andre's C2 is his second step
+        self.assertEqual(e["usage"]["calls"], 5)
         self.assertEqual(e["usage"]["cost_usd"], 0.0)
         self.assertTrue(all(not v for v in e["checks"].values()), e["checks"])
         self.assertIn("(needs approval)", " ".join(r["findings"]))
@@ -294,11 +299,50 @@ class OpsCrew(unittest.TestCase):
         self.assertEqual(r["status"], "failed")
         self.assertIn("needs_approval", " ".join(r["findings"]))
 
-    def test_uncited_finding_and_missed_verdict_fail(self):
+    def test_missed_verdict_fails(self):
         a = copy.deepcopy(OPS["shadow"]["answers"])
-        a["ops_review"]["findings"][0]["evidence"] = ["C9"]
         a["security_review"]["no_risk_found"] = []
         r, _ = ops_go(ops_job(), a)
-        joined = " ".join(r["findings"])
-        self.assertIn("F1.evidence", joined)
-        self.assertIn("no verdict on F2", joined)
+        self.assertIn("no verdict on F2", " ".join(r["findings"]))
+
+    def test_a_weak_answer_gets_one_retry_with_a_fixed_note(self):
+        a = copy.deepcopy(OPS["shadow"]["answers"])
+        good = copy.deepcopy(a["ops_review"][2])
+        a["ops_review"][2]["final"]["findings"][0]["evidence"] = ["C9"]  # a block he never read
+        a["ops_review"].insert(3, good)
+        r, t = ops_go(ops_job(), a)
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertEqual([c["feedback"] for c in t.calls if c["task"] == "ops_review"], [[], [], [], ["evidence"]])
+        self.assertTrue(r["execution"]["investigation"]["retried"])
+        self.assertIn("one retry given", r["report_markdown"])
+
+    def test_second_weak_answer_stops_the_crew(self):
+        a = copy.deepcopy(OPS["shadow"]["answers"])
+        a["ops_review"][2]["final"]["findings"][0]["evidence"] = ["C9"]
+        a["ops_review"].insert(3, copy.deepcopy(a["ops_review"][2]))
+        r, t = ops_go(ops_job(), a)
+        self.assertEqual(r["status"], "failed")
+        self.assertIn("after one retry", r["summary"])
+        self.assertNotIn("security_review", [c["task"] for c in t.calls])
+
+    def test_answering_without_reading_a_tool_is_refused(self):
+        a = copy.deepcopy(OPS["shadow"]["answers"])
+        a["ops_review"] = [a["ops_review"][2], a["ops_review"][2]]
+        r, t = ops_go(ops_job(), a)
+        self.assertEqual(r["status"], "failed")
+        self.assertEqual([c["feedback"] for c in t.calls if c["task"] == "ops_review"], [[], ["no_tools"]])
+
+    def test_step_limit_stops_an_endless_investigation(self):
+        a = copy.deepcopy(OPS["shadow"]["answers"])
+        a["ops_review"] = [{"thought": "TEST", "action": "cloud_worker"}] * 6
+        r, t = ops_go(ops_job(), a)
+        self.assertEqual(r["status"], "failed")
+        self.assertLessEqual(sum(1 for c in t.calls if c["task"] == "ops_review"), 5)
+        self.assertIn("steps", r["summary"])
+
+    def test_no_tools_in_the_limits_means_no_run(self):
+        j = ops_job()
+        j["limits"]["tools"] = []
+        r, t = ops_go(j)
+        self.assertEqual(r["status"], "failed")
+        self.assertEqual(t.calls, [])

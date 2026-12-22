@@ -13,41 +13,62 @@
   },
   "limits": {
     "autonomy": 1,
-    "max_model_calls": 3,
+    "max_model_calls": 7,
+    "max_iter": 6,
     "budget_usd": 0,
-    "tools": []
+    "tools": [
+      "site_health",
+      "database_health",
+      "mission_board",
+      "cloud_worker",
+      "recent_failures"
+    ]
   },
   "shadow": {
     "answers": {
-      "ops_review": {
-        "overall": "degraded",
-        "findings": [
-          {
-            "id": "F1",
-            "title": "Open tasks waiting",
-            "severity": "medium",
-            "detail": "TEST: 3 tasks blocked.",
-            "recommendation": "TEST: review blocked tasks.",
-            "evidence": [
-              "C1"
-            ]
-          },
-          {
-            "id": "F2",
-            "title": "One check degraded",
-            "severity": "low",
-            "detail": "TEST: ledger check degraded.",
-            "recommendation": "TEST: backfill missing runs.",
-            "evidence": [
-              "C1"
-            ]
+      "ops_review": [
+        {
+          "thought": "TEST: open work is the likeliest problem, so read the mission board first.",
+          "action": "mission_board"
+        },
+        {
+          "thought": "TEST: 3 tasks are blocked; check the database ledger for why.",
+          "action": "database_health"
+        },
+        {
+          "thought": "TEST: enough to answer.",
+          "action": "final",
+          "final": {
+            "overall": "degraded",
+            "findings": [
+              {
+                "id": "F1",
+                "title": "Open tasks waiting",
+                "severity": "medium",
+                "detail": "TEST: 3 tasks blocked.",
+                "recommendation": "TEST: review blocked tasks.",
+                "evidence": [
+                  "C1"
+                ]
+              },
+              {
+                "id": "F2",
+                "title": "One check degraded",
+                "severity": "low",
+                "detail": "TEST: ledger check degraded.",
+                "recommendation": "TEST: backfill missing runs.",
+                "evidence": [
+                  "C2"
+                ]
+              }
+            ],
+            "unknowns": [
+              "TEST: why tasks are blocked"
+            ],
+            "confidence": "medium"
           }
-        ],
-        "unknowns": [
-          "TEST: why tasks are blocked"
-        ],
-        "confidence": "medium"
-      },
+        }
+      ],
       "security_review": {
         "risks": [
           {
