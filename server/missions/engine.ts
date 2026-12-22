@@ -2093,6 +2093,18 @@ async function dispatch(
 
 export interface Sender {
   role: "agent" | "department_lead" | "workflow" | "coordinator";
+  /**
+   * Atlas's own recheck of a model-free report, set only by the site's code (server/runtime/api.ts reran the
+   * worker's rules on the records it served). Never read from a message: the hook builds its Sender itself.
+   */
+  recheck?: Recheck;
+}
+
+/** The site reran the report's rules on the records it handed out and compared the results. */
+export interface Recheck {
+  matched: boolean;
+  /** What was compared, and on a mismatch what differed. */
+  detail: string;
 }
 
 /** A protocol message from outside the engine (Phase 2: n8n adapters with the callback key). */
@@ -2113,7 +2125,7 @@ export async function receiveMessage(
         status: 404,
         body: { accepted: false, message: "No such mission." },
       };
-    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious);
+    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious, sender.recheck);
   });
   // Move the mission on. A repeat of an applied report moves it on too: n8n retries when its first
   // call was cut off, and that first call may have stored the report but not finished this step
@@ -2144,6 +2156,7 @@ async function receiveIn(
   msg: MissionMessage,
   role: Sender["role"],
   suspicious: string[] = [],
+  recheck?: Recheck,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // A repeated message changes nothing and gets the same answer.
   const fresh = await logEvent(db, {
@@ -2276,7 +2289,7 @@ async function receiveIn(
         await moveTask(db, m, t, "running", t.agent_id, {}, "Acknowledged");
       break;
     case "completion_report":
-      await complete(d, db, m, t, tasks, msg, suspicious);
+      await complete(d, db, m, t, tasks, msg, suspicious, recheck);
       break;
     case "failure_notification":
       // A refusal from the orchestrator that a retry can't fix (no grant, no adapter, wrong agent, budget too small)
@@ -2357,9 +2370,16 @@ async function refuse(
 export function verification(
   msg: Pick<MissionMessage, "evidence_refs" | "fact_check">,
   suspicious: readonly string[],
+  recheck?: Recheck,
 ): { verified: boolean; reason: string; factCheck: FactCheck | null } {
   const fc = msg.fact_check ?? null;
   if (suspicious.length) return { verified: false, reason: "The report had text Atlas flagged.", factCheck: fc };
+  // A model-free report from Atlas's own worker: verified only when Atlas reran the same rules on the records it
+  // served and got the same findings (Khaneil's pick, 2026-12-22: "Recheck the numbers").
+  if (recheck)
+    return recheck.matched
+      ? { verified: true, reason: `Atlas reran the same rules on the records it handed the worker: ${recheck.detail}`, factCheck: fc }
+      : { verified: false, reason: `Atlas's recheck didn't match the report: ${recheck.detail}`, factCheck: fc };
   if (!msg.evidence_refs.some((e) => e.kind === "url"))
     return { verified: false, reason: "No sources to check: general knowledge only.", factCheck: fc };
   if (!fc) return { verified: false, reason: "Sources were cited but not fact-checked.", factCheck: null };
@@ -2405,6 +2425,7 @@ async function complete(
   tasks: TaskRow[],
   msg: MissionMessage,
   suspicious: string[],
+  recheck?: Recheck,
 ): Promise<void> {
   const problems = verifyReport(m, t, msg);
   if (problems.length)
@@ -2432,7 +2453,7 @@ async function complete(
   const summary = corrections.length
     ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
     : msg.summary;
-  const check = verification(msg, suspicious);
+  const check = verification(msg, suspicious, recheck);
   for (const key of json<string[]>(t.deliverables, []))
     await addDeliverable(
       db,
