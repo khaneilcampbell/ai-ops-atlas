@@ -56,3 +56,19 @@ describe("CrewAI product intelligence job", () => {
     expect(ok.markdown).toContain("correlation `c`");
   });
 });
+
+describe("the crew image can import what the worker runs (ATLAS-016, 2026-12-22)", () => {
+  // The worker starts `python -I -m atlas_crew.runner`. -I ignores PYTHONPATH and the working folder, so the first
+  // live crew job failed with "No module named 'atlas_crew'" although every scripted test passed. The image must put
+  // the package on the venv's own path and prove the import while it builds.
+  it("registers CREW_DIR with the venv and checks the import at build time", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { CREW_DIR, CREW_PYTHON } = await import("./product-intelligence.mjs");
+    const docker = readFileSync(new URL("../Dockerfile.crew", import.meta.url), "utf8");
+    expect(docker).toContain(`COPY ops/crew-runtime/atlas_crew/ ${CREW_DIR}/atlas_crew/`);
+    expect(docker).toMatch(new RegExp(`echo ${CREW_DIR} > .*purelib.*\\.pth`));
+    expect(docker).toContain(`${CREW_PYTHON} -I -c "import atlas_crew.runner"`);
+    // The import check runs from /, not from CREW_DIR, so it can't pass only because of the working folder.
+    expect(docker).toMatch(/cd \/ && .*import atlas_crew\.runner/);
+  });
+});
