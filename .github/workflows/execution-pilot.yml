@@ -13,6 +13,7 @@ on:
       - "ops/oracle-runtime/worker/Dockerfile.browser"
       - "ops/oracle-runtime/worker/seccomp/playwright.json"
       - "ops/oracle-runtime/compose.yaml"
+      - "ops/oracle-runtime/host/apparmor/atlas-browser"
       - ".github/workflows/execution-pilot.yml"
 permissions:
   contents: read
@@ -74,12 +75,17 @@ jobs:
           persist-credentials: false
       - name: Build the browser worker image
         run: docker build -f ops/oracle-runtime/worker/Dockerfile.browser -t atlas-runtime-browser:local .
+      - name: Load the container's AppArmor profile (Docker's default plus userns)
+        run: |
+          sudo cp ops/oracle-runtime/host/apparmor/atlas-browser /etc/apparmor.d/atlas-browser
+          sudo apparmor_parser -r -W /etc/apparmor.d/atlas-browser
       - name: Run the browser job once with the Micro's limits
         run: |
           set -o pipefail
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
           docker run --rm --read-only --tmpfs /tmp:size=192m --shm-size 128m --cap-drop ALL \
             --security-opt no-new-privileges:true --security-opt seccomp=ops/oracle-runtime/worker/seccomp/playwright.json \
+            --security-opt apparmor=atlas-browser \
             --memory 640m --memory-swap 1g --cpus 1 --pids-limit 512 \
             atlas-runtime-browser:local sh -c 'node pilot-browser.mjs /tmp/out; s=$?; cat /tmp/out/report.md 2>/dev/null; echo "memory.peak bytes: $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)"; echo "memory.swap.peak bytes: $(cat /sys/fs/cgroup/memory.swap.peak 2>/dev/null || echo unknown)"; exit $s' | tee "$RUNNER_TEMP/container.log"
       - name: Memory peak

@@ -42,8 +42,9 @@ services:
       - /tmp:size=192m
     shm_size: 128m
     cap_drop: [ALL]
-    # Playwright's profile allows the user namespaces Chromium's sandbox needs; nothing else is loosened.
-    security_opt: ["no-new-privileges:true", "seccomp=./worker/seccomp/playwright.json"]
+    # Playwright's seccomp profile and the atlas-browser AppArmor profile (host/apparmor/atlas-browser: Docker's
+    # default plus `userns`) allow the user namespaces Chromium's sandbox needs; nothing else is loosened.
+    security_opt: ["no-new-privileges:true", "seccomp=./worker/seccomp/playwright.json", "apparmor=atlas-browser"]
     # Sized for the free E2.1.Micro (952 MB, shared with the crew worker; Dec 22). The site never hands out a
     # browser job while another job runs (server/runtime/queue.ts EXCLUSIVE_WORK), and the limit comes from the
     # measured peak in .github/workflows/execution-pilot.yml, with room to spare.
