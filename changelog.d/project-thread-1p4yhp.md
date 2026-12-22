@@ -1,1 +1,2 @@
 - 2026-12-21 · When a change to main adds, changes or removes an agent, Atlas now rebuilds every agent's Library reports right away instead of waiting for the 9 PM run (#796)
+- 2026-12-22 · After an update, opening Atlas asks only for your fingerprint, not your Mac password too (from the update after this one) (#PR)
