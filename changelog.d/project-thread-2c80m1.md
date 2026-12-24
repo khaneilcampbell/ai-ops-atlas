@@ -1,0 +1,1 @@
+- 2026-12-24 · Atlas now has a written plan for simpler navigation: every page, tab and building has a planned home, and a check stops any page from being lost when menus change later. Nothing on screen changed (ATLAS-UX-004A)

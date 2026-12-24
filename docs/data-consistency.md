@@ -209,6 +209,7 @@ migration that reads the old one.
 | `atlas:review-cadence`, `atlas:review-last`, `atlas:backup-undo` | `src/views/core/LearningConsole.tsx`, `src/lib/backup.ts` | review reminders, undo for the last backup restore |
 | `atlas:city-life` | `src/lifestyle/citySettings.ts` | Living City settings (simulation, never proof) |
 | `atlas:etags`, `atlas:repoCache` | `src/lib/storage.ts` | GitHub read caches, safe to throw away |
+| `atlas:settings`, `atlas:mapMode`, `atlas:mapInside` | `src/state.tsx`, `src/views/Map.tsx`, `src/views/map3d/inside.ts` | app preferences (start page, refresh, owners), the map's 2D/3D choice and the building last entered; named here because the UX-004 navigation plan (`src/lib/navPlan.ts`) lists them as ids a navigation change must keep |
 | other keys (alerts dismissed, map prefs, routines, time zone) | their screens | screen preferences, not records |
 | `actions.json`, `runs.json`, `config.json`, `ecosystem.json`, `journal.json`, `snapshot.json`, `usage-sync.json`, `atlas-backup.json` | `src-tauri/src/` | Mac app: write actions, intel runs and settings, investment journal, usage sync, backups |
 
