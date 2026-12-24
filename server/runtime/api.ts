@@ -67,6 +67,12 @@ export interface RuntimeSeams extends Seams {
 const MAX_BODY = 220_000;
 const MAX_SCREENSHOT_B64 = 200_000;
 const MAX_REPORT = 40_000;
+/**
+ * A crew call reads Atlas's records and then waits for the model (Gemini allows 60 s an attempt), so the
+ * 8-second database limit cut every call off as "The database didn't answer within 8 seconds" (ATLAS-016,
+ * Dec 24). It gets its own limit, still under the 120 seconds the worker waits for the answer (transport.py).
+ */
+export const CREW_CALL_TIMEOUT_MS = 110_000;
 
 const short = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -133,7 +139,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
           const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [] }, now(), records, shopSales);
           return reply(r.status, r.body);
-        });
+        }, CREW_CALL_TIMEOUT_MS);
       }
       default:
         return reply(404, { message: "Unknown runtime route." });
