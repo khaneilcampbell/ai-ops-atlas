@@ -1,0 +1,1 @@
+- 2026-12-24 · Atlas can now check Andre's price claims against the prices it worked out itself, and points out where he called the middle price the top one, as on day 3 of the practice run. Nothing about the practice run or its grades changes (#PR)
