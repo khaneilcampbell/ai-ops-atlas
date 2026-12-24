@@ -16,6 +16,7 @@
 
 import { askMemory, assessEvidence, rankByQuestion, usableMemory, type CenterMemory, type Evidence, type MemoryByAgent, type MemoryCenter, type TimelineEntry } from "../../src/data/memoryIntel";
 import type { ContextItem, MemoryRow } from "../../src/data/memory";
+import { learningLedger } from "../../src/data/learningLedger";
 import { terms } from "../../src/intelligence/retrieval";
 import type { Db } from "../data/db";
 import { AGENT_POLICIES, canReadMemory, type Actor } from "../data/policy";
@@ -149,6 +150,29 @@ export async function memoryCenter({ db, actor }: MemoryCtx): Promise<Answer> {
     lastSweep: iso(s.last_sweep),
   };
   return ok(answer);
+}
+
+/**
+ * GET memory/learning: every lesson as one learning record (src/data/learningLedger.ts), from the
+ * mission it came from to the results measured after it was used, with the verification check, the
+ * lifecycle step it reached and the first cohort's rows. Khaneil only; read-only. The center's
+ * timeline keeps 12 events per memory, so each lesson's full history is read here.
+ */
+export async function learning(ctx: MemoryCtx): Promise<Answer> {
+  if (ctx.actor.kind !== "owner") return no(403, "Only Khaneil reads the learning ledger.");
+  const center = await memoryCenter(ctx);
+  if (center.status !== 200) return center;
+  const { memories } = center.body as MemoryCenter;
+  const ids = memories.filter((m) => m.kind === "lesson").map((m) => m.id);
+  const history = new Map<string, TimelineEntry[]>();
+  if (ids.length)
+    for (const e of await ctx.db.query<Record<string, unknown>>(
+      "SELECT action, memory_id, memory_ids, actor, note, at FROM atlas.memory_events WHERE memory_id = ANY(string_to_array($1::text, ',')::uuid[]) OR memory_ids <> '' ORDER BY at",
+      [ids.join(",")],
+    ))
+      for (const id of idsOf(e))
+        if (ids.includes(id)) history.set(id, [...(history.get(id) ?? []), { at: iso(e.at)!, action: String(e.action), actor: String(e.actor), note: (e.note as string | null) ?? null }]);
+  return ok(learningLedger(memories, Date.now(), history));
 }
 
 export async function ask({ db, actor, url }: MemoryCtx): Promise<Answer> {
