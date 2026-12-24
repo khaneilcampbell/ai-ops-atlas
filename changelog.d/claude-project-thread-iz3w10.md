@@ -1,1 +1,1 @@
-- 2026-12-24 · New workforce scorecard: Atlas now scores all 18 agents on eight skills and an autonomy level using only real mission records (reports and settings don't count), and shows when an agent's set autonomy is higher than its work proves (#PR)
+- 2026-12-24 · New workforce scorecard: Atlas now scores all 18 agents on eight skills and an autonomy level using only real mission records (reports and settings don't count), and shows when an agent's set autonomy is higher than its work proves (#828)
