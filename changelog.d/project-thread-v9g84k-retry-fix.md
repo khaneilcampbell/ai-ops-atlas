@@ -1,1 +1,1 @@
-- 2026-12-24 · The practice run's "try again in 2 minutes" step now works: on day 4 it was refused because it used a step number Atlas doesn't accept, so Andre's mission was skipped (#PR)
+- 2026-12-24 · The practice run's "try again in 2 minutes" step now works: on day 4 it was refused because it used a step number Atlas doesn't accept, so Andre's mission was skipped (#834)
