@@ -31,3 +31,33 @@ export function useReadyMadeRequest(): string | null {
     () => pending,
   );
 }
+
+// A goal picked outside the New mission form (Compass › Objectives "Plan a mission for this goal",
+// UX-003A design A, 2026-12-24). The form takes it the next time it shows and picks that goal, so
+// Khaneil only writes what he wants. Same rules as above: nothing is created until he presses Plan.
+let pendingGoal: string | null = null;
+const goalListeners = new Set<() => void>();
+const emitGoal = () => goalListeners.forEach((l) => l());
+
+export function requestGoalMission(goalCode: string) {
+  pendingGoal = goalCode;
+  emitGoal();
+}
+
+/** The form calls this once it has picked the goal, so the pick isn't applied twice. */
+export function takeGoalMission(): string | null {
+  const g = pendingGoal;
+  pendingGoal = null;
+  if (g) emitGoal();
+  return g;
+}
+
+export function useGoalMissionRequest(): string | null {
+  return useSyncExternalStore(
+    (l) => {
+      goalListeners.add(l);
+      return () => goalListeners.delete(l);
+    },
+    () => pendingGoal,
+  );
+}

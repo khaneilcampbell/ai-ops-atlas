@@ -50,6 +50,18 @@ describe("Today", () => {
     expect(t.next?.title).toContain("DEC-001");
   });
 
+  it("asks to link only unlinked missions, not standalone ones that say why they have no goal (UX-003A)", () => {
+    const t = buildToday(
+      base({
+        missions: ok([
+          mission({ id: "p", code: "ATLAS-016", state: "RUNNING", constraints: ["No goal, because it is a standing Operations & Governance program mission (ATLAS-CONT-001)."] }),
+          mission({ id: "u", code: "ATLAS-017", state: "RUNNING", constraints: [] }),
+        ]),
+      }),
+    );
+    expect(t.noGoal.map((l) => l.title)).toEqual(["ATLAS-017 · Mission"]);
+  });
+
   it("puts urgent items first: high attention and approvals about to expire", () => {
     const attention: AttentionItem[] = [{ id: "a", severity: "high", title: "CI failing", detail: "main", target: { kind: "repo", id: "o/r" } }, { id: "b", severity: "low", title: "Minor", detail: "" }];
     const approvals: PendingApprovalRow[] = [{ id: "p", kind: "spend", proposed_action: "Raise cap", context: null, area: "finance", requested_by: "andre", goal_code: null, created_at: "2026-12-14T00:00:00Z", expires_at: "2026-12-14T18:00:00Z" }];

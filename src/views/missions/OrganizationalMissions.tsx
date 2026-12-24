@@ -12,7 +12,7 @@ import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
 import { readyMade } from "../../missions/readyMade";
-import { takeReadyMade, useReadyMadeRequest } from "../../missions/readyMadeRequest";
+import { takeGoalMission, takeReadyMade, useGoalMissionRequest, useReadyMadeRequest } from "../../missions/readyMadeRequest";
 import {
   canRetry,
   canRunMissions,
@@ -216,6 +216,14 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
     setTitle(x.title);
     setBudget(String(x.budgetUsd));
   }, [asked, ready]);
+  // "Plan a mission for this goal" on a Compass goal card (UX-003A) picks that goal here, once the
+  // active goals are read, so the plan is linked from the start.
+  const askedGoal = useGoalMissionRequest();
+  useEffect(() => {
+    if (!askedGoal || stored.state !== "ready") return;
+    const code = takeGoalMission();
+    if (code && goals.some((g) => g.code === code)) setGoalCode(code);
+  }, [askedGoal, stored.state, goals]);
   return (
     <form
       className="exec-form task-form"

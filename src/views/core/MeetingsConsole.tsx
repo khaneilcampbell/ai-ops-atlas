@@ -3,6 +3,7 @@ import { SEED_MEMORY } from "../../intelligence/knowledge";
 import { useIntel } from "../../intelligence/app";
 import { fromDevice, searchTerms } from "../../intelligenceCore/knowledge";
 import { canRunMissions, createMission, type MissionsState } from "../../missions/client";
+import { STANDALONE_REASON } from "../../strategy/goalLink";
 import { workKind } from "../../missions/departments";
 import { meetingBudget, meetingMaxMinutes, MEETING_OUTPUTS, MEETINGS, strategyRoom, type MeetingType, type SeatStatus, type StrategyRoom } from "../../missions/meetings";
 import { TEMPLATES } from "../../missions/templates";
@@ -104,7 +105,7 @@ export function MeetingsConsole({ missions }: { missions: MissionsState }) {
 
   const call = async () => {
     setBusy(true);
-    const r = await createMission({ objective: def.objective, title: def.label, template: def.template, mode: "dry_run", budgetUsd: budget });
+    const r = await createMission({ objective: def.objective, title: def.label, template: def.template, mode: "dry_run", budgetUsd: budget, noGoalReason: STANDALONE_REASON.meeting(def.label) });
     setNote(r.ok ? `${def.label} created as a dry-run mission. Approve its plan in the Task Center to start it.` : r.message);
     setBusy(false);
   };

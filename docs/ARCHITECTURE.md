@@ -67,6 +67,7 @@ number arrive when that PR merges.
 | Consistency monitor (AGDC-001) | derived on screen from the sources above; never stored | `src/consistency/monitor.ts` `checkConsistency`, shown by `src/views/intel/ConsistencyBlock.tsx` |
 | Intelligence Explorer graph (how everything connects) | derived on the page from the sources above; never stored | `src/intelGraph/` `buildIntelGraph`, `inspect`, `detectGaps` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
+| Which goal a mission serves (UX-003A): a goal, a standalone reason, or neither | `atlas.missions.goal_id`, or the "No goal, because ..." first constraint; never a second copy | `src/strategy/goalLink.ts` `missionLink`, `missionsForGoal`, `linkSummary`; `NewMission` requires `goalCode` or `noGoalReason`; see `docs/ux/goals-missions-tasks.md` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
 | Read-only context for outside advisors (ChatGPT) | the sources above; tools, schemas and safety in `src/contextBridge/` | `npm run context:export`; `/mcp` (off) via `server/contextBridge.ts` |
 | Outside tools (integrations): purpose, allowed agents, read/write, quota, fees, approvals, status | `src/modules/integrationRegistry.ts`, extending the read contracts in `src/modules/integrations.ts`; status computed from n8n runs, never stored | `integrationStatus`, `toolsForAgent` |

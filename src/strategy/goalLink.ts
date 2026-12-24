@@ -48,3 +48,47 @@ export function goalLabel(goals: readonly StoredGoalRow[], goalId: string | null
   const g = goals.find((x) => x.id === goalId);
   return g ? `${g.code} · ${g.title}` : null;
 }
+
+// ---- UX-003A: one link from a goal to its missions (Khaneil, 2026-12-24) --------------------------
+// A mission's goal is its atlas.missions.goal_id, set by the engine from goalCode. Every screen that
+// lists a goal's missions, or counts missions by how they're linked, reads it through these helpers,
+// so Compass, Business and Today can't disagree.
+
+/** How a mission is tied to the goals: to one, explained as standalone, or not at all. */
+export type MissionLink = "goal" | "standalone" | "unlinked";
+
+/** A goal, a standalone reason, or neither. The reason is the "No goal, because ..." line the engine keeps. */
+export function missionLink(m: { goalId?: string | null; constraints?: readonly string[] }): MissionLink {
+  if (m.goalId) return "goal";
+  return noGoalFrom(m.constraints) ? "standalone" : "unlinked";
+}
+
+/** The missions working towards one goal, newest first. An empty id matches nothing. */
+export function missionsForGoal<M extends { goalId?: string | null; createdAt: string }>(goalId: string | null | undefined, missions: readonly M[]): M[] {
+  if (!goalId) return [];
+  return missions.filter((m) => m.goalId === goalId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export interface LinkSummary {
+  total: number;
+  goal: number;
+  standalone: number;
+  unlinked: number;
+}
+
+/** How many missions serve a goal, say why they serve none, or do neither (the ones to fix). */
+export function linkSummary(missions: readonly { goalId?: string | null; constraints?: readonly string[] }[]): LinkSummary {
+  const s: LinkSummary = { total: missions.length, goal: 0, standalone: 0, unlinked: 0 };
+  for (const m of missions) s[missionLink(m)] += 1;
+  return s;
+}
+
+/**
+ * Why missions filed from a place with no goal picker serve no goal. Each fits the 8-300 character rule
+ * and names where the mission came from, so it reads as a real standalone mission, not a forgotten link.
+ */
+export const STANDALONE_REASON = {
+  runSheet: (agentName: string) => `it is a one-off task for ${agentName.slice(0, 80)}, started from the agent's Run button.`,
+  scenario: "it is a what-if scenario turned into a dry run from the Scenario console.",
+  meeting: (label: string) => `it is the ${label.slice(0, 80)} meeting, run as a dry run from the Meetings console.`,
+} as const;
