@@ -1,1 +1,1 @@
-- 2026-12-24 · The Intelligence Explorer no longer lists 7 n8n workflows as "Not in Atlas yet" when an agent already links them; it now agrees with the Workflow Automation Plant (#PR)
+- 2026-12-24 · The Intelligence Explorer no longer lists 7 n8n workflows as "Not in Atlas yet" when an agent already links them; it now agrees with the Workflow Automation Plant (#825)
