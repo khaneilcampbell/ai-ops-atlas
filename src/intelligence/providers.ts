@@ -244,7 +244,7 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,
     missionTypes: ["documentation_review", "knowledge_classification", "quality_review"],
-    schemas: ["business_findings", "quality_review", "exam_answer"],
+    schemas: ["business_findings", "quality_review", "exam_answer", "doc_audit"],
     review: "Review only: Eleanor never edits; Khaneil or the owning agent decides.",
     note: "Eleanor Park, Documentation: summaries and gap checks of public documentation.",
   },
