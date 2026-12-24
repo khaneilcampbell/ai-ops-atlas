@@ -198,3 +198,24 @@ describe("Mission Receipt reads the independent reviews (controlled fixtures)", 
     expect(receipt.reasons).toContain("1 independent review sent work back.");
   });
 });
+
+describe("workforce mission scorecard route (ATLAS-AUTO-002, controlled fixtures)", () => {
+  it("scores agents from mission records: completed work with an unverified deliverable stays at L1", async () => {
+    await submit(1);
+    await db.query(`INSERT INTO atlas.mission_events (mission_id, task_id, kind, actor, detail) VALUES ($1, $2, 'message.completion_report', $3, 'Done')`, [missionId, taskId, ANDRE]);
+    const res = await accountabilityRoute(db, "GET", ["accountability", "workforce"], {});
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { metrics: { liveMissionsFinished: number; verifiedMissions: number }; agents: { facts: { agentId: string; liveTasks: number; liveCompleted: number; deliverables: number; deliverablesVerified: number; reports: number }; autonomy: { level: number }; scores: Record<string, number | null> }[] };
+    // The mission is still running and nothing is verified: no finished or verified mission.
+    expect(body.metrics).toMatchObject({ liveMissionsFinished: 0, verifiedMissions: 0 });
+    // The 18 professional agents only: no skills, automations or retired entries.
+    expect(body.agents).toHaveLength(18);
+    const andre = body.agents.find((a) => a.facts.agentId === ANDRE)!;
+    expect(andre.facts).toMatchObject({ liveTasks: 1, liveCompleted: 1, deliverables: 1, deliverablesVerified: 0, reports: 1 });
+    expect(andre.autonomy.level).toBe(1);
+    expect(andre.scores.mission_execution).toBe(50);
+    // An agent with no records has nothing scored.
+    const marcus = body.agents.find((a) => a.facts.agentId === MARCUS)!;
+    expect(Object.values(marcus.scores).every((v) => v === null)).toBe(true);
+  });
+});

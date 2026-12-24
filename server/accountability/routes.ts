@@ -2,6 +2,7 @@
 //   GET  accountability                         the action queues (awaiting review, sent back, missions
 //                                               without a goal, completed work without a verified outcome,
 //                                               decisions awaiting approval, goal links to decide, dead letters)
+//   GET  accountability/workforce               the ATLAS-AUTO-002 workforce mission scorecard (read only)
 //   POST accountability/review        {deliverableId}                      run the gate, assign reviewers
 //   POST accountability/verdict       {deliverableId, lens, verdict, findings, evidence, idempotencyKey}
 //                                                                          Khaneil's own verdict (method owner)
@@ -14,6 +15,7 @@ import { isUuid } from "../../src/data/records";
 import type { Db } from "../data/db";
 import { reply } from "../http";
 import { LENSES, type Lens } from "../../src/accountability/routing";
+import { workforceReport } from "./workforce";
 import { AccountabilityError, OWNER, accountabilityQueues, decideGoalLink, proposeGoalLink, recordVerdict, requestReview } from "./engine";
 
 const VERDICTS = ["passed", "changes_required", "rejected", "verification_failed", "escalated"] as const;
@@ -23,6 +25,7 @@ const s = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.tr
 export async function accountabilityRoute(db: Db, method: string, parts: string[], body: Record<string, unknown>): Promise<Response> {
   try {
     if (method === "GET" && parts.length === 1) return reply(200, await accountabilityQueues(db));
+    if (method === "GET" && parts.length === 2 && parts[1] === "workforce") return reply(200, await workforceReport(db));
     if (method !== "POST") return reply(405, { message: "Use GET or POST." });
     if (parts[1] === "review" && parts.length === 2) {
       const id = s(body.deliverableId, 40);
