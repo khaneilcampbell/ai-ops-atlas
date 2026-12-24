@@ -11,9 +11,10 @@ const MODES: { view: View; label: string; icon: IconName; key: string; descripti
 
 /**
  * Three layouts of the same workspace. ⌘1, ⌘2 and ⌘3 switch between them from anywhere.
- * Mission Control stays lit on Workflow Intelligence, and carries the attention count.
+ * Mission Control stays lit on Workflow Intelligence, and carries the Needs you count: the same
+ * number as the Needs you button (needsYouList.ts), never a count of its own.
  */
-export function ViewSwitch({ badge = 0 }: { badge?: number }) {
+export function ViewSwitch({ badge = 0, badgeLabel }: { badge?: number; badgeLabel?: string }) {
   const { view, setView } = useAtlas();
   const on = sectionOf(view).id;
 
@@ -35,7 +36,7 @@ export function ViewSwitch({ badge = 0 }: { badge?: number }) {
         <button key={m.view} className={on === m.view ? "on" : ""} aria-pressed={on === m.view} onClick={() => setView(m.view)} title={`${m.label}: ${m.description} (⌘${m.key})`} aria-label={m.label}>
           <Icon name={m.icon} size={14} />
           <span className="view-description"><b>{m.label}</b><small>{m.description}</small></span>
-          {m.view === "overview" && badge > 0 && <span className="badge" aria-label={`${badge} need attention`}>{badge}</span>}
+          {m.view === "overview" && badge > 0 && <span className="badge" aria-label={`Needs you: ${badgeLabel ?? `${badge} waiting`}`}>{badge}</span>}
         </button>
       ))}
     </div>

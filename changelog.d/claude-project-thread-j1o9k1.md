@@ -1,0 +1,1 @@
+- 2026-12-24 · Needs you is now one count everywhere: the header button, the Mission Control badge, the iPhone tabs and Today show the same number, each approval appears once, problems to fix are included, and a source Atlas can't reach shows a dash instead of zero (#PR)

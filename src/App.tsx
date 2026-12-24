@@ -105,8 +105,6 @@ export default function App() {
       window.removeEventListener(OPEN_NEEDS_YOU_EVENT, needsYou);
     };
   }, []);
-  // Needs you (2026-12-21): read once here, shown by the header button or the iPhone tab and the drawer.
-  const needs = useNeedsYou();
   const [needsOpen, setNeedsOpen] = useState(false);
   useEffect(() => {
     // ⌘⇧K / Ctrl+Shift+K opens Mission Control from anywhere (⌘K stays the search box).
@@ -131,6 +129,9 @@ export default function App() {
   // Single owner: no setup popup. A device without a workspace gets the Atlas HQ one silently (it has no screen; the Hub page was removed 2026-12-17).
   useEffect(() => ensureWorkspace(), []);
   const attention = useMemo(() => attentionItems(catalog, repos, manifestIssues, Date.now(), uncataloged), [catalog, repos, manifestIssues, uncataloged]);
+  // Needs you (2026-12-21; one attention model, ATLAS-UX-002): read once here. The header button, the
+  // Mission Control badge, the iPhone tabs, the drawer and Today all show this one list.
+  const needs = useNeedsYou(attention, alerts);
 
   const trackedRepositories = new Set([...catalog.projects.map(p => p.repository), ...catalog.agents.map(a => a.repository), ...uncataloged]);
   const sync = syncStatus(trackedRepositories, repos);
@@ -200,12 +201,12 @@ export default function App() {
           </div>
         </div>
         <div className="spacer" />
-        <ViewSwitch badge={attention.length + alerts.length} />
+        <ViewSwitch badge={needs.list.items.length} badgeLabel={needs.label} />
         <GlobalSearch phone={phone} />
         <button type="button" className="mc-open" onClick={() => openMissionControl()} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long">{"\u00a0"}Atlas</span>
         </button>
-        {!phone && <NeedsYouButton count={needs.count} onOpen={() => setNeedsOpen((o) => !o)} />}
+        {!phone && <NeedsYouButton count={needs.count} label={needs.label} onOpen={() => setNeedsOpen((o) => !o)} />}
         <AlertPill open={alerts} />
         <VaultLockedPill />
         <UpdateButton />
@@ -225,8 +226,8 @@ export default function App() {
 
       {phone ? (
         <PhoneNav
-          attention={attention.length + alerts.length}
-          needs={{ count: needs.count, open: needsOpen, toggle: () => setNeedsOpen((o) => !o) }}
+          attention={needs.list.items.length}
+          needs={{ count: needs.count, label: needs.label, open: needsOpen, toggle: () => setNeedsOpen((o) => !o) }}
           status={{
             sync: refreshing ? "Refreshing…" : lastFetched ? `Latest sync ${relative(lastFetched)}` : "Not synced yet",
             coverage: syncFailing ? `${sync.failing.length} of ${trackedRepositories.size} repositories failed to sync and show saved data` : `${loadedRepositories} of ${trackedRepositories.size} repositories loaded`,
@@ -283,7 +284,7 @@ export default function App() {
         {/* Other pages still clear their own crashes when switching views. */}
         <ErrorBoundary key={view}>
           <Suspense fallback={<div className="page muted">Loading…</div>}>
-          {view === "overview" && <MissionControl attention={attention} />}
+          {view === "overview" && <MissionControl attention={attention} alerts={alerts} />}
           {view === "life-strategy" && <LifeStrategyView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
@@ -335,7 +336,7 @@ interface PhoneStatus { sync: string; coverage: string; failing: boolean; ci: st
  * sections and the sync and CI status the narrow header has no room for, so nothing sits
  * off-screen in a sideways-scrolling bar.
  */
-function PhoneNav({ attention, status, needs }: { attention: number; status: PhoneStatus; needs: { count: string; open: boolean; toggle: () => void } }) {
+function PhoneNav({ attention, status, needs }: { attention: number; status: PhoneStatus; needs: { count: string; label: string; open: boolean; toggle: () => void } }) {
   const { view, setView } = useAtlas();
   const [open, setOpen] = useState(false);
   const openSection = useSectionNav();
@@ -371,7 +372,7 @@ function PhoneNav({ attention, status, needs }: { attention: number; status: Pho
             {n.view === "overview" && attention > 0 && <span className="badge">{attention}</span>}
           </button>
         ))}
-        <button className={`nav-item ${needs.open ? "active" : ""}`} onClick={() => { setOpen(false); needs.toggle(); }} aria-label={`Needs you: ${needs.count === "–" ? "can't be read here" : `${needs.count} waiting`}`} aria-expanded={needs.open} aria-haspopup="dialog">
+        <button className={`nav-item ${needs.open ? "active" : ""}`} onClick={() => { setOpen(false); needs.toggle(); }} aria-label={`Needs you: ${needs.label}`} aria-expanded={needs.open} aria-haspopup="dialog">
           <Icon name="check" size={20} />
           <span>Needs you</span>
           {needs.count !== "0" && needs.count !== "–" && <span className="badge needs-badge">{needs.count}</span>}

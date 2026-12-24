@@ -6,7 +6,9 @@ import { answer, NOW } from "./github";
 
 // The Needs you drawer (design v2, Dec 21) on the hosted page, with records shaped like production:
 // a mission plan waiting for its OK (approves in place), an outside-world approval (opens its record),
-// a safe "other" approval (approves in place), a decision and a mission in review.
+// a safe "other" approval (approves in place), a decision and a mission in review. Since ATLAS-UX-002
+// the list also holds the one problem to fix that the stand-in GitHub data has (a failing CI run), so
+// the count is the same number Mission Control's badge and Today show.
 // Screenshots go to visual/out/needs-you/. Run with: npx playwright test -c visual/needs-you.config.ts
 const OUT = process.env.NEEDS_SHOTS ?? join(import.meta.dirname, "out", "needs-you");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -61,11 +63,12 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await open(page);
     const opener = label === "iphone" ? page.locator(".phone-tabs .nav-item", { hasText: "Needs you" }) : page.locator(".header .needs-open");
     await page.screenshot({ path: join(OUT, `${label}-closed.png`) });
-    await expect(opener).toContainText("5");
+    await expect(opener).toContainText("6");
     await opener.click();
     await settle(page, 1);
     const panel = page.getByRole("dialog", { name: /things wait for you/ });
-    await expect(panel).toContainText("5 things wait for you");
+    await expect(panel).toContainText("6 things wait for you");
+    await expect(panel.getByRole("region", { name: "Fix" }).locator(".needs-card")).toHaveCount(1);
     // Only the mission plan and the inside-Atlas approval approve in place; the email opens first.
     await expect(panel.getByRole("button", { name: "Approve", exact: true })).toHaveCount(2);
     await expect(panel.locator(".needs-card", { hasText: "12 buyers" })).toContainText("Leaves Atlas");

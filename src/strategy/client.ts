@@ -45,7 +45,9 @@ export function useStoredStrategy(): { stored: StoredStrategyState; refresh: () 
     void fetchStoredStrategy().then(setStored);
   }, []);
   useEffect(refresh, [refresh]);
-  useRefreshOnChange(["goal"], refresh);
+  // The stored strategy carries the pending atlas.approvals rows, so an approval decided anywhere
+  // (the Needs you drawer, Compass) refreshes every copy: Today and the header never disagree.
+  useRefreshOnChange(["goal", "approval"], refresh);
   return { stored, refresh };
 }
 

@@ -11,7 +11,7 @@ async function desktopChrome(page: Page, mac = true) {
     if (mac) document.documentElement.classList.add("mac-app");
     // The crowded case: the status button with its longest label (CI, sync and live all need a look).
     const label = document.querySelector(".header .status-menu-btn span:not(.dot):not([aria-hidden])");
-    if (label) label.textContent = "3 need a look";
+    if (label) label.textContent = "3 system issues";
   }, mac);
   await settle(page, 1);
 }

@@ -68,9 +68,9 @@ export function Board({ entries, agents, owns, open }: { entries: RegistryEntry[
           )}
         </div>
 
-        <aside className="card board-needs" aria-label="Needs you">
+        <aside className="card board-needs" aria-label="Automations that need you">
           <div className="board-needs-head">
-            <h2>Needs you</h2>
+            <h2>Automations that need you</h2>
             <span className="count-pill">{failing.length + drafts.length}</span>
           </div>
           {failing.length + drafts.length === 0 && <p className="muted small">Nothing is failing and no drafts are waiting.</p>}

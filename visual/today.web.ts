@@ -75,7 +75,10 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.setViewportSize({ width, height });
     await open(page);
     const today = page.locator(".today");
-    await expect(today).toContainText("4 things, 2 urgent");
+    // The stand-in's failing CI run shows once, on the agent that runs it (ATLAS-UX-002), and the
+    // header's Needs you count is the same number.
+    await expect(today).toContainText("3 things, 1 urgent");
+    if (label === "desktop") await expect(page.locator(".header .needs-open .needs-count")).toHaveText("3");
     await expect(today).toContainText("DEC-001 · Career case-study page");
     await expect(today).toContainText("ATLAS-002 · Atlas health review");
     await expect(today).toContainText("Never measured");

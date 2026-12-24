@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { buildToday, type TodayLine } from "../../commandCenter/today";
 import { useOpenTodayTarget, useTodayInputs } from "./todayInputs";
 import type { AttentionItem } from "../../lib/derive";
+import type { Watch } from "../../alerts/alerts";
 import { formatDay } from "../../lib/timezone";
 import { useAtlas } from "../../state";
 import { openLibrary } from "../../library/client";
@@ -18,9 +19,9 @@ import "../../styles/today.css";
  * three answers, then the numbered steps. The Command brief's quick answers fold in at the end, so
  * Overview has one briefing instead of two.
  */
-export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
+export function TodayJourney({ attention, alerts }: { attention: AttentionItem[]; alerts?: Watch[] }) {
   const { setView } = useAtlas();
-  const { inputs, stored, missions, decisions, reruns, refresh } = useTodayInputs(attention);
+  const { inputs, stored, missions, decisions, reruns, refresh } = useTodayInputs(attention, alerts);
   const today = useMemo(() => buildToday(inputs), [inputs]);
 
   // Atlas's production line (design A, Dec 17): the same records, read stage by stage.
