@@ -22,6 +22,8 @@
 //   /api/hooks/mission-tick      a schedule's reconciliation pass, same key or the tick-only
 //                                ATLAS_MISSION_TICK_TOKEN the GitHub timer holds (forHook "tick")
 
+import { fileOrgReport } from "./orgReport";
+import type { OutputsEnv } from "../outputs";
 import { isUuid } from "../../src/data/records";
 import { accountabilityRoute } from "../accountability/routes";
 import { MISSION_CHANGES, noteChange } from "../changes";
@@ -93,7 +95,7 @@ import { fromMissionMessage } from "../../src/observability/sources";
 import { linkFrom } from "../../src/observability/traceContext";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, ClaudeEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, ClaudeEnv, OutputsEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -107,6 +109,8 @@ export interface Seams {
   now?: () => number;
   adapter?: MissionAdapter;
   live?: boolean;
+  /** Files the organization mission report; tests replace it. */
+  report?: Deps["report"];
   /** Where approved decision actions are sent (server/decisions/n8nAdapter.ts); tests replace it. */
   actionAdapter?: ActionAdapter;
   /** GitHub reads for verifying decision actions (server/decisions/verify.ts); tests replace it. */
@@ -186,6 +190,8 @@ export async function withDeps<T>(
     live: seams.live ?? missionsLive(env),
     // Khaneil's autonomy ceiling on the site. Fails closed for live work when LIVE can't be read.
     ceiling: seams.ceiling ?? (() => ceilingOrRefusal(env.LIVE)),
+    // The organization report in the Library (Khaneil, 2026-12-22). Tests leave it out unless they pass one.
+    ...(seams.report ? { report: seams.report } : seams.db ? {} : { report: (id: string) => fileOrgReport(env, db, id) }),
     ...(seams.now ? { now: seams.now } : {}),
   });
   if (seams.db) return fn(await build(seams.db), names);

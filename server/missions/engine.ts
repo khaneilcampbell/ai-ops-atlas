@@ -77,6 +77,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { deliverableSections, noGoContradictions } from "../../src/missions/reportIntegrity";
 import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } from "../../src/missions/itOpsIncident";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
@@ -146,7 +147,17 @@ export interface Deps {
    * Absent (tests that don't exercise it): the engine's own limits only.
    */
   ceiling?: () => Promise<AutonomySettings | string>;
+  /**
+   * Files the organization mission report in the Library (server/missions/orgReport.ts) once every task has settled
+   * and again when Khaneil accepts (Khaneil, 2026-12-22). Runs after the state change commits; a failure never
+   * blocks the mission, it only means the Library copy waits for the next change.
+   */
+  report?: (missionId: string) => Promise<unknown>;
 }
+
+/** The organization report, best effort: the mission's own state change has already committed. */
+const fileReport = (d: Deps, missionId: string): Promise<void> =>
+  d.report ? d.report(missionId).then(() => undefined, () => undefined) : Promise.resolve();
 
 /** Reasons the ceiling refuses this mission now; empty when it may go ahead. */
 async function ceilingCheck(
@@ -1186,6 +1197,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
   const r = await rosterMaps(d).catch(() => null);
   const ceiling = d.ceiling ? await d.ceiling().catch(() => "The autonomy ceiling couldn't be read, so no live mission work runs.") : null;
   const outbox: PendingSend[] = [];
+  let settledNow = false;
   await d.db.tx(async (db) => {
     const m = await missionRow(db, missionId, true);
     if (m.state === "AWAITING_APPROVAL") {
@@ -1286,6 +1298,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
         MISSION_COORDINATOR,
         "Every task finished; the report waits for Khaneil",
       );
+      settledNow = true;
     } else if (status.stalled && m.state === "RUNNING")
       await moveMission(
         db,
@@ -1307,6 +1320,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
   });
   // Only now, with every claim committed, does anything leave Atlas.
   for (const s of outbox) await sendClaimed(d, s);
+  if (settledNow) await fileReport(d, missionId);
 }
 
 /** One pass: settle approvals, release, skip and gate tasks, run or dispatch ready ones. Returns whether anything moved. */
@@ -2389,6 +2403,24 @@ export function verification(
   return { verified: true, reason: `${fc.supported} of ${fc.checked} sourced claims checked against their pages${fc.unclear ? `, ${fc.unclear} unclear` : ""}.`, factCheck: fc };
 }
 
+/**
+ * Report integrity (Khaneil, 2026-12-22, from the ATLAS-008 organization report): each promised deliverable gets its
+ * own section of the report when the report has one for every deliverable, instead of the whole report filed under
+ * each; and a recommendation that picks a candidate an earlier step marked NO-GO is flagged, not filed quietly.
+ * Reviews are left alone: they judge, they don't recommend. See src/missions/reportIntegrity.ts.
+ */
+async function reportIntegrity(
+  db: Db,
+  t: TaskRow,
+  summary: string,
+  promised: readonly string[],
+): Promise<{ sections: Record<string, string> | null; contradictions: string[] }> {
+  const sections = deliverableSections(summary, promised.map((key) => ({ key, label: DELIVERABLES[key]?.label ?? key })));
+  if (t.kind === "review") return { sections, contradictions: [] };
+  const earlier = await upstreamResults(db, t);
+  return { sections, contradictions: noGoContradictions(summary, earlier) };
+}
+
 /** Atlas's own checks on a completion report. A model's "done" is never enough. */
 export function verifyReport(
   m: MissionRow,
@@ -2453,14 +2485,22 @@ async function complete(
   const summary = corrections.length
     ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
     : msg.summary;
-  const check = verification(msg, suspicious, recheck);
-  for (const key of json<string[]>(t.deliverables, []))
+  const promised = json<string[]>(t.deliverables, []);
+  const integrity = await reportIntegrity(db, t, summary, promised);
+  const verified = verification(msg, suspicious, recheck);
+  const check = integrity.contradictions.length
+    ? { ...verified, verified: false, reason: `${integrity.contradictions.join(" ")} Khaneil decides which call stands.` }
+    : verified;
+  const flagged = integrity.contradictions.length
+    ? (text: string) => `${short(text, 4000 - 20 - integrity.contradictions.join(" ").length)}\n\nAtlas check: ${integrity.contradictions.join(" ")}`
+    : (text: string) => text;
+  for (const key of promised)
     await addDeliverable(
       db,
       m,
       t,
       key,
-      summary,
+      flagged(integrity.sections?.[key] ?? summary),
       msg.evidence_refs,
       check.verified,
       check,
@@ -2929,6 +2969,7 @@ export async function acceptMission(
       m.partial ? "Accepted as a partial completion" : "Accepted by Khaneil",
     );
   });
+  await fileReport(d, id);
 }
 
 /** BLOCKED -> REVIEW: keep what finished, cancel the rest, mark the mission partial. */

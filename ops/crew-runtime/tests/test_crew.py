@@ -270,6 +270,10 @@ class SearchingResearchers(unittest.TestCase):
         self.assertEqual(r["execution"]["web_searches"], ["irregular income budget planner etsy", "best freelancer budget planner shops", "freelancer planner reviews complaints"])
         self.assertIn("| W1 | irregular income budget planner etsy |", r["report_markdown"])
         self.assertIn("    - W1\n", r["report_markdown"])  # the scout's C4 (the site's 4th block) became W1
+        # Every result is kept in the report, not only the cited ones (Khaneil, 2026-12-22: full transparency).
+        self.assertIn("## Web search results, in full", r["report_markdown"])
+        self.assertIn("### W3: freelancer planner reviews complaints", r["report_markdown"])
+        self.assertIn("SIMULATED", r["report_markdown"].split("## Web search results, in full")[1])
 
     def test_citing_a_search_that_never_ran_gets_one_retry(self):
         j, a = search_job()
