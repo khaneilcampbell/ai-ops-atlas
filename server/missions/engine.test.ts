@@ -970,6 +970,9 @@ describe("owner routes", () => {
     expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
     expect(appMissionRoute("GET", `${id.toUpperCase()}/receipt`)).toBe(`${id}/receipt`);
     expect(appMissionRoute("GET", "learning")).toBe("learning");
+    expect(appMissionRoute("GET", "accountability/workforce")).toBe("accountability/workforce");
+    expect(appMissionRoute("GET", "accountability")).toBeNull();
+    expect(appMissionRoute("POST", "accountability/workforce")).toBeNull();
     expect(appMissionRoute("GET", "decisions")).toBe("decisions");
     expect(appMissionRoute("GET", `decisions/${id.toUpperCase()}`)).toBe(`decisions/${id}`);
     expect(appMissionRoute("POST", "decisions/verify")).toBe("decisions/verify");
