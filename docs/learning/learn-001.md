@@ -37,7 +37,7 @@ schedule.
 agent after approval. 9 are failure records, and all 9 are infrastructure: n8n 403 (4 identical copies
 for Leila, Dec 4), a token cut-off (Marcus), a time limit and three CrewAI runtime errors (module
 missing, 503 database wait, Gemini quota) filed as Andre's. 4 of those were handed to later missions
-as unverified leads (Andre's crew-health error 12 times). Agent-caused mistakes on record: 0, so the
+as unverified leads (Andre's crew-health error 15 times). Agent-caused mistakes on record: 0, so the
 repeated-error rate has nothing to measure yet. Cohort: Andre 4 lessons (all infrastructure), Grace 0,
 Eleanor 0; the EVAL-002 lessons live only in the project-file grading records, never in memory.
 `knowledge_candidates`, `run_feedback` and `knowledge_access` each hold 0 rows. The same rows are the
