@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askMemoryRemote, correctMemory, decide, reviewMemory, fetchAgentMemory, fetchCommercePayments, fetchDataHealth, fetchMemoryByAgent, fetchMemoryCenter, fetchOverviewForApp } from "./client";
+import { askMemoryRemote, correctMemory, decide, reviewMemory, fetchAgentMemory, fetchCommercePayments, fetchDataHealth, fetchMemoryByAgent, fetchLearningLedger, fetchMemoryCenter, fetchOverviewForApp } from "./client";
 
 // The Mac app reads the database overview through its Rust shell (live_data_overview); these check
 // how each answer becomes a card state. The web page's path is covered by the visual check.
@@ -72,6 +72,10 @@ describe("memory and revenue in the Mac app", () => {
     expect(r.state === "ready" && r.value).toEqual({ cards: [] });
     expect(center.asked).toEqual([["live_owner_read", { kind: "memory/center" }]]);
     expect((await fetchMemoryCenter(never, true, async () => null)).state).toBe("off");
+    const ledger = asking({ records: [], measures: {}, cohort: [] });
+    const l = await fetchLearningLedger(never, true, ledger.ask);
+    expect(l.state === "ready" && l.value.records).toEqual([]);
+    expect(ledger.asked).toEqual([["live_owner_read", { kind: "memory/learning" }]]);
   });
 
   it("asks Memory with the question encoded, so it can't add a path or another key", async () => {
