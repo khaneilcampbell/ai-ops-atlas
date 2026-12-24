@@ -398,8 +398,8 @@ pub fn app_read_path(kind: &str) -> Option<String> {
         return safe_query(query, keys).then(|| format!("{APP_READ_PATH}/{base}?{query}"));
     }
     match kind {
-        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
-        | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
+        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/learning"
+        | "memory/ask" | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
         | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
@@ -1090,6 +1090,7 @@ mod tests {
         );
         for kind in [
             "memory/center",
+            "memory/learning",
             "memory/ask",
             "revenue",
             "missions/learning",

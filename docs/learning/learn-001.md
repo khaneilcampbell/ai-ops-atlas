@@ -29,7 +29,8 @@ schedule.
 - `GET /api/data/memory/learning` (Khaneil only, read-only): records, measures (status and step
   counts, blockers, infrastructure failures, repeated-error rate of agent-caused failures, copies,
   unverified leads handed over, trusted lessons used, results measured) and the first cohort's rows
-  (Andre, Grace, Eleanor).
+  (Andre, Grace, Eleanor). The Mac app reads it with its sync key (`memory/learning` in
+  `src-tauri/src/live.rs` and `APP_READS`), and its existing Approve button shows the refusal reasons.
 
 ## Live baseline (2026-12-24 06:45 UTC, read-only query)
 
@@ -48,6 +49,6 @@ fixture in `src/data/learningLedger.test.ts` ("live baseline, Dec 24").
 - Filing the cohort's EVAL-002 lessons (unverified) into memory and verifying them.
 - Stopping missions from filing infrastructure errors as agent lessons (touches the mission engine,
   which the CrewAI thread is changing).
-- A ledger view in the Mac app (mockups first; the route is web-only until the Rust allowlist and a
-  macOS build add it).
+- A ledger screen in the Mac app (mockups first). The Mac app can already read the route: it is in
+  the `live.rs` allowlist and `fetchLearningLedger` (src/data/client.ts).
 - Cross-agent sharing of a verified lesson through the existing 0020 access list.

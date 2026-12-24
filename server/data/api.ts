@@ -276,6 +276,7 @@ const APP_READS: Record<string, string> = {
   health: "health",
   memory: "memory/by-agent",
   "memory/center": "memory/center",
+  "memory/learning": "memory/learning",
   "memory/ask": "memory/ask",
   "memory/search": "memory/search",
   "memory/intake": "memory/intake",
