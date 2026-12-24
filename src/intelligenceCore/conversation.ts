@@ -10,6 +10,7 @@ import { buildExecutivePlan, type Finding } from "./executive";
 import { budgetOf, deadlineOf, interpretMessage, MODE_LABEL, type Domain, type ExtractedIntent, type Mode, type Reference, type ReferenceIndex } from "./intent";
 import type { OperationalState } from "./types";
 import { focusFor, labelOf, understand, WORK_PHRASE } from "../missions/understand";
+import { STANDALONE_REASON } from "../strategy/goalLink";
 
 // Natural language Mission Control, the conversation. Each message from Khaneil goes through the
 // intent engine, then one deterministic step decides the reply: an answer from Atlas data, at most
@@ -483,6 +484,7 @@ export function missionBody(d: MissionDraft, engineAutonomy: number) {
     ...(d.desiredOutcome ? { desiredOutcome: d.desiredOutcome } : {}),
     constraints: d.constraints,
     deliverables: d.deliverables,
+    noGoalReason: STANDALONE_REASON.conversation,
   };
 }
 

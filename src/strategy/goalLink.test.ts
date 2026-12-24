@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { activeGoalChoices, goalLabel, linkSummary, missionLink, missionsForGoal, noGoalFrom, noGoalLine, noGoalReason, STANDALONE_REASON } from "./goalLink";
+import { activeGoalChoices, goalLabel, goalLinkProblem, linkSummary, missionLink, missionsForGoal, noGoalFrom, noGoalLine, noGoalReason, STANDALONE_REASON } from "./goalLink";
 import { parseProposal } from "../decisions/proposal";
 import { sampleProposal } from "../decisions/fixtures";
 import { validateMissionRequest } from "../missions/planner";
+import { missionBody } from "../intelligenceCore/conversation";
 import type { StoredGoalRow } from "./stored";
 
 const goal = (over: Partial<StoredGoalRow>): StoredGoalRow => ({
@@ -90,5 +91,25 @@ describe("UX-003A goal to mission link", () => {
       expect(v.ok).toBe(true);
       if (v.ok) expect(missionLink({ goalId: null, constraints: v.value.constraints })).toBe("standalone");
     }
+  });
+});
+
+describe("UX-003 engine rule: a goal or a reason", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  const valid = (o: Record<string, unknown>) => {
+    const v = validateMissionRequest({ objective: "Research the market for a small product launch.", mode: "dry_run", ...o }, now);
+    if (!v.ok) throw new Error(v.problems.join(" "));
+    return v.value;
+  };
+  it("passes a goal or a reason, refuses neither", () => {
+    expect(goalLinkProblem(valid({ goalCode: "LS-001" }))).toBeNull();
+    expect(goalLinkProblem(valid({ noGoalReason: STANDALONE_REASON.conversation }))).toBeNull();
+    expect(goalLinkProblem(valid({ noGoalReason: STANDALONE_REASON.executive }))).toBeNull();
+    expect(goalLinkProblem(valid({}))).toMatch(/Pick the goal/);
+  });
+
+  it("a Mission Control conversation sends its standalone reason, so the engine accepts it", () => {
+    const body = missionBody({ objective: "Research the market for a small product launch.", title: "Market", mode: "dry_run", budgetUsd: 1, constraints: [], deliverables: [] } as unknown as Parameters<typeof missionBody>[0], 1);
+    expect(goalLinkProblem(valid(body))).toBeNull();
   });
 });

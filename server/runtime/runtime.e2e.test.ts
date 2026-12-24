@@ -77,7 +77,7 @@ async function deps(online: boolean): Promise<Deps> {
 }
 
 async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
-  const m = await createMission(d, { objective, template, mode: "live" }, OWNER);
+  const m = await createMission(d, { objective, template, mode: "live", noGoalReason: "it is a test mission for the runtime." }, OWNER);
   for (let i = 0; i < 8; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);

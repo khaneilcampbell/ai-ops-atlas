@@ -45,10 +45,12 @@ Open work that is not a mission step stays where it is today:
   from `STANDALONE_REASON` (Run button, Scenario console, Meetings console).
 - Today's "no goal" list asks to link only unlinked missions. Standing program missions and one-off
   runs said why already, so they aren't listed as things to fix.
-- Not yet covered: the Ask Atlas palette (`conversationStore.ts`) and the Intelligence Core executive
-  planner (`executiveStore.ts`) post without a goal. They need a goal picker, which is a screen change
-  (UX-003D, waits on a mockup pick). The server still accepts a mission with neither, so older Mac
-  builds keep working; such missions show as unlinked.
+- The engine now enforces it (UX-003, Dec 24): `createMission` refuses a mission with neither a goal
+  nor a reason (`goalLinkProblem` in `src/strategy/goalLink.ts`), and files nothing. Mission Control
+  conversations (`conversationStore.ts`) and Executive requests (`executiveStore.ts`) send a fixed
+  reason (`STANDALONE_REASON.conversation` / `.executive`) until they get a goal picker, which is a
+  screen change and waits on a mockup pick. A Mac build older than this change that posts without
+  either gets the refusal message instead of an unlinked mission.
 
 ## 3. Operational truth (UX-003C, proposed)
 
@@ -75,7 +77,8 @@ objective, a verified measurement.
 |---|---|---|
 | UX-003A | One link rule (this change) | built |
 | UX-003A UI | Compass › Objectives goal card (design A, picked Dec 24): three answers (Work on it, Proven, Progress), the goal's missions with the truth words, and "Plan a mission for this goal", which opens the existing New mission form with the goal picked (`requestGoalMission`). Logic in `src/strategy/goalCard.ts`, screen `views/strategy/GoalMissions.tsx`, check `visual/goal-card.web.ts` | built |
-| UX-003B | One task list: mission steps, database tasks (with triage lane and owner) and device tasks, each with its parent goal and mission, source, owner, whether an agent may run it, blockers and evidence | mockup pick; no worker, no auto-run |
+| UX-003 rule | Engine refuses a mission with no goal and no reason | built |
+| UX-003B | One task list (owned by the UX-004 navigation work, agreed Dec 24): mission steps, database tasks (with triage lane and owner) and device tasks, each with its parent goal and mission, source, owner, whether an agent may run it, blockers and evidence | mockup pick; no worker, no auto-run |
 | UX-003C | Truth words above on Compass, Today and Missions; objective progress only from receipts and verified measurements | mockup pick |
 | UX-003D | Consolidated planning: Compass as the one goal list, Business reads Benjaire goals from it, Ask palette gains the goal picker | Khaneil's approval (navigation, renames, the Business > Goals device data) |
 
