@@ -103,6 +103,15 @@ describe("requests", () => {
     expect(validateSchema(GEMINI_SCHEMAS.business_findings, { ...GOOD, findings: [{ ...GOOD.findings[0], confidence: "certain" }] }).length).toBe(1);
   });
 
+  it("accepts Eleanor's structured audit shape (EVAL-003) and refuses a made-up status", () => {
+    const entry = { requirement: "R1", doc_quote: "Backups run every day at 2:00 AM New York time.", status: "confirmed_defect", source_id: "C2", source_quote: "3:00 AM America/New_York", correction: "Backups run every day at 3:00 AM." };
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: [entry, { requirement: "R2", doc_quote: "A restore drill runs once a month.", status: "unverifiable" }] })).toEqual([]);
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: [{ ...entry, status: "probably_fine" }] }).length).toBe(1);
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: [] }).length).toBe(1);
+    expect(GEMINI_PILOT["documentation-lead"].schemas).toContain("doc_audit");
+    expect(GEMINI_PILOT["documentation-lead"].requestsPerDay).toBe(6);
+  });
+
   it("finds Pacific midnight across daylight saving", () => {
     expect(new Date(pacificDayStart(NOW)).toISOString()).toBe("2026-12-18T08:00:00.000Z");
     expect(new Date(pacificDayStart(Date.parse("2026-07-01T05:00:00Z"))).toISOString()).toBe("2026-06-30T07:00:00.000Z");
