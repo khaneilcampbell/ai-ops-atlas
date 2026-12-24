@@ -1,0 +1,1 @@
+- 2026-12-24 · Fixed the crew stopping with "The database didn't answer within 8 seconds": a crew step waits for the model, so it now gets up to 110 seconds instead of the database's 8 (ATLAS-016) (#PR)

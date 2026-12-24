@@ -261,3 +261,21 @@ describe("Andre's investigation tools (the agentic standard)", () => {
     expect(worker).not.toMatch(/secret|atlas-cloud-runtime-01/);
   });
 });
+
+describe("a crew call has time for the model (ATLAS-016, 2026-12-24)", () => {
+  // Every crew call failed with "The database didn't answer within 8 seconds": the infer route ran the model
+  // call inside the 8-second database limit. It now has its own limit between the model's and the worker's.
+  it("gives the infer route more than one Gemini attempt and less than the worker waits", async () => {
+    const { CREW_CALL_TIMEOUT_MS } = await import("./api");
+    const gemini = Number(readFileSync("server/intelligence/gemini.ts", "utf8").match(/CALL_TIMEOUT_MS = ([\d_]+)/)![1]!.replace(/_/g, ""));
+    const worker = Number(readFileSync("ops/crew-runtime/atlas_crew/transport.py", "utf8").match(/opener\(req, timeout=(\d+)\)/)![1]) * 1000;
+    expect(CREW_CALL_TIMEOUT_MS).toBeGreaterThan(gemini);
+    expect(CREW_CALL_TIMEOUT_MS).toBeLessThan(worker);
+  });
+
+  it("passes that limit to the database wrapper on the infer route", () => {
+    const src = readFileSync("server/runtime/api.ts", "utf8");
+    const infer = src.slice(src.indexOf('case "infer"'), src.indexOf("default:", src.indexOf('case "infer"')));
+    expect(infer).toMatch(/\}, CREW_CALL_TIMEOUT_MS\);/);
+  });
+});
