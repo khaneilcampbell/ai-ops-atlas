@@ -208,6 +208,21 @@ export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refre
   return { data, refresh };
 }
 
+/** Reads the learning ledger when `open` turns true, after any memory change, and on refresh. */
+export function useLearningLedger(open: boolean): { data: LearningLedgerState; refresh: () => void } {
+  const [data, setData] = useState<LearningLedgerState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchLearningLedger()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
+  }, []);
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
+  useRefreshOnChange(["memory"], refresh, open);
+  return { data, refresh };
+}
+
 /** Ask Memory: an answer built only from stored memories the page may read. */
 export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: true; value: AskAnswer } | { ok: false; message: string }> {
   if (app) {

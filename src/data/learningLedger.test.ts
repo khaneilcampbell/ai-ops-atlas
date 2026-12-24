@@ -185,6 +185,8 @@ describe("live baseline, Dec 24", () => {
     expect(l.measures).toMatchObject({ lessons: 13, infrastructure: 9, repeatedErrorRate: null, duplicates: 3, leadsHandedOver: 4, trustedRetrieved: 0, measured: 0, evidenceReady: 2 });
     expect(l.measures.byStatus).toEqual({ verified: 2, unverified: 11, disputed: 0, review_due: 0 });
     expect(l.measures.blockers.infrastructure).toBe(9);
+    // The Learning page's strip: what the records prove at each step.
+    expect(l.measures.passed).toEqual({ executed: 13, evaluated: 13, findings: 9, proposed: 13, evidence: 4, approved: 2, stored: 2, retrieved: 0, measured: 0 });
     expect(l.cohort.map((c) => [c.name, c.lessons, c.agentMistakes, c.infrastructureFailures, c.verified])).toEqual([
       ["Andre Thompson", 4, 0, 4, 0],
       ["Grace Mwangi", 0, 0, 0, 0],

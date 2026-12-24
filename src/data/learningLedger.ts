@@ -144,6 +144,8 @@ export interface LearningRecord {
   gate: Gate;
   /** The furthest lifecycle step this lesson's records prove. */
   reached: LifecycleStep;
+  /** Which steps the records prove, each on its own (the first three can be missing before "proposed"). */
+  steps: Record<LifecycleStep, boolean>;
 }
 
 const APPROVAL_ACTIONS = new Set(["verify", "dispute", "revise", "retire"]);
@@ -183,7 +185,7 @@ export function learningRecord(m: CenterMemory, all: readonly CenterMemory[], no
   const staff = m.agent_id ? STAFF_INDEX[m.agent_id] : undefined;
   const missionId = m.mission_id ?? MISSION_REF.exec(m.source_ref ?? "")?.[1]?.slice(8) ?? null;
   const evidence = [m.source_url, m.run_id ? `run:${m.run_id}` : null, m.source_ref ? `${m.source_kind}:${m.source_ref}` : null].filter((x): x is string => !!x);
-  const reached = reachedStep({ missionId, runId: m.run_id, taskState: m.sourceTask?.state ?? null, failure, tags: m.tags, gate, verified: m.verification === "verified", approved: approvalsOf(history).some((a) => a.action === "verify") || !!m.verified_by, handedAsTrusted, measured: outcomesAfterUse.succeeded + outcomesAfterUse.failed > 0 });
+  const { reached, steps } = reachedStep({ missionId, runId: m.run_id, taskState: m.sourceTask?.state ?? m.mission?.state ?? null, failure, tags: m.tags, gate, verified: m.verification === "verified", approved: approvalsOf(history).some((a) => a.action === "verify") || !!m.verified_by, handedAsTrusted, measured: outcomesAfterUse.succeeded + outcomesAfterUse.failed > 0 });
   return {
     id: m.id,
     agent: { id: m.agent_id, name: staff?.name ?? m.agent_id ?? "Shared", role: staff?.title ?? null },
@@ -203,12 +205,13 @@ export function learningRecord(m: CenterMemory, all: readonly CenterMemory[], no
     mistakeKey: failure ? `${m.agent_id ?? ""}|${m.error_class ?? ""}|${taskOf(m)}` : null,
     gate,
     reached,
+    steps,
   };
 }
 
 const taskOf = (m: Pick<CenterMemory, "source_ref" | "task_key">) => /\/task:([A-Za-z0-9._-]+)/.exec(m.source_ref ?? "")?.[1] ?? m.task_key ?? "";
 
-function reachedStep(x: { missionId: string | null; runId: string | null; taskState: string | null; failure: boolean; tags: string[]; gate: Gate; verified: boolean; approved: boolean; handedAsTrusted: number; measured: boolean }): LifecycleStep {
+function reachedStep(x: { missionId: string | null; runId: string | null; taskState: string | null; failure: boolean; tags: string[]; gate: Gate; verified: boolean; approved: boolean; handedAsTrusted: number; measured: boolean }): { reached: LifecycleStep; steps: Record<LifecycleStep, boolean> } {
   // Each step needs the one before it; the lesson row itself proves "proposed" whatever came first.
   const steps: Record<LifecycleStep, boolean> = {
     executed: !!(x.missionId || x.runId),
@@ -225,7 +228,7 @@ function reachedStep(x: { missionId: string | null; runId: string | null; taskSt
   for (const s of LIFECYCLE.slice(LIFECYCLE.indexOf("proposed")))
     if (steps[s]) last = s;
     else break;
-  return last;
+  return { reached: last, steps };
 }
 
 // ---- The ledger and its measures -------------------------------------------------------------------
@@ -234,6 +237,8 @@ export interface LearningMeasures {
   lessons: number;
   byStatus: Record<LearningStatus, number>;
   byStep: Record<LifecycleStep, number>;
+  /** Lessons whose records prove each step, counted step by step (the strip on the Learning page). */
+  passed: Record<LifecycleStep, number>;
   evidenceReady: number;
   blockers: Record<Blocker, number>;
   /** Failure lessons that were the system's fault, not the agent's. */
@@ -275,7 +280,9 @@ export function measuresOf(records: readonly LearningRecord[]): LearningMeasures
   const byStatus = zero<LearningStatus>(["verified", "unverified", "disputed", "review_due"]);
   const byStep = zero(LIFECYCLE);
   const blockers = zero(BLOCKERS);
+  const passed = zero(LIFECYCLE);
   for (const r of records) {
+    for (const s of LIFECYCLE) if (r.steps[s]) passed[s]++;
     byStatus[r.status]++;
     byStep[r.reached]++;
     for (const b of r.gate.blockers) blockers[b]++;
@@ -290,6 +297,7 @@ export function measuresOf(records: readonly LearningRecord[]): LearningMeasures
     lessons: records.length,
     byStatus,
     byStep,
+    passed,
     evidenceReady: records.filter((r) => r.gate.ready && r.status === "unverified").length,
     blockers,
     infrastructure: records.filter((r) => r.cause === "infrastructure").length,
