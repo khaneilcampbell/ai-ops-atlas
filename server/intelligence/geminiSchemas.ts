@@ -241,7 +241,31 @@ const researchStep = (final: JsonSchema): JsonSchema => ({
   },
 });
 
+// ATLAS-EVAL-003 §3 (Khaneil's card 2026-12-24): Eleanor's structured documentation audit. One entry per
+// numbered claim; quotes are checked word for word by src/certification/eval003/audit.ts, not here.
+const DOC_AUDIT: JsonSchema = {
+  type: "object", additionalProperties: false, required: ["entries"],
+  properties: {
+    entries: {
+      type: "array", minItems: 1, maxItems: 40,
+      items: {
+        type: "object", additionalProperties: false, required: ["requirement", "doc_quote", "status"],
+        properties: {
+          requirement: s("The claim number from block C1, such as R3."),
+          doc_quote: s("The claim's words copied exactly from block C1."),
+          status: { type: "string", enum: ["consistent", "confirmed_defect", "suspected_defect", "unverifiable"] },
+          source_id: s("The block that settles it, such as C2. Leave out when unverifiable."),
+          source_quote: s("Words copied exactly from that block. Required for consistent and confirmed_defect."),
+          correction: s("For confirmed_defect: text that could replace the claim as written."),
+          note: s("Short reason, especially for suspected_defect and unverifiable."),
+        },
+      },
+    },
+  },
+};
+
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
+  doc_audit: DOC_AUDIT,
   crew_niche_scout_step: researchStep(CREW_NICHE_SCOUT),
   crew_market_analysis_step: researchStep(CREW_MARKET_ANALYSIS),
   crew_action_plan: CREW_ACTION_PLAN,
