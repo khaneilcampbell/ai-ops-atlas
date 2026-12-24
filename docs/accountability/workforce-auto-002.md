@@ -29,7 +29,7 @@ general knowledge only" (Andre's CLOUD-001 readiness), the rest have no fact che
 Conclusion: the workforce mostly runs automations and files reports. Twelve of the 18 agents have never
 done a live mission step, and only one live mission is proven end to end.
 
-## 2. Method (`atlas-auto002@1`)
+## 2. Method (`atlas-auto002@2`)
 
 `src/accountability/workforceScorecard.ts` (pure) scores each of the 18 professional agents
 (`ESSENTIAL_ROLES` members) on the brief's eight competencies:
@@ -37,13 +37,13 @@ done a live mission step, and only one live mission is proven end to end.
 | Competency | Weight | Evidence |
 | --- | ---: | --- |
 | Mission execution | 25 | Live tasks completed (half) and their deliverables verified (half) |
-| Reasoning and decision-making | 15 | Graded exam answers from certification records (not read by the route yet) |
+| Reasoning and decision-making | 15 | Academy assessments graded by someone other than the agent (0019), average score; rejected ones left out |
 | Autonomous operation | 15 | Live tasks finished with no hands-on move by Khaneil |
 | Tool utilization | 10 | Completion reports Atlas accepted, of reports plus refused messages |
 | Collaboration and delegation | 10 | Independent reviews given or received that passed |
 | Memory and knowledge | 10 | The agent's memories that Khaneil verified |
-| Reliability and security | 10 | Runs OK of OK plus failed (30 days), else live tasks without trouble |
-| Business value | 5 | Measured outcomes on verified work (not read by the route yet) |
+| Reliability and security | 10 | Runs OK of OK plus failed (30 days), its own and its automations' (catalog `owned_by` on main), else live tasks without trouble |
+| Business value | 5 | Measured, non-test outcome measurements attributed to the agent (0022), with verified work |
 
 Rules: live missions only. Dry runs are counted apart. A report, completion message, catalog status or
 configured autonomy level is never evidence. A competency with no evidence is `null` (unverified), not
@@ -57,8 +57,15 @@ a quarter of messages refused; L3 three live missions, 80% of deliverables verif
 most 20% moved by hand; L4 two verified missions shared with other agents. The catalog's configured
 level is shown beside it, and `aboveEvidence` flags a configured level higher than what is proven.
 
-Route: `GET /api/missions/accountability/workforce` (owner, Cloudflare Access), computed on every read.
-Nothing is stored, granted or changed.
+Routes: `GET /api/missions/accountability/workforce` (web page, Cloudflare Access) and, for the Mac app,
+`/api/hooks/app/missions/accountability/workforce` with the website sync key (allowlisted in
+`src-tauri/src/live.rs` `app_read_path`, no Touch ID: it changes nothing). The client is
+`fetchWorkforceScorecard` in `src/missions/client.ts` (Mac first). Computed on every read; nothing is
+stored, granted or changed. When the catalog on main can't be read, owned automation runs are left out and
+`limitations` says so.
+
+EVAL-002 pilot grades live in project files, not in `academy_assessments`, so they still don't count here
+until they are recorded there (the EVAL thread owns that).
 
 ## 3. Mission lifecycle (the brief's 12 steps), as built
 
@@ -92,8 +99,8 @@ whole workforce, per agent, with the brief's metrics. That is this pull request.
    closed unmerged; rebuild needs Khaneil's OK).
 5. **Mission work for the 12 idle agents**: a dry-run certification scenario per area (security,
    engineering, career, research) so each can reach L1 in a sandbox.
-6. **Feed exams and outcomes into the route**: certification results and outcome measurements, so
-   reasoning and business value stop showing as unverified.
+6. **Record EVAL pilot grades as Academy assessments**: the route now reads exams and outcomes, but the
+   pilot's grades are only in project files (EVAL thread's call).
 7. **Lesson verification loop**: 49 memories wait for Khaneil.
 8. **Mission Control card for the scorecard**: UI, mockups first.
 

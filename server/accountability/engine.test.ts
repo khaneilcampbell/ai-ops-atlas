@@ -218,4 +218,24 @@ describe("workforce mission scorecard route (ATLAS-AUTO-002, controlled fixtures
     const marcus = body.agents.find((a) => a.facts.agentId === MARCUS)!;
     expect(Object.values(marcus.scores).every((v) => v === null)).toBe(true);
   });
+
+  it("credits owned automation runs, independently graded exams and measured outcomes to their agent", async () => {
+    await submit(1);
+    await db.query("INSERT INTO atlas.agent_runs (agent_id, idempotency_key, status, started_at) VALUES ('andre-daily-check', 'wf-run-1', 'succeeded', now()), ('andre-daily-check', 'wf-run-2', 'failed', now())");
+    await db.query(`INSERT INTO atlas.academy_assessments (agent_id, competency_id, competency_version, scenario_id, level, mode, answer, checks, score, pass, grader, idempotency_key) VALUES ($1, 'x-comp', '1.0.0', 'x-scn', 1, 'baseline', '{}', '[]', 0.8, true, 'rules', 'wf-acad-1')`, [ANDRE]);
+    await db.query(`INSERT INTO atlas.outcome_measurements (category, metric, value, value_status, source, period_start, period_end, method, confidence, attribution, measured_by, idempotency_key) VALUES ('operational', 'tasks_completed', 3, 'measured', 'atlas', now() - interval '1 day', now(), 'counted rows', 'high', $1, 'atlas', 'wf-out-1')`, [JSON.stringify({ [ANDRE]: 1 })]);
+    const roster = async () => [{ id: "andre-daily-check", name: "Daily check", status: "active", projectId: "benjaire", ownedBy: ANDRE }];
+    const res = await accountabilityRoute(db, "GET", ["accountability", "workforce"], {}, roster);
+    const body = (await res.json()) as { method: string; limitations: string[]; agents: { facts: { agentId: string }; scores: Record<string, number | null> }[] };
+    expect(body.method).toBe("atlas-auto002@2");
+    expect(body.limitations).toEqual([]);
+    const andre = body.agents.find((a) => a.facts.agentId === ANDRE)!;
+    // One of two owned runs succeeded; the exam was graded by rules, not by Andre.
+    expect(andre.scores.reliability).toBe(50);
+    expect(andre.scores.reasoning).toBe(80);
+    // Without the catalog, owned runs are not guessed, and the answer says so.
+    const blind = (await (await accountabilityRoute(db, "GET", ["accountability", "workforce"], {}, async () => { throw new Error("offline"); })).json()) as { limitations: string[]; agents: { facts: { agentId: string }; scores: Record<string, number | null> }[] };
+    expect(blind.limitations).toHaveLength(1);
+    expect(blind.agents.find((a) => a.facts.agentId === ANDRE)!.scores.reliability).not.toBe(50);
+  });
 });

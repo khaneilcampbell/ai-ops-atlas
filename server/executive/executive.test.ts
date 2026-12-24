@@ -152,6 +152,13 @@ describe("agent discovery", () => {
     expect(CATALOG_ROSTER.map(({ id, status, projectId }) => ({ id, status, projectId })).sort(byId)).toEqual([...app].sort(byId));
   });
 
+  it("reads the same automation owners as the app's catalog parser (workforce scorecard credits their runs)", () => {
+    const app = new Map(buildCatalog(files).catalog.agents.filter((a) => a.ownedBy).map((a) => [a.id, a.ownedBy]));
+    const server = new Map(CATALOG_ROSTER.filter((a) => a.ownedBy).map((a) => [a.id, a.ownedBy]));
+    expect(server.size).toBeGreaterThan(0);
+    expect(server).toEqual(app);
+  });
+
   it("assigns work now that the catalog on main has Atlas Executive active (Khaneil, 2026-12-05)", async () => {
     const g = await submitGoal(deps({ roster: async () => CATALOG_ROSTER }), { objective: OBJECTIVE }, "k");
     expect(g.state).toBe("EXECUTION_MONITORED");

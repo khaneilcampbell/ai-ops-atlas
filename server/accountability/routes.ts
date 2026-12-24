@@ -16,16 +16,17 @@ import type { Db } from "../data/db";
 import { reply } from "../http";
 import { LENSES, type Lens } from "../../src/accountability/routing";
 import { workforceReport } from "./workforce";
+import type { RosterAgent } from "../../src/executive/control/select";
 import { AccountabilityError, OWNER, accountabilityQueues, decideGoalLink, proposeGoalLink, recordVerdict, requestReview } from "./engine";
 
 const VERDICTS = ["passed", "changes_required", "rejected", "verification_failed", "escalated"] as const;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const s = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : "");
 
-export async function accountabilityRoute(db: Db, method: string, parts: string[], body: Record<string, unknown>): Promise<Response> {
+export async function accountabilityRoute(db: Db, method: string, parts: string[], body: Record<string, unknown>, roster?: () => Promise<RosterAgent[]>): Promise<Response> {
   try {
     if (method === "GET" && parts.length === 1) return reply(200, await accountabilityQueues(db));
-    if (method === "GET" && parts.length === 2 && parts[1] === "workforce") return reply(200, await workforceReport(db));
+    if (method === "GET" && parts.length === 2 && parts[1] === "workforce") return reply(200, await workforceReport(db, roster));
     if (method !== "POST") return reply(405, { message: "Use GET or POST." });
     if (parts[1] === "review" && parts.length === 2) {
       const id = s(body.deliverableId, 40);

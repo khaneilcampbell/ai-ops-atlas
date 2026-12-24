@@ -13,6 +13,7 @@ import {
   fetchMissionLearning,
   fetchMission,
   fetchMissionReceipt,
+  fetchWorkforceScorecard,
   missionReason,
   postForTest,
 } from "./client";
@@ -244,6 +245,24 @@ describe("Missions panel", () => {
     expect(asked).toEqual([["live_owner_read", { kind: "missions/learning" }]]);
     expect((await fetchMissionLearning(never, false, true, async () => ({}))).state).toBe("error");
     expect((await fetchMissionLearning(never, false, true, async () => null)).state).toBe("off");
+  });
+
+  it("reads the workforce scorecard in the Mac app first, and on the hosted page, and refuses another shape", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const report = { method: "atlas-auto002@2", note: "n", limitations: [], metrics: { liveMissionsFinished: 0 }, agents: [] };
+    const asked: unknown[] = [];
+    expect(await fetchWorkforceScorecard(never, true, async (c, a) => (asked.push([c, a]), report))).toEqual({ state: "ready", value: report });
+    expect(asked).toEqual([["live_owner_read", { kind: "missions/accountability/workforce" }]]);
+    expect((await fetchWorkforceScorecard(never, true, async () => ({ ...report, method: "atlas-auto002@1" }))).state).toBe("error");
+    expect((await fetchWorkforceScorecard(never, true, async () => null)).state).toBe("error");
+    let url = "";
+    const web = (async (u: string) => ((url = u), new Response(JSON.stringify(report), { status: 200 }))) as unknown as typeof fetch;
+    expect(await fetchWorkforceScorecard(web, false)).toEqual({ state: "ready", value: report });
+    expect(url).toBe("/api/missions/accountability/workforce");
+    const denied = (async () => new Response(JSON.stringify({ message: "Sign in." }), { status: 403 })) as unknown as typeof fetch;
+    expect(await fetchWorkforceScorecard(denied, false)).toEqual({ state: "error", message: "Sign in." });
   });
 
   it("reads a mission receipt in the Mac app first, and on the hosted page, and refuses an answer that isn't one", async () => {

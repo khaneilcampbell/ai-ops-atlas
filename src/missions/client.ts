@@ -3,6 +3,7 @@ import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
 import { actForApp, readForApp } from "../data/client";
 import { RECEIPT_VERSION, type MissionReceipt } from "./receipt";
+import type { AgentScorecard, WorkforceMetrics } from "../accountability/workforceScorecard";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { workKind } from "./departments";
 import {
@@ -169,6 +170,37 @@ export async function fetchMissionReceipt(id: string, fetcher: typeof fetch = fe
   if (body.version !== RECEIPT_VERSION || typeof body.outcome !== "string" || !Array.isArray(body.actions) || !Array.isArray(body.reasons))
     return { state: "error", message: "The site's answer wasn't a mission receipt." };
   return { state: "ready", value: body as unknown as MissionReceipt };
+}
+
+/** The workforce scorecard's method tag (server/accountability/workforce.ts); another shape is refused. */
+export const WORKFORCE_METHOD = "atlas-auto002@2";
+export interface WorkforceReport {
+  method: typeof WORKFORCE_METHOD;
+  note: string;
+  limitations: string[];
+  metrics: WorkforceMetrics;
+  agents: AgentScorecard[];
+}
+export type WorkforceState = { state: "error"; message: string } | { state: "ready"; value: WorkforceReport };
+
+/**
+ * The workforce scorecard (ATLAS-AUTO-002), read only. The Mac app reads it with the website sync key
+ * (/api/hooks/app/missions/accountability/workforce, no Touch ID: it changes nothing); the web page through Access.
+ */
+export async function fetchWorkforceScorecard(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<WorkforceState> {
+  let body: { message?: string } & Record<string, unknown>;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>("missions/accountability/workforce", ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    const r = await fetcher("/api/missions/accountability/workforce", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    body = await answerOf(r);
+    if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  }
+  if (body.method !== WORKFORCE_METHOD || !Array.isArray(body.agents) || !body.metrics || typeof body.metrics !== "object")
+    return { state: "error", message: "The site's answer wasn't a workforce scorecard." };
+  return { state: "ready", value: { ...(body as unknown as WorkforceReport), limitations: Array.isArray(body.limitations) ? (body.limitations as string[]) : [] } };
 }
 
 /** The Touch ID prompt's wording for one mission route (the Mac app); "advance" and "tick" don't ask. */
