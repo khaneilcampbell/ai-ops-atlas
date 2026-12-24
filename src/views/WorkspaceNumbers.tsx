@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { isAiAgent, residentsLabel } from "../catalog/roles";
+import { workforceSummary } from "../catalog/essentialRoles";
 import { workspaceMetrics, type DayBucket } from "../lib/metrics";
 import { useAtlas } from "../state";
 import "../styles/production.css";
@@ -14,6 +14,8 @@ const WINDOW = 14;
 export function WorkspaceNumbers() {
   const { catalog, repos, uncataloged, select, setView, clearFilters } = useAtlas();
   const m = useMemo(() => workspaceMetrics(catalog, repos, uncataloged, Date.now(), WINDOW), [catalog, repos, uncataloged]);
+  // The same agents and automations Agents → Team counts, not every catalog entry (ATLAS-UX-002).
+  const workforce = useMemo(() => workforceSummary(catalog.agents), [catalog]);
   const toAgents = () => {
     clearFilters();
     setView("agents");
@@ -25,8 +27,8 @@ export function WorkspaceNumbers() {
         <Tile label="Projects" value={m.projects} sub={`${m.repos} repositories · ${m.synced} synced`} source="Catalog manifests" onClick={() => setView("grid")} />
         <Tile
           label="Agents & automations"
-          value={m.agents}
-          sub={residentsLabel(catalog.agents.filter(isAiAgent).length, catalog.agents.filter(a => !isAiAgent(a)).length)}
+          value={workforce.total}
+          sub={workforce.label}
           source="Catalog manifests"
           onClick={() => toAgents()}
         />

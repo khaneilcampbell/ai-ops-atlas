@@ -195,8 +195,15 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
   const proposed = goals?.filter((g) => g.status === "proposed").length ?? 0;
 
   const gates = ms ? ms.filter((m) => m.state === "AWAITING_APPROVAL").length + openTasks.filter((t) => t.state === "awaiting_approval").length : null;
-  const approvals = i.approvals.ok ? i.approvals.rows.length : 0;
-  const waitingDecisions = i.decisions.ok ? i.decisions.rows.filter((d) => d.state === "awaiting_approval").length : 0;
+  const waitingDecisionRows = i.decisions.ok ? i.decisions.rows.filter((d) => d.state === "awaiting_approval") : [];
+  // An approval row behind a mission gate or a decision is counted once, on its owner (ATLAS-UX-002).
+  const owned = new Set([
+    ...(ms ?? []).filter((m) => m.state === "AWAITING_APPROVAL").map((m) => m.approvalId),
+    ...openTasks.filter((t) => t.state === "awaiting_approval").map((t) => t.approvalId),
+    ...waitingDecisionRows.map((d) => d.approvalId),
+  ].filter((id): id is string => !!id));
+  const approvals = i.approvals.ok ? i.approvals.rows.filter((a) => !owned.has(a.id)).length : 0;
+  const waitingDecisions = waitingDecisionRows.length;
   const waiting = gates === null ? null : gates + approvals + waitingDecisions + i.reruns;
   const unreadApprovals = [i.approvals.ok ? "" : "Compass approvals", i.decisions.ok ? "" : "decisions"].filter(Boolean);
   const runningMs = ms?.filter((m) => m.state === "RUNNING" || m.state === "APPROVED" || m.state === "BLOCKED" || m.state === "PAUSED") ?? [];

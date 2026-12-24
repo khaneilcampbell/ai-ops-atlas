@@ -18,7 +18,8 @@ export interface HeaderStatus {
   level: StatusLevel;
   /** How many of CI, sync and live need a look. */
   count: number;
-  /** "All good", "1 needs a look", "2 need a look". */
+  /** "All good", "1 system issue", "2 system issues". It says "system" so it never reads as the
+   *  Needs you count beside it (ATLAS-UX-002): this button covers CI, sync and live updates only. */
   label: string;
 }
 
@@ -29,5 +30,5 @@ export function headerStatus({ ciFailing, syncFailing, live }: HeaderStatusInput
   if (live === "error") issues.push("warn");
   const count = issues.length;
   const level: StatusLevel = issues.includes("bad") ? "bad" : count ? "warn" : "good";
-  return { level, count, label: count === 0 ? "All good" : `${count} ${count === 1 ? "needs" : "need"} a look` };
+  return { level, count, label: count === 0 ? "All good" : `${count} system ${count === 1 ? "issue" : "issues"}` };
 }

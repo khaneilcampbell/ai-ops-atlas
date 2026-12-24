@@ -8,10 +8,10 @@ describe("headerStatus", () => {
     expect(headerStatus({ ciFailing: 0, syncFailing: 0, live: "connecting" }).level).toBe("good");
   });
   it("is amber for a paused feed or a failed sync", () => {
-    expect(headerStatus({ ciFailing: 0, syncFailing: 0, live: "error" })).toEqual({ level: "warn", count: 1, label: "1 needs a look" });
+    expect(headerStatus({ ciFailing: 0, syncFailing: 0, live: "error" })).toEqual({ level: "warn", count: 1, label: "1 system issue" });
     expect(headerStatus({ ciFailing: 0, syncFailing: 3, live: "live" }).level).toBe("warn");
   });
   it("is red when CI fails, whatever else is amber, and counts each problem once", () => {
-    expect(headerStatus({ ciFailing: 2, syncFailing: 1, live: "error" })).toEqual({ level: "bad", count: 3, label: "3 need a look" });
+    expect(headerStatus({ ciFailing: 2, syncFailing: 1, live: "error" })).toEqual({ level: "bad", count: 3, label: "3 system issues" });
   });
 });

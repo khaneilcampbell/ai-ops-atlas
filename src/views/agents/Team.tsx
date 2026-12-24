@@ -51,7 +51,7 @@ export function Team({ agents, projects, entries, statuses, verified, open, open
         <div className="card team-kpi"><div className="eyebrow">AI agents</div><b>{team.counts.aiAgents}</b><span>{team.roles.length + 1} teams · {team.counts.unassigned} without a team{team.counts.skills ? ` · plus ${team.counts.skills} Product Lab skills` : ""}</span></div>
         <div className="card team-kpi"><div className="eyebrow">Verified running</div><b>{verified}</b><span>Seen running in live data</span></div>
         <div className="card team-kpi"><div className="eyebrow">Automations they own</div><b>{team.counts.automations}</b><span>Each one has an owning agent</span></div>
-        <div className={`card team-kpi ${waiting ? "gold" : ""}`}><div className="eyebrow">Waiting on you</div><b>{waiting}</b><span>{waiting ? "Failing, drafts and inactive agents" : "Nothing right now"}</span></div>
+        <div className={`card team-kpi ${waiting ? "gold" : ""}`}><div className="eyebrow">Waiting on you</div><b>{waiting}</b><span>{waiting ? "Agents only: failing, drafts and inactive" : "No agent needs you"}</span></div>
         <div className="card team-kpi"><div className="eyebrow">Inactive · Archived</div><b>{team.counts.inactive} · {team.counts.archived}</b><span>Agents and automations listed apart, never counted as busy</span></div>
       </div>
 
@@ -100,8 +100,8 @@ export function Team({ agents, projects, entries, statuses, verified, open, open
           </section>
         </div>
 
-        <aside className="card team-needs" aria-label="Needs you">
-          <div className="team-org-head"><h2>Needs you</h2><span className="chip">{waiting}</span></div>
+        <aside className="card team-needs" aria-label="Agents that need you">
+          <div className="team-org-head"><h2>Agents that need you</h2><span className="chip">{waiting}</span></div>
           {waiting === 0 && <p className="muted small">Nothing is failing, waiting to publish or inactive.</p>}
           {team.needs.map((n) => (
             <div key={`${n.kind}-${n.id}`} className={`team-need ${n.kind}`}>

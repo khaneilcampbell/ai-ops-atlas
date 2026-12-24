@@ -84,6 +84,16 @@ describe("production line", () => {
     expect(stage(l, "approve")).toMatchObject({ count: 3, live: true, note: "waiting on you · 1 from Compass" });
   });
 
+  it("counts an approval row behind a plan, a step or a decision once, on its owner", () => {
+    const m = atlas008();
+    m.tasks[9] = task({ key: "gate", title: "Pick a product", kind: "approval_gate", state: "awaiting_approval", maxCostUsd: 0, approvalId: "ap-step" });
+    const plan = { ...atlas008(), id: "m3", code: "ATLAS-009", state: "AWAITING_APPROVAL", approvalId: "ap-plan", tasks: [] } as MissionView;
+    const decisions = ok([{ id: "d1", state: "awaiting_approval", approvalId: "ap-dec" } as never]);
+    const approvals = ok(["ap-step", "ap-plan", "ap-dec", "ap-own"].map((id) => ({ id }) as never));
+    const l = buildProductionLine(inputs({ missions: ok([m, plan]), decisions, approvals }));
+    expect(stage(l, "approve")).toMatchObject({ count: 4, note: "waiting on you · 1 decision · 1 from Compass" });
+  });
+
   it("counts decisions awaiting approval and re-run proposals, as Today's Needs you does", () => {
     const decisions = ok([{ id: "d1", state: "awaiting_approval" } as never, { id: "d2", state: "draft" } as never]);
     const l = buildProductionLine(inputs({ decisions, reruns: 2 }));

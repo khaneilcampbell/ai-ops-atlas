@@ -5,8 +5,11 @@ import { useDecisions } from "../../decisions/client";
 import { useStoredStrategy } from "../../strategy/client";
 import { useProposals } from "../../approvals/state";
 import type { AttentionItem } from "../../lib/derive";
+import type { Watch } from "../../alerts/alerts";
 import { useAtlas } from "../../state";
 import { reveal } from "./overviewFolds";
+
+const NO_ALERTS: readonly Watch[] = [];
 
 type Stored = ReturnType<typeof useStoredStrategy>["stored"];
 type Missions = ReturnType<typeof useMissions>["data"];
@@ -25,9 +28,10 @@ export interface TodayReads {
 /**
  * The records Today reads, in one place: Compass goals, measurements and approvals, missions,
  * decisions and GitHub re-run proposals. Mission Control's Today block and the Needs you list both
- * use this, so they read the same rows and never disagree.
+ * use this, so they read the same rows and never disagree. Both are given the same attention items
+ * and open agent alerts, which App reads once.
  */
-export function useTodayInputs(attention: readonly AttentionItem[]): TodayReads {
+export function useTodayInputs(attention: readonly AttentionItem[], alerts: readonly Watch[] = NO_ALERTS): TodayReads {
   const { data: missions, refresh: refreshMissions } = useMissions();
   const { data: decisions, refresh: refreshDecisions } = useDecisions();
   const { stored, refresh: refreshStored } = useStoredStrategy();
@@ -44,8 +48,9 @@ export function useTodayInputs(attention: readonly AttentionItem[]): TodayReads 
       decisions: decisions.state === "ready" ? { ok: true, rows: decisions.decisions } : { ok: false, why: decisions.state === "loading" ? "loading" : decisions.message },
       reruns,
       attention: [...attention],
+      alerts: [...alerts],
     };
-  }, [stored, missions, decisions, reruns, attention]);
+  }, [stored, missions, decisions, reruns, attention, alerts]);
   const refresh = () => {
     refreshDecisions();
     refreshStored();
