@@ -329,6 +329,12 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
     expect(JSON.stringify(dry)).not.toMatch(/didn't start/);
   });
 
+  it("stops Gemini's retries before the crew call's limit, so the request is closed and the crew hears why", async () => {
+    const { CREW_CALL_TIMEOUT_MS, CREW_MODEL_BUDGET_MS } = await import("./api");
+    expect(CREW_MODEL_BUDGET_MS).toBeLessThanOrEqual(CREW_CALL_TIMEOUT_MS - 10_000);
+    expect(readFileSync("server/runtime/api.ts", "utf8")).toContain("signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS)");
+  });
+
   it("names the crew call's own limit when it runs out, not the database", () => {
     const api = readFileSync("server/runtime/api.ts", "utf8");
     expect(api).toMatch(/path === "infer" && e instanceof DbUnavailable/);

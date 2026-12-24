@@ -542,6 +542,7 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
   if (!res.ok) {
     if (res.kind === "quota_day") return failed("Google says the free daily quota is used up. Try after midnight Pacific.", res.kind, new Date(pacificDayStart(now) + 86_400_000 + 60_000).toISOString());
     if (res.kind === "quota_minute" || res.kind === "rate_limited") return failed("Google rate-limited the request.", res.kind!, new Date(now + 1_000 * (res.retryAfterS ?? 60)).toISOString());
+    if (res.kind === "cancelled") return failed(`Gemini was still busy (${res.attempts} ${res.attempts === 1 ? "try" : "tries"}) when this call's time ran out, so it was stopped.`, res.kind);
     return failed(`Gemini didn't answer usably (${res.kind})${res.detail ? `: ${res.detail}` : ""}.`, res.kind ?? "failed");
   }
 

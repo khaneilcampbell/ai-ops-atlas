@@ -74,6 +74,14 @@ const MAX_REPORT = 40_000;
  */
 export const CREW_CALL_TIMEOUT_MS = 110_000;
 
+/**
+ * Gemini retries a busy model (up to 3 tries of 60 s), which can outlast the crew call's limit: on Dec 24 the
+ * route gave up at 110 s while Gemini was still retrying, so the request stayed "reserved" and the crew got a
+ * bare 503. The model gets this long instead and then stops, so the request is closed as failed and the crew
+ * hears why. 15 s are left for reading Atlas's records and answering.
+ */
+export const CREW_MODEL_BUDGET_MS = CREW_CALL_TIMEOUT_MS - 15_000;
+
 const short = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 async function body(req: Request): Promise<Record<string, unknown> | Response> {
@@ -137,7 +145,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [] }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
           return reply(r.status, r.body);
         }, CREW_CALL_TIMEOUT_MS);
       }
