@@ -456,6 +456,22 @@ export function useMissionDetail(id: string | null, version: unknown): DetailSta
   return data;
 }
 
+/** The workforce scorecard, read once when shown; refresh() reads it again. */
+export function useWorkforceScorecard(): { data: WorkforceState | { state: "loading" }; refresh: () => void } {
+  const [data, setData] = useState<WorkforceState | { state: "loading" }>({ state: "loading" });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetchWorkforceScorecard()
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: failed(e, 15) }));
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+  return { data, refresh: () => setTick((t) => t + 1) };
+}
+
 /** A mission's receipt, read again whenever the mission changes (its updatedAt), so it never shows an old outcome. */
 export function useMissionReceipt(id: string | null, version: unknown): ReceiptState | { state: "loading" } | null {
   const [data, setData] = useState<ReceiptState | { state: "loading" } | null>(null);

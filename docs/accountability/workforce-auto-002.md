@@ -102,7 +102,9 @@ whole workforce, per agent, with the brief's metrics. That is this pull request.
 6. **Record EVAL pilot grades as Academy assessments**: the route now reads exams and outcomes, but the
    pilot's grades are only in project files (EVAL thread's call).
 7. **Lesson verification loop**: 49 memories wait for Khaneil.
-8. **Mission Control card for the scorecard**: UI, mockups first.
+8. **Screen**: built. Agents › Goals & performance › Proven by work (mockup A, Khaneil picked Dec 24):
+   three answers, numbered steps from the records, all 18 agents folded. Visual check
+   `visual/proven-by-work.web.ts` (web page and Mac app, desktop and iPhone width).
 
 Out of scope here (other threads): EVAL-002/003 pilots and Andre's price checks, the Oracle crew worker
 and ATLAS-016, mission report filing (#818).
