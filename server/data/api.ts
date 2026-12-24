@@ -41,6 +41,8 @@
 //   GET  memory/center                the Memory Intelligence Center: every live memory with links,
 //                                     timeline and reuse (Khaneil only; server/memory/center.ts)
 //   GET  memory/by-agent              live memory counts per agent, no memory text (Khaneil only)
+//   GET  memory/learning              every lesson as a learning record: evidence, approvals, use and
+//                                     results after use, the verification check (Khaneil only)
 //   POST memory/intake                knowledge intake: screened passages from an export (Khaneil only, 0020)
 //   GET  memory/intake                the knowledge review queue (Khaneil only)
 //   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
@@ -92,7 +94,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { academySync } from "../memory/academyKnowledge";
-import { ask, memoryByAgent, memoryCenter } from "../memory/center";
+import { ask, learning, memoryByAgent, memoryCenter } from "../memory/center";
 import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
@@ -487,6 +489,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "learning" && !c) return mem("memory.learning", learning, { ownerOnly: true });
     if (method === "GET" && b === "by-agent" && !c) return mem("memory.by_agent", memoryByAgent, { ownerOnly: true });
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
     if (method === "POST" && b === "academy" && c === "sync" && !d) return mem("memory.academy.sync", academySync, { ownerOnly: true, idempotent: true });
