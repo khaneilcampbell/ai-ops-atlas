@@ -1,1 +1,1 @@
-- 2026-12-24 · Atlas now refuses to start a mission that names no goal and gives no reason, so new work always says what it counts toward (#PR)
+- 2026-12-24 · Atlas now refuses to start a mission that names no goal and gives no reason, so new work always says what it counts toward (#836)
