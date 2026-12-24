@@ -1,0 +1,1 @@
+- 2026-12-24 · Every new mission now names its goal or says why it has none, and Today only asks you to link missions that have neither (ATLAS-UX-003A)

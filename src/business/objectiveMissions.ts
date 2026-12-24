@@ -1,4 +1,5 @@
 import { MISSION_LIMITS, type MissionView } from "../missions/types";
+import { missionsForGoal } from "../strategy/goalLink";
 import type { StrategicObjective } from "./objectives";
 
 // Phase 3 of the Benjaire program: missions that work towards a strategic objective. Khaneil writes
@@ -11,8 +12,7 @@ export const canPlanFor = (o: StrategicObjective): boolean => o.status === "acti
 
 /** The missions working towards this objective, newest first, as the engine reported them. */
 export function missionsFor<M extends Pick<MissionView, "goalId" | "createdAt">>(o: StrategicObjective, missions: readonly M[]): M[] {
-  if (!o.executiveGoalId) return [];
-  return missions.filter((m) => m.goalId === o.executiveGoalId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return missionsForGoal(o.executiveGoalId, missions);
 }
 
 /** The objectives with the ids of the missions linked to them, so cards and the overview count them. */

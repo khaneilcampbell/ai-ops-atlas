@@ -290,8 +290,8 @@ describe("Missions panel", () => {
       sent = { url, body: JSON.parse(String(init.body)) };
       return new Response(JSON.stringify({ message: "Live missions are switched off" }), { status: 400 });
     }) as unknown as typeof fetch;
-    const r = await createMission({ objective: "Research competitors for X", mode: "live", budgetUsd: 1 }, f);
-    expect(sent).toEqual({ url: "/api/missions/missions", body: { objective: "Research competitors for X", mode: "live", budgetUsd: 1 } });
+    const r = await createMission({ objective: "Research competitors for X", mode: "live", budgetUsd: 1, goalCode: "LS-003" }, f);
+    expect(sent).toEqual({ url: "/api/missions/missions", body: { objective: "Research competitors for X", mode: "live", budgetUsd: 1, goalCode: "LS-003" } });
     expect(r).toEqual({ ok: false, message: "Live missions are switched off" });
   });
 });

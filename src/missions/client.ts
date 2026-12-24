@@ -232,17 +232,21 @@ async function post(path: string, body: unknown, fetcher: typeof fetch, app = is
 /** Test hook: one mission POST as the Mac app sends it. */
 export const postForTest = (path: string, body: unknown, fetcher: typeof fetch, ask: (command: string, args?: Record<string, unknown>) => Promise<unknown>) => post(path, body, fetcher, true, ask);
 
-export interface NewMission {
+/**
+ * Every new mission names its goal or says why it has none (UX-003A). The type makes a caller pick one,
+ * so no screen can file a mission that silently counts toward nothing.
+ */
+export type MissionGoalLink =
+  | { /** The goal it works towards (LS-001, BJR-001...). The engine refuses one that isn't active. */ goalCode: string; noGoalReason?: never }
+  | { /** Why it serves no goal (8 to 300 characters), kept as its first constraint. */ noGoalReason: string; goalCode?: never };
+
+export type NewMission = {
   objective: string;
   title?: string;
   mode: MissionMode;
   budgetUsd?: number;
   template?: string;
-  /** The strategic objective it works towards (BJR-001...). The engine refuses one that isn't active. */
-  goalCode?: string;
-  /** Why it serves no goal, when no goal is picked. */
-  noGoalReason?: string;
-}
+} & MissionGoalLink;
 
 export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
   post(

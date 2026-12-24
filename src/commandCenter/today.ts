@@ -12,6 +12,7 @@ import type { MissionView } from "../missions/types";
 import { MISSION_STATE_LABEL } from "../missions/types";
 import type { DecisionView } from "../decisions/types";
 import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
+import { missionLink } from "../strategy/goalLink";
 import type { PendingApprovalRow } from "../strategy/decisions";
 import type { Proposal } from "../approvals/proposals";
 import type { AttentionItem } from "../lib/derive";
@@ -182,10 +183,14 @@ export function goalsWithWork(i: TodayInputs): TodayGoal[] | null {
     .sort((a, b) => b.work.length - a.work.length || a.code.localeCompare(b.code));
 }
 
-/** Open missions and decisions that point at no goal, so their results can't count anywhere. */
+/**
+ * Open missions and decisions that point at no goal, so their results can't count anywhere. A mission
+ * filed with a "No goal, because ..." reason (a standing program, a one-off Run) is standalone on
+ * purpose and isn't asked to be linked (UX-003A); only the unlinked ones are.
+ */
 export function withoutGoal(i: TodayInputs): TodayLine[] {
   return [
-    ...rows(i.missions).filter((m) => OPEN_MISSION.has(m.state) && !m.goalId).map((m): TodayLine => ({ id: `nogoal:${m.id}`, verb: "Link", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission · ${MISSION_STATE_LABEL[m.state]} · no goal`, source: "Missions", open: { to: "missions" }, since: m.updatedAt })),
+    ...rows(i.missions).filter((m) => OPEN_MISSION.has(m.state) && missionLink(m) === "unlinked").map((m): TodayLine => ({ id: `nogoal:${m.id}`, verb: "Link", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission · ${MISSION_STATE_LABEL[m.state]} · no goal`, source: "Missions", open: { to: "missions" }, since: m.updatedAt })),
     ...rows(i.decisions).filter((d) => OPEN_DECISION.has(d.state) && !d.goalId).map((d): TodayLine => ({ id: `nogoal:${d.id}`, verb: "Link", urgent: false, title: `${d.code} · ${d.title}`, detail: `Decision · ${d.stateLabel} · no goal`, source: "Decisions", open: { to: "decisions" }, since: d.updatedAt ?? d.createdAt })),
   ];
 }

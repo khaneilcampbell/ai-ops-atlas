@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeGoalChoices, goalLabel, noGoalFrom, noGoalLine, noGoalReason } from "./goalLink";
+import { activeGoalChoices, goalLabel, linkSummary, missionLink, missionsForGoal, noGoalFrom, noGoalLine, noGoalReason, STANDALONE_REASON } from "./goalLink";
 import { parseProposal } from "../decisions/proposal";
 import { sampleProposal } from "../decisions/fixtures";
 import { validateMissionRequest } from "../missions/planner";
@@ -51,5 +51,44 @@ describe("goal link", () => {
     expect(validateMissionRequest({ objective: "Research the market for night scenes", noGoalReason: "no" }, now).ok).toBe(false);
     // Programs and conversations that start missions are not blocked: the Today block lists them as having no goal.
     expect(validateMissionRequest({ objective: "Research the market for night scenes" }, now).ok).toBe(true);
+  });
+});
+
+describe("UX-003A goal to mission link", () => {
+  const ms = [
+    { id: "a", goalId: "g1", constraints: [], createdAt: "2026-12-01T00:00:00Z" },
+    { id: "b", goalId: null, constraints: [noGoalLine("it keeps Atlas itself running")], createdAt: "2026-12-02T00:00:00Z" },
+    { id: "c", goalId: null, constraints: ["Stay under $1"], createdAt: "2026-12-03T00:00:00Z" },
+    { id: "d", goalId: "g1", createdAt: "2026-12-04T00:00:00Z" },
+    { id: "e", goalId: "g2", constraints: [], createdAt: "2026-12-05T00:00:00Z" },
+  ];
+
+  it("names each mission's link: a goal, a standalone reason, or none", () => {
+    expect(ms.map(missionLink)).toEqual(["goal", "standalone", "unlinked", "goal", "goal"]);
+    expect(missionLink({})).toBe("unlinked");
+  });
+
+  it("lists one goal's missions newest first and nothing for an empty id", () => {
+    expect(missionsForGoal("g1", ms).map((m) => m.id)).toEqual(["d", "a"]);
+    expect(missionsForGoal(null, ms)).toEqual([]);
+    expect(missionsForGoal("", ms)).toEqual([]);
+    expect(missionsForGoal("g9", ms)).toEqual([]);
+  });
+
+  it("counts the links so every mission is in exactly one group", () => {
+    const s = linkSummary(ms);
+    expect(s).toEqual({ total: 5, goal: 3, standalone: 1, unlinked: 1 });
+    expect(s.goal + s.standalone + s.unlinked).toBe(s.total);
+    expect(linkSummary([])).toEqual({ total: 0, goal: 0, standalone: 0, unlinked: 0 });
+  });
+
+  it("gives every place without a goal picker a reason the engine accepts", () => {
+    const long = "A".repeat(200);
+    for (const reason of [STANDALONE_REASON.runSheet("Andre"), STANDALONE_REASON.runSheet(long), STANDALONE_REASON.scenario, STANDALONE_REASON.meeting("Weekly strategy review"), STANDALONE_REASON.meeting(long)]) {
+      expect(noGoalReason(reason).ok).toBe(true);
+      const v = validateMissionRequest({ objective: "Research the market for night scenes", noGoalReason: reason }, now);
+      expect(v.ok).toBe(true);
+      if (v.ok) expect(missionLink({ goalId: null, constraints: v.value.constraints })).toBe("standalone");
+    }
   });
 });
