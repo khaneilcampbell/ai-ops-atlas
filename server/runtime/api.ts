@@ -16,7 +16,7 @@
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.
 
-import type { Db } from "../data/db";
+import { DbUnavailable, type Db } from "../data/db";
 import { healthReport, type HealthEnv } from "../health";
 import { dataHealth } from "../data/health";
 import { reply } from "../http";
@@ -145,6 +145,8 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
         return reply(404, { message: "Unknown runtime route." });
     }
   } catch (e) {
+    // The crew call's own limit covers the model's wait too, so it isn't reported as the database's fault.
+    if (path === "infer" && e instanceof DbUnavailable && /didn't answer within/.test(e.message)) return reply(504, { message: `The crew call took longer than ${CREW_CALL_TIMEOUT_MS / 1000} seconds (reading Atlas's records and waiting for the model).` });
     return failure(e);
   }
 }

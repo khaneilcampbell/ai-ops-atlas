@@ -1,0 +1,1 @@
+- 2026-12-24 · A crew now checks before its first call that every agent in it has enough free Gemini requests left today to finish; if not, it doesn't start and uses none, instead of stopping halfway with the day's requests gone. A crew call that runs out of time now says so instead of blaming the database. (#PR)

@@ -410,6 +410,21 @@ export async function reserveQuota(db: D1, env: GeminiEnv, r: InferRequest, mode
   return { ok: false, kind: "deferred", reason: `${model} is at its free per-minute limit (${lim.rpm} requests, ${lim.tpm} tokens).`, retryAt: new Date(now + 61_000).toISOString() };
 }
 
+/**
+ * Gemini requests an agent has left today (Pacific), counted the way reserveQuota counts them, and whether
+ * this run has sent any yet. A crew asks before its first call so a run that can't finish doesn't start
+ * (ATLAS-016, Dec 24: cut-off calls used all 10 of Andre's requests for the day).
+ */
+export async function agentDayLeft(db: D1, agent: string, runId: string, live: boolean, now: number): Promise<{ left: number; perDay: number; runStarted: boolean; resetAt: string }> {
+  await ensure(db);
+  const dayMs = pacificDayStart(now);
+  const perDay = GEMINI_PILOT[agent]?.requestsPerDay ?? 0;
+  const count = async (sql: string, ...a: unknown[]) => Number(Object.values((await db.prepare(sql).bind(...a).all<Record<string, number>>()).results[0] ?? {})[0] ?? 0);
+  const used = await count(AGENT_DAY.replace("?5", "?1").replace("?4", "?3"), agent, live ? 1 : 0, new Date(dayMs).toISOString());
+  const sent = await count("SELECT COUNT(*) FROM intelligence_log WHERE run_id = ?1 AND mode = 'gemini' AND state <> 'denied'", runId);
+  return { left: Math.max(0, perDay - used), perDay, runStarted: sent > 0, resetAt: new Date(dayMs + 86_400_000 + 60_000).toISOString() };
+}
+
 async function deny(db: D1, r: InferRequest, model: string | null, reason: string, now: number) {
   await ensure(db);
   await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, live) VALUES (?, ?, ?, ?, ?, 'gemini', ?, 'gemini', ?, 'denied', ?, ?)")
