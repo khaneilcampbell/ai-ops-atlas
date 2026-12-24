@@ -41,3 +41,13 @@ Information and recoverable items are listed under the Needs you drawer as "Not 
 - `visual/attention-model.web.ts` (Mac build through `visual/macBridge.ts`, desktop 1512 and iPhone 390): every global
   count, the drawer and Today agree; duplicates show once; approving in place drops every count by one; an unreachable
   source shows the banner and never a bare zero.
+
+## Agent and automation counts (step 2)
+
+Every "Agents & automations" tile reads `workforceSummary` in `src/catalog/essentialRoles.ts`, built on
+`workforceCounts`: current professional AI agents plus current automations. Skills (they run inside an agent)
+and retired entries are named in the label and never added. Intel → Activity used to show the whole catalog
+(105 = 29 + 76, retired and skills included). It now shows 88 = 18 AI agents + 70 automations, the same figures
+as Agents → Team. Grid tiles and the repository panel use the same summary. `src/catalog/workforce.test.ts`
+fails if any of those screens goes back to counting the catalog. Map plaques still use `residentsLabel` with
+their lots and are left for a map change.

@@ -1,1 +1,2 @@
 - 2026-12-24 · Needs you is now one count everywhere: the header button, the Mission Control badge, the iPhone tabs and Today show the same number, each approval appears once, problems to fix are included, and a source Atlas can't reach shows a dash instead of zero (#832)
+- 2026-12-24 · Intel → Activity, Grid and each repository now count agents and automations the way Agents → Team does (18 AI agents and 70 automations, not every catalog entry), and say how many skills and retired entries are left out (#832)
