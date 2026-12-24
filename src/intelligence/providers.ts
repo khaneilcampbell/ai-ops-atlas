@@ -215,7 +215,7 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   "benjaire-ops-monitor": {
     slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 10, maxContextTokens: 24_000,
     missionTypes: ["market_research", "product_opportunity", "competitor_analysis", "mission_planning", "operations_review"],
-    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_ops_review", "crew_action_plan"],
+    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_agent_step", "crew_ops_review", "crew_action_plan"],
     review: "Independent review (another agent or Khaneil) before any finding becomes knowledge; Khaneil approves any spend, listing or message.",
     note: "Andre Thompson, Business Operations: public market and product research for Benjaire's first revenue.",
   },
@@ -231,12 +231,13 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   // ATLAS-INTEL-001 (Khaneil, 2026-12-19 card "Yes, Gemini free tier for Leila"): her CrewAI pilot. Each run is
   // three calls through /api/hooks/runtime/infer, so six a day is two runs.
   "benjaire-product-lab": {
-    // 12 a day: one six-specialist crew run (six calls) plus one retry. Still the free tier only.
+    // 22 a day: one crew run (up to 11 calls: the scout and the analyst search and answer in up to 3 and 4
+    // steps, then four specialists, Khaneil 2026-12-22) plus one retry. Still the free tier only.
     // aggregate: the shop sales tool's counts (Khaneil's card 2026-12-19, "New read-only shop sales tool"),
     // computed by Atlas and kept to numbers and state tokens; product names never go to Gemini.
-    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 12, maxContextTokens: 24_000,
+    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 22, maxContextTokens: 24_000,
     missionTypes: ["market_research", "product_opportunity", "competitor_analysis"],
-    schemas: ["crew_niche_scout", "crew_market_analysis", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
+    schemas: ["crew_niche_scout", "crew_market_analysis", "crew_niche_scout_step", "crew_market_analysis_step", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
     review: "Khaneil reviews every research report and launch plan; nothing is published, priced, bought or sent without his approval.",
     note: "Leila Haddad, Product Innovation Lead: six-specialist CrewAI product research crew from public pages (ATLAS-INTEL-001).",
   },
