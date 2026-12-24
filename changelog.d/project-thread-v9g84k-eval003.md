@@ -1,0 +1,1 @@
+- 2026-12-24 · Eleanor gets a step-by-step way to check documents: go through every claim, quote it exactly, back each problem with the source's own words and say what can't be checked. It comes with three practice documents with hidden answers to measure her against. Nothing runs yet, and the practice run is unchanged (#PR)
