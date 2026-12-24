@@ -1,1 +1,1 @@
-- 2026-12-24 · Eleanor's documentation checks can now come back in the new step-by-step format (every claim, exact quotes, what can't be checked), so she can take her first practice audit (#PR)
+- 2026-12-24 · Eleanor's documentation checks can now come back in the new step-by-step format (every claim, exact quotes, what can't be checked), so she can take her first practice audit (#824)
