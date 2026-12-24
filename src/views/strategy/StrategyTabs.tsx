@@ -11,6 +11,7 @@ import type { StrategySettings } from "../../strategy/settings";
 import { buildReport, periodOf, REPORT_KINDS, REPORT_LABEL, type ReportKind } from "../../strategy/reports";
 import { verifiedCurrent } from "../../strategy/goals";
 import { ConfirmForm, MeasurementForm, StatusActions, type EditContext } from "./GoalEditor";
+import { GoalMissions } from "./GoalMissions";
 
 // The Life Strategy Center's secondary pages. Pages whose work arrives in a later phase say so plainly
 // instead of showing controls that don't work yet. Objectives and the vision are editable (Phase 3).
@@ -77,6 +78,7 @@ function ObjectiveRow({ o, input, edit }: { o: StrategySeed; input: DashboardInp
         {o.linkedObjectiveIds.length ? <><dt>Benjaire</dt><dd>{o.linkedObjectiveIds.join(", ")}</dd></> : null}
         <dt>Privacy</dt><dd>{o.sensitivity === "standard" ? "Visible to agents in its area" : "Private: no agent can read it"}</dd>
       </dl>
+      <GoalMissions goal={o} progress={p.kind === "measured" ? { headline: `${Math.round(p.fraction * 100)}%`, detail: p.basis } : { headline: "Not measured yet", detail: p.reason }} />
       <div className="ls-objective-controls">
         {o.status === "proposed" || o.status === "active" || o.status === "paused" ? <ConfirmForm goal={o} edit={edit} /> : null}
         <MeasurementForm goal={o} edit={edit} />

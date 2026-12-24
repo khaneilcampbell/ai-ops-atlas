@@ -74,7 +74,7 @@ objective, a verified measurement.
 | Step | What | Needs |
 |---|---|---|
 | UX-003A | One link rule (this change) | built |
-| UX-003A UI | Compass objective shows its missions and a "Plan a mission" button that opens the existing New mission form with the goal picked | mockup pick |
+| UX-003A UI | Compass › Objectives goal card (design A, picked Dec 24): three answers (Work on it, Proven, Progress), the goal's missions with the truth words, and "Plan a mission for this goal", which opens the existing New mission form with the goal picked (`requestGoalMission`). Logic in `src/strategy/goalCard.ts`, screen `views/strategy/GoalMissions.tsx`, check `visual/goal-card.web.ts` | built |
 | UX-003B | One task list: mission steps, database tasks (with triage lane and owner) and device tasks, each with its parent goal and mission, source, owner, whether an agent may run it, blockers and evidence | mockup pick; no worker, no auto-run |
 | UX-003C | Truth words above on Compass, Today and Missions; objective progress only from receipts and verified measurements | mockup pick |
 | UX-003D | Consolidated planning: Compass as the one goal list, Business reads Benjaire goals from it, Ask palette gains the goal picker | Khaneil's approval (navigation, renames, the Business > Goals device data) |
