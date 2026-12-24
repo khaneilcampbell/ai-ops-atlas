@@ -58,7 +58,7 @@ Khaneil approved it on 2026-12-20 ("Start, Eleanor every other day"). The n8n wo
 6:30 AM New York Schedule trigger and is published. Pilot days run December 21 to 27 (New York); outside
 them the scheduled run makes no calls at all. Andre and Grace run every day; Eleanor runs on days 1, 3,
 5 and 7, because her three calls a day with one retry each use her whole daily limit of 6. On her off
-days Andre's final step has no peer review. A run started by hand is always a dry run. Each day is
+days Andre's final step has no peer review. A run started by hand is always a dry run. When Google answers "overloaded" even after the gateway's own 3 quick attempts, the runner waits 2 minutes and tries that call once more (Khaneil, 2026-12-22, after days 1 and 2 each lost one mission that way). Each day is
 graded with `grade.mjs` and the independent verifier; results go to project files
 `ai-ops-atlas/eval-002/pilot/`. To stop it: unpublish the workflow, or use the emergency stop.
 

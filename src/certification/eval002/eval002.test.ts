@@ -64,6 +64,35 @@ describe("EVAL-002 unit economics (deterministic, checked by hand)", () => {
   });
 });
 
+describe("EVAL-002 runner busy retry (R-4)", () => {
+  // Runs the n8n Code node bodies with a stand-in for n8n's $() so the retry path is tested without Google.
+  const body = (file: string, n: number, plan: string) => readFileSync(`ops/eval/eval002/n8n/${file}`, "utf8").replaceAll("__N__", String(n)).replaceAll("__PLAN__", plan).replaceAll("__INFER__", `Gateway infer round ${n}`);
+  const run = (code: string, nodes: Record<string, unknown[] | undefined>) => {
+    const $ = (name: string) => ({ all: () => (nodes[name] ?? []).map((json) => ({ json })), isExecuted: nodes[name] !== undefined });
+    return new Function("$", code)($) as { json: Record<string, unknown> }[];
+  };
+  const plans = [{ key: "andre-research", agent: "a", body: { call: 1, runId: "r" } }, { key: "grace-research", agent: "g", body: { call: 1, runId: "r" } }];
+  const busy = { statusCode: 502, body: { status: "failed", reason: "Gemini didn't answer usably (unavailable): UNAVAILABLE: high demand" } };
+  const ok = { statusCode: 200, body: { status: "done", answer: {} } };
+  const denied = { statusCode: 403, body: { status: "denied", reason: "not allowed" } };
+  it("retries only calls Google refused as overloaded, with a new call number", () => {
+    const out = run(body("retry-pick.js", 1, "P"), { P: plans, "Gateway infer round 1": [ok, busy] });
+    expect(out).toHaveLength(1);
+    expect(out[0].json).toMatchObject({ idx: 1, key: "grace-research", body: { call: 11 } });
+    expect(run(body("retry-pick.js", 1, "P"), { P: plans, "Gateway infer round 1": [ok, denied] })).toEqual([{ json: { none: true } }]);
+  });
+  it("merges the retry answer back in plan order and keeps the first attempt", () => {
+    const merged = run(body("retry-results.js", 1, "P"), { "Gateway infer round 1": [ok, busy], "Busy retry 1: pick": [{ idx: 1 }], "Gateway retry 1": [ok] });
+    expect(merged.map((m) => m.json.statusCode)).toEqual([200, 200]);
+    expect(merged[1].json).toMatchObject({ retriedAfterBusy: true, firstAttempt: busy.body });
+    const untouched = run(body("retry-results.js", 1, "P"), { "Gateway infer round 1": [ok, denied] });
+    expect(untouched.map((m) => m.json)).toEqual([ok, denied]);
+  });
+  it("later rounds and the record read the merged results", () => {
+    for (const f of ["03-round3.js", "04-record.js"]) expect(readFileSync(`ops/eval/eval002/n8n/${f}`, "utf8"), f).not.toMatch(/\$\('Gateway infer round/);
+  });
+});
+
 describe("EVAL-002 missions", () => {
   it("all three pass the permission and pilot checks as defined", () => {
     for (const m of EVAL002_MISSIONS) expect(validateMission(m), m.id).toEqual({ ok: true, problems: [] });
