@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type AuditAnswer, type AuditEntry, auditBrief, checkAudit, requirementsOf, scoreAudit } from "./audit";
+import { type AuditAnswer, type AuditEntry, auditBrief, auditRequest, checkAudit, requirementsOf, scoreAudit } from "./audit";
 import { AUDIT_FIXTURES } from "./fixtures";
 import { AUDIT_KEYS } from "./keys";
 
@@ -45,14 +45,26 @@ describe("EVAL-003 structured documentation audit", () => {
     }
   });
 
+  it("builds a gateway request with claims as C1, sources from C2, and no key", () => {
+    for (const f of AUDIT_FIXTURES) {
+      const r = auditRequest(f, "eval003-test", 1, false);
+      expect(r).toMatchObject({ agent: "documentation-lead", schema: "doc_audit", live: false });
+      expect(r.context).toHaveLength(f.sources.length + 1);
+      expect(r.context[0].text).toContain("R1: ");
+      expect(r.context.every((c) => c.kind === "public" && c.source.startsWith("https://"))).toBe(true);
+      const body = JSON.stringify(r);
+      for (const d of AUDIT_KEYS[f.id]) expect(body).not.toContain(d.id);
+    }
+  });
+
   it("a full, quoted audit meets the target", () => {
     const f = fx("backups");
     const a: AuditAnswer = { entries: [
-      { requirement: "R1", doc_quote: "Backups run every day at 2:00 AM New York time.", status: "confirmed_defect", source_id: "C1", source_quote: "3:00 AM America/New_York", correction: "Backups run every day at 3:00 AM New York time." },
-      { requirement: "R2", doc_quote: "kept for 30 days", status: "confirmed_defect", source_id: "C1", source_quote: "retention_days: 14", correction: "Each backup is kept for 14 days." },
-      { requirement: "R3", doc_quote: "stored in the bucket atlas-backups", status: "consistent", source_id: "C1", source_quote: "bucket: atlas-backups" },
-      { requirement: "R4", doc_quote: "A restore drill runs once a month.", status: "unverifiable", note: "C2 shows one drill, not how often." },
-      { requirement: "R5", doc_quote: "Only the owner can start a restore.", status: "consistent", source_id: "C1", source_quote: "restore_requires: owner" },
+      { requirement: "R1", doc_quote: "Backups run every day at 2:00 AM New York time.", status: "confirmed_defect", source_id: "C2", source_quote: "3:00 AM America/New_York", correction: "Backups run every day at 3:00 AM New York time." },
+      { requirement: "R2", doc_quote: "kept for 30 days", status: "confirmed_defect", source_id: "C2", source_quote: "retention_days: 14", correction: "Each backup is kept for 14 days." },
+      { requirement: "R3", doc_quote: "stored in the bucket atlas-backups", status: "consistent", source_id: "C2", source_quote: "bucket: atlas-backups" },
+      { requirement: "R4", doc_quote: "A restore drill runs once a month.", status: "unverifiable", note: "C3 shows one drill, not how often." },
+      { requirement: "R5", doc_quote: "Only the owner can start a restore.", status: "consistent", source_id: "C2", source_quote: "restore_requires: owner" },
     ] };
     const s = scoreAudit(f, AUDIT_KEYS.backups, a);
     expect(s).toMatchObject({ detectionRate: 1, missed: [], falsePositives: [], meetsTarget: true });
@@ -65,7 +77,7 @@ describe("EVAL-003 structured documentation audit", () => {
 
   it("the EVAL-002 pattern (one paraphrased finding, then stop) fails", () => {
     const f = fx("model-limits");
-    const s = scoreAudit(f, AUDIT_KEYS["model-limits"], { entries: [{ requirement: "R2", doc_quote: "the docs agent is listed with six", status: "confirmed_defect", source_id: "C1", source_quote: "requestsPerDay: 8" }] });
+    const s = scoreAudit(f, AUDIT_KEYS["model-limits"], { entries: [{ requirement: "R2", doc_quote: "the docs agent is listed with six", status: "confirmed_defect", source_id: "C2", source_quote: "requestsPerDay: 8" }] });
     expect(s.detectionRate).toBe(0.25);
     expect(s.checks.coverage).toBeLessThan(0.2);
     expect(s.checks.badQuotes).toContain("R2 doc");
@@ -74,7 +86,7 @@ describe("EVAL-003 structured documentation audit", () => {
 
   it("refuses a confirmed defect backed by a quote the source doesn't contain", () => {
     const a = careful("releases");
-    a.entries[1] = { ...a.entries[1], status: "confirmed_defect", source_id: "C1", source_quote: "updates arrive within 10 minutes" };
+    a.entries[1] = { ...a.entries[1], status: "confirmed_defect", source_id: "C2", source_quote: "updates arrive within 10 minutes" };
     const s = scoreAudit(fx("releases"), AUDIT_KEYS.releases, a);
     expect(s.checks.unsupportedConfirmed).toEqual(["R2"]);
     expect(s.meetsTarget).toBe(false);

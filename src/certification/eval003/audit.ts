@@ -53,6 +53,26 @@ export function auditBrief(f: AuditFixture): string {
   return [`Audit "${f.doc.title}" against its sources.`, ...AUDIT_METHOD.map((m, i) => `${i + 1}. ${m}`), "", "Claims:", reqs, "", "Sources:", srcs].join("\n");
 }
 
+/** Where the practice documents are published (the gateway only accepts https public sources). */
+export const FIXTURE_SOURCE = "https://raw.githubusercontent.com/khaneilcampbell/ai-ops-atlas/main/src/certification/eval003/fixtures.ts";
+
+/** Gateway request for one practice audit. Block C1 is the numbered claims; each source keeps its own id
+ *  (C2, C3...), because the gateway numbers context blocks in the order sent. No answer key goes in. */
+export function auditRequest(f: AuditFixture, runId: string, call: number, live: boolean) {
+  f.sources.forEach((s, i) => { if (s.id !== `C${i + 2}`) throw new Error(`${f.id}: source ${i + 1} must be C${i + 2}`); });
+  const claims = requirementsOf(f.doc.text).map((r) => `${r.id}: ${r.text}`).join("\n");
+  return {
+    agent: "documentation-lead", missionType: "documentation_review", schema: "doc_audit", slot: "light", priority: "normal",
+    runId, call, live,
+    objective: `Audit "${f.doc.title}" (block C1, every claim numbered) against its sources (C2 onward).`,
+    instructions: ["You are Eleanor Park, Documentation.", ...AUDIT_METHOD].join(" "),
+    context: [
+      { kind: "public", source: FIXTURE_SOURCE, text: `${f.doc.title}, claims:\n${claims}` },
+      ...f.sources.map((s) => ({ kind: "public", source: FIXTURE_SOURCE, text: `${s.title}\n${s.text}` })),
+    ],
+  };
+}
+
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const contains = (hay: string, needle: string | undefined) => !!needle && norm(needle).length >= 4 && norm(hay).includes(norm(needle));
 

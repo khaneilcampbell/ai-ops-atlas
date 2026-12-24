@@ -20,8 +20,8 @@ export const AUDIT_FIXTURES: readonly AuditFixture[] = [
       ].join("\n"),
     },
     sources: [
-      { id: "C1", title: "backup.yaml", text: 'schedule: "0 3 * * *"  # 3:00 AM America/New_York\nretention_days: 14\nbucket: atlas-backups\nrestore_requires: owner' },
-      { id: "C2", title: "Changelog", text: "- 2026-12-11 · Restore drill passed (36/36 tables)." },
+      { id: "C2", title: "backup.yaml", text: 'schedule: "0 3 * * *"  # 3:00 AM America/New_York\nretention_days: 14\nbucket: atlas-backups\nrestore_requires: owner' },
+      { id: "C3", title: "Changelog", text: "- 2026-12-11 · Restore drill passed (36/36 tables)." },
     ],
   },
   {
@@ -42,7 +42,7 @@ export const AUDIT_FIXTURES: readonly AuditFixture[] = [
     },
     sources: [
       {
-        id: "C1",
+        id: "C2",
         title: "limits.ts",
         text: [
           "export const LIMITS = {",
@@ -72,7 +72,7 @@ export const AUDIT_FIXTURES: readonly AuditFixture[] = [
     },
     sources: [
       {
-        id: "C1",
+        id: "C2",
         title: "Release rules",
         text: [
           "Every merge to main signs and publishes a Mac update that the installed app picks up within about 10 minutes.",
