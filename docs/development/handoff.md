@@ -6,7 +6,7 @@
   (supersedes the Design Consistency agent's stale #789, which can be closed), focus/target/motion tokens, the
   three-width standard, `src/styles/tokens.test.ts`, refreshed `ops/design-consistency/baseline.json` (789 findings,
   0 new), and the standard in `docs/ux/design-system.md`.
-- Proof: 21 screens at 1512 and 390 wide, before and after, 42 of 42 pixel-identical (Mac build stand-in).
+- Proof: 77 before/after screenshots at 390, 1180, 1512, 2240 and 2560 wide (Mac build stand-in): 75 identical, 2 with about 100 pixels off by 1-2 of 255 levels in elements this PR does not touch (rendering noise).
 
 ## Next, in order (each its own small draft PR)
 1. UX-006C: names for unnamed controls (Agents avatars 82, Mission Control 8, Settings > Preferences 3,
