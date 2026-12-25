@@ -56,7 +56,7 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
 }
 .pill-mode .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 /* Mission Control opener (views/core/MissionControl.tsx), beside the search box. */
-.mc-open { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: none; color: var(--gold); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.mc-open { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: var(--radius-pill); border: 1px solid var(--gold); background: none; color: var(--gold); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .mc-open:hover { background: rgba(201, 163, 90, 0.12); }
 .ci-pill { background: none; font: inherit; font-size: 12.5px; cursor: pointer; }
 .ci-pill:hover { background: rgba(201, 163, 90, 0.12); }
@@ -410,7 +410,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .cloud-badge[data-health="running"] { color: var(--good); }
 .cloud-badge[data-health="quiet"] { color: var(--bad); }
 .cloud-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 8px 0; }
-.cloud-answers > div { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 1px solid var(--sage-200); border-radius: 8px; background: var(--white); }
+.cloud-answers > div { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--white); }
 .cloud-answers strong { font-family: var(--serif); font-size: var(--text-lg); color: var(--ink); }
 .cloud-bars { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
 .cloud-bars > div { display: grid; grid-template-columns: 52px minmax(0, 1fr) 118px; align-items: center; gap: 8px; }

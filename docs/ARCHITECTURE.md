@@ -91,7 +91,7 @@ number arrive when that PR merges.
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
 | Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |
 | Secrets | Mac Keychain; Pages secrets | `src-tauri/src/secrets.rs`; `env` in `server/` |
-| Design tokens | `src/styles/tokens.css` | CSS variables |
+| Design tokens (colors, type, spacing, radii, focus, touch targets, motion, screen widths) | `src/styles/tokens.css` (widths also `src/lib/media.ts`) | CSS variables; standard in `docs/ux/design-system.md`; `src/styles/tokens.test.ts`; drift check `ops/design-consistency/` |
 
 ## 4. Rules for new code
 
