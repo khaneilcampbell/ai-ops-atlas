@@ -1,6 +1,7 @@
 import { commercePlazaHalf, isCommerceTower } from "./commerceTowerPlan";
 import { movePortfolioOntoPond } from "./portfolioPond";
 import {uncoveredLand} from "./neighborhoodLinks";
+import {rectHits,rectsNear} from "./rectIndex";
 import {planStationPlaza,type StationPlaza} from "./stationPlazaPlan";
 import {planCommons,commonsPlanting,type CommonsPlan} from './commonsPlan';
 import {planPlaza,plazaGround,plazaPlanting,PLAZA,type PlazaPlan} from './plazaPlan';
@@ -926,8 +927,12 @@ function buildCity(layout: Layout): Scene3D {
    const minus=(p:Slab,c:{x:number;z:number;w:number;d:number}):Slab[]=>{const x0=Math.max(p.x,c.x),x1=Math.min(p.x+p.w,c.x+c.w),z0=Math.max(p.z,c.z),z1=Math.min(p.z+p.d,c.z+c.d);
      if(x1-x0<1e-6||z1-z0<1e-6)return [p];
      return [{...p,w:x0-p.x},{...p,x:x1,w:p.x+p.w-x1},{...p,x:x0,w:x1-x0,d:z0-p.z},{...p,x:x0,z:z1,w:x1-x0,d:p.z+p.d-z1}].filter(q=>q.w>.05&&q.d>.05);};
+   const near=rectsNear(rects);
    for(let i=paving.length-1;i>=0;i--){const p=paving[i];if(p.y<top-1e-6||Math.min(p.w,p.d)>.5)continue;
-     let parts=[p];for(const c of rects)parts=parts.flatMap(q=>minus(q,c));paving.splice(i,1,...parts);}}
+     // Only street pieces that overlap the strip can cut it (its parts stay inside it), so the rest are
+     // skipped: same result, without trying every street piece on every strip (most of a 300-repo map's build).
+     let parts=[p];for(const c of near(p))if(Math.min(p.x+p.w,c.x+c.w)-Math.max(p.x,c.x)>=1e-6&&Math.min(p.z+p.d,c.z+c.d)-Math.max(p.z,c.z)>=1e-6)parts=parts.flatMap(q=>minus(q,c));
+     if(parts.length!==1||parts[0]!==p)paving.splice(i,1,...parts);}}
   // Keep station walks clear of plaza trees, beds and bollards.
   const stationWalks=communityRail?.loop?.stops.map(st=>st.walk.map(([x,,z]):[number,number]=>[x,z]))??[];
   for(const items of [trees,bushes,bollards])for(let i=items.length-1;i>=0;i--)if(stationWalks.some(w=>distanceToRoad([items[i].x,items[i].z],w)<.45))items.splice(i,1);
@@ -973,7 +978,8 @@ function buildCity(layout: Layout): Scene3D {
     // The grounds are open lawn round the stadium: no scattered meadow planting; the plaza inside the lot stays.
     for(const items of [trees,bushes,rocks])for(let i=items.length-1;i>=0;i--)if(inRect(r,items[i].x,items[i].z)&&!inRect(lot,items[i].x,items[i].z))items.splice(i,1);
   }
-  for (let i=trees.length-1;i>=0;i--) if ((harborTerrace && Math.abs(trees[i].x-(harborTerrace.x+harborTerrace.w/2))<0.9 && trees[i].z>=harborTerrace.z+harborTerrace.d-1 && trees[i].z<=harborTerrace.z+harborTerrace.d+3) || paving.some(p=>p.y>=top && inRect(p,trees[i].x,trees[i].z,0.4))) trees.splice(i,1);
+  { const onTopPaving=rectHits(paving.filter(p=>p.y>=top),0.4);
+  for (let i=trees.length-1;i>=0;i--) if ((harborTerrace && Math.abs(trees[i].x-(harborTerrace.x+harborTerrace.w/2))<0.9 && trees[i].z>=harborTerrace.z+harborTerrace.d-1 && trees[i].z<=harborTerrace.z+harborTerrace.d+3) || onTopPaving(trees[i].x,trees[i].z)) trees.splice(i,1); }
 
   const commons=planCommons({mall,towers,paving,transportConnections:connections,parks});
   if(commons)for(const items of [trees,bushes,rocks,bollards,ponds])for(let i=items.length-1;i>=0;i--)if(inRect(commons.rect,items[i].x,items[i].z,.25))items.splice(i,1);

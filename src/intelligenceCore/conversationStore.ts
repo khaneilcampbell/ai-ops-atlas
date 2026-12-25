@@ -95,7 +95,7 @@ export function resetConversations() {
  * planner, refuses anything outside its own rules, and files the mission approval. Atlas never
  * approves on Khaneil's behalf.
  */
-export async function sendDraft(c: Conversation, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; mission?: MissionView }> {
+export async function sendDraft(c: Conversation, link: { goalCode: string } | { noGoalReason: string } | null, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; mission?: MissionView }> {
   const d = c.draft;
   if (!d) return { ok: false, message: "There's no plan to send." };
   if (c.missionId) return { ok: false, message: "This conversation already sent its mission." };
@@ -104,12 +104,13 @@ export async function sendDraft(c: Conversation, fetcher: typeof fetch = fetch):
   const level = AUTONOMY[currentAutonomy().level];
   if (!level.canSend || (d.mode === "live" && !level.canLive)) return { ok: false, message: `Autonomy is ${level.label}; raise it to send this.` };
   if (!d.check.ok) return { ok: false, message: d.check.reasons.join(" ") };
+  if (!link) return { ok: false, message: "Pick the goal this mission serves, or say why it serves none." };
   try {
     const res = await fetcher("/api/missions/missions", {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(missionBody(d, level.engine)),
+      body: JSON.stringify(missionBody(d, level.engine, link)),
       signal: AbortSignal.timeout(30_000),
     });
     const body = ((await res.json().catch(() => null)) ?? {}) as { mission?: MissionView; message?: string };

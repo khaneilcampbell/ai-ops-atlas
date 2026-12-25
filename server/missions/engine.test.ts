@@ -100,6 +100,7 @@ beforeEach(async () => {
 
 const OWNER = "khaneil@example.com";
 const ATLAS001 = {
+  noGoalReason: "it is a test mission for the engine.",
   objective:
     "Research, design, validate and prepare to launch one Benjaire AI product.",
   template: "ATLAS-001",
@@ -241,6 +242,14 @@ describe("ATLAS-001 dry run", () => {
     expect((await view(m.id)).state).toBe("CANCELLED");
   });
 
+  it("refuses a mission that names no goal and gives no reason (UX-003), and files nothing", async () => {
+    const bare: Record<string, unknown> = { ...ATLAS001 };
+    delete bare.noGoalReason;
+    await expect(createMission(deps(), bare, OWNER)).rejects.toThrow(/Pick the goal this mission serves/);
+    const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.missions");
+    expect(n).toBe(0);
+  });
+
   it("caps open missions at three", async () => {
     for (let i = 0; i < 3; i++) await createMission(deps(), ATLAS001, OWNER);
     await expect(createMission(deps(), ATLAS001, OWNER)).rejects.toThrow(
@@ -250,7 +259,7 @@ describe("ATLAS-001 dry run", () => {
 });
 
 describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
-  const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001" };
+  const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001", noGoalReason: "it is a test mission for the engine." };
 
   it("runs end to end on test data: research, your shortlist check, then the numbers and Marcus's review, and nothing leaves Atlas", async () => {
     const sent: unknown[] = [];
@@ -475,7 +484,7 @@ describe("reviews that fix, not just reject (Khaneil, 2026-12-17)", () => {
     const sent: Env[] = [];
     const adapter = { configured: true, supports: () => true, dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
     const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
-    const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001" };
+    const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001", noGoalReason: "it is a test mission for the engine." };
     const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
     await approvePending();
     await advance(d, m.id);
@@ -520,7 +529,7 @@ describe("failures, revisions and recovery", () => {
     const sent: Env[] = [];
     const adapter = { configured: true, supports: (w: string) => w.startsWith("itops."), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
     const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
-    const m = await createMission(d, { objective: "Autonomous IT Operations Intelligence: work a synthetic outage end to end.", template: "OPS-001", mode: "live" as const, budgetUsd: 3 }, OWNER);
+    const m = await createMission(d, { objective: "Autonomous IT Operations Intelligence: work a synthetic outage end to end.", template: "OPS-001", mode: "live" as const, budgetUsd: 3, noGoalReason: "it is a test mission for the engine." }, OWNER);
     expect(m.plan?.departments).toEqual(["agent_operations", "security_infrastructure", "ai_engineering", "command_center"]);
     await approvePending();
     await advance(d, m.id);
@@ -876,7 +885,7 @@ describe("owner routes", () => {
   it("adds the Director's suggested work, records it, and ignores work a client sends", async () => {
     const objective = "Write the customer requirements for a scheduling tool for small clinics.";
     // Without a suggestion, a client-sent list must not add engineering work.
-    const plain = await forOwner(post({ objective, suggestedWork: ["engineering.prototype"] }), {}, "missions", seams());
+    const plain = await forOwner(post({ objective, suggestedWork: ["engineering.prototype"], noGoalReason: "it is a test mission for the engine." }), {}, "missions", seams());
     const p = (await plain.json()) as { mission: { id: string } };
     expect((await view(p.mission.id)).tasks.map((t) => t.work)).not.toContain("engineering.prototype");
     const suggest = async () => ({
@@ -886,7 +895,7 @@ describe("owner routes", () => {
       usage: { model: "claude-haiku-5-5", modelCalls: 1, inputTokens: 900, outputTokens: 100, costUsd: 0.0001 },
       executionId: "1500",
     });
-    const created = await forOwner(post({ objective }), {}, "missions", { ...seams(), suggest });
+    const created = await forOwner(post({ objective, noGoalReason: "it is a test mission for the engine." }), {}, "missions", { ...seams(), suggest });
     const { mission } = (await created.json()) as { mission: { id: string } };
     const v = await view(mission.id);
     expect(v.tasks.map((t) => t.work)).toContain("research.competitors");
@@ -899,7 +908,7 @@ describe("owner routes", () => {
   });
 
   it("stores Personal & Career and Financial Intelligence tasks (migration 0006), and 0006 undoes cleanly", async () => {
-    const created = await forOwner(post({ objective: "Research the job market for AI operations roles and work out the unit economics of freelancing." }), {}, "missions", seams());
+    const created = await forOwner(post({ objective: "Research the job market for AI operations roles and work out the unit economics of freelancing.", noGoalReason: "it is a test mission for the engine." }), {}, "missions", seams());
     expect(created.status).toBe(201);
     const { mission } = (await created.json()) as { mission: { id: string } };
     const stored = await db.query<{ department: string }>("SELECT department FROM atlas.mission_tasks WHERE mission_id = $1", [mission.id]);
@@ -1414,7 +1423,7 @@ describe("live dispatch (Phase 2)", () => {
     // n8n's retry got "duplicate". The report step stayed pending.
     const mock = mockAdapter();
     const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
-    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1, noGoalReason: "it is a test mission for the engine." }, OWNER);
     await approvePending();
     await advance(d, m.id);
     await startMission(d, m.id, OWNER);
@@ -1447,7 +1456,7 @@ describe("live dispatch (Phase 2)", () => {
   async function competitorsToReview(findings: string[]) {
     const mock = mockAdapter();
     const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
-    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1, noGoalReason: "it is a test mission for the engine." }, OWNER);
     await approvePending();
     await advance(d, m.id);
     await startMission(d, m.id, OWNER);
@@ -1712,7 +1721,9 @@ describe("scheduled starts (AUTO-001 step 1, migration 0024)", () => {
   const at = (iso: string) => Date.parse(iso);
   async function approved(over: Record<string, unknown> = {}) {
     await pg.exec(MIG("0024_mission_schedules.sql"));
-    const m = await createMission(deps(), { ...ATLAS001, ...over }, OWNER);
+    const base: Record<string, unknown> = { ...ATLAS001 };
+    if ("goalCode" in over) delete base.noGoalReason;
+    const m = await createMission(deps(), { ...base, ...over }, OWNER);
     await approvePending();
     await advance(deps(), m.id);
     expect((await view(m.id)).state).toBe("APPROVED");
