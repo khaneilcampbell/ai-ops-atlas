@@ -405,6 +405,8 @@ pub fn app_read_path(kind: &str) -> Option<String> {
         }
         // The workforce scorecard (read only): the same derived record the web page reads.
         "missions/accountability/workforce" => Some(format!("{APP_READ_PATH}/{kind}")),
+        // The daily executive brief (read only), for Today's briefing (ATLAS-UX-005A).
+        "missions/brief" => Some(format!("{APP_READ_PATH}/{kind}")),
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
         _ => {
             if let Some(agent) = kind.strip_prefix("memory/agents/") {
@@ -1070,6 +1072,12 @@ mod tests {
         );
         assert_eq!(app_read_path("missions/accountability/workforce/x"), None);
         assert_eq!(app_read_path("missions/accountability"), None);
+        assert_eq!(
+            app_read_path("missions/brief").as_deref(),
+            Some("/api/hooks/app/missions/brief")
+        );
+        assert_eq!(app_read_path("missions/brief/x"), None);
+        assert_eq!(app_read_path("missions/brief?hours=48"), None);
         assert_eq!(app_read_path(&format!("missions/{ID}/receipt/x")), None);
         assert_eq!(app_read_path(&format!("missions/{ID}/events")), None);
     }

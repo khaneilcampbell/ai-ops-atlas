@@ -452,7 +452,7 @@ const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "acce
 /**
  * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
  * list mirrored by src-tauri live.rs app_read_path and app_action_path: read the overview, one mission, its receipt,
- * the workforce scorecard,
+ * the workforce scorecard, the daily brief,
  * mission learning, or decisions and one decision's history; create one,
  * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
  * one task; decide a proposal, send its approved action once, or check sent actions on GitHub.
@@ -466,6 +466,8 @@ export function appMissionRoute(method: string, sub: string): string | null {
     if (sub === "learning" || sub === "decisions") return sub;
     // The workforce scorecard (ATLAS-AUTO-002), read only: the same derived record the web page reads.
     if (sub === "accountability/workforce") return sub;
+    // The daily executive brief (ATLAS-CONT-001), read only: Today's briefing on the Mac (ATLAS-UX-005A).
+    if (sub === "brief") return sub;
     if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1])) return `decisions/${parts[1].toLowerCase()}`;
     // One mission's receipt (read only), the same record the web page reads.
     if (parts.length === 2 && isUuid(parts[0]) && parts[1] === "receipt") return `${parts[0].toLowerCase()}/receipt`;
