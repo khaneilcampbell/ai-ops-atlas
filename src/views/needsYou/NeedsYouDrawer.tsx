@@ -12,6 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import { needsYouList, needsYouCount, needsYouLabel, type NeedsItem, type NeedsList, type NeedsVerb } from "../../commandCenter/needsYouList";
 import type { AttentionItem } from "../../lib/derive";
 import type { Watch } from "../../alerts/alerts";
+import type { StoredGoalRow } from "../../strategy/stored";
+import type { MissionView } from "../../missions/types";
 import { decide } from "../../data/client";
 import { missionAction } from "../../missions/client";
 import { relative } from "../../lib/time";
@@ -31,6 +33,8 @@ export interface NeedsYouState {
   /** The same count in words. */
   label: string;
   refresh: () => void;
+  /** The goals and missions these lines were built from, for header search (ATLAS-UX-004B). Empty until read. */
+  records: { goals: readonly StoredGoalRow[]; missions: readonly MissionView[] };
 }
 
 /**
@@ -41,7 +45,8 @@ export interface NeedsYouState {
 export function useNeedsYou(attention: readonly AttentionItem[], alerts: readonly Watch[]): NeedsYouState {
   const { inputs, refresh } = useTodayInputs(attention, alerts);
   const list = useMemo(() => needsYouList(inputs), [inputs]);
-  return { list, count: needsYouCount(list), label: needsYouLabel(list), refresh };
+  const records = useMemo(() => ({ goals: inputs.goals.ok ? inputs.goals.rows : [], missions: inputs.missions.ok ? inputs.missions.rows : [] }), [inputs.goals, inputs.missions]);
+  return { list, count: needsYouCount(list), label: needsYouLabel(list), refresh, records };
 }
 
 /** The gold header button. It counts what waits on Khaneil, nothing else. */

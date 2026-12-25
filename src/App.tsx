@@ -29,6 +29,16 @@ import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state
 import { AlertPill } from "./views/AgentAlerts";
 import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } from "./properties/state";
 import { InstallHint } from "./components/InstallHint";
+import { KIND_LABEL, KIND_ORDER, searchRecords, type RecordKind, type RecordResult } from "./search/records";
+import "./styles/search.css";
+import { useTasks } from "./tasks/store";
+import { focusTasks } from "./tasks/focus";
+import { useDataOverview } from "./data/client";
+import { fetchOutputs, libraryAvailability, requestLibraryDocument } from "./library/client";
+import type { OutputSummary } from "./library/model";
+import { focusMission } from "./views/missions/overviewFolds";
+import { requestStrategyGoal } from "./views/strategy/openPage";
+import type { NeedsYouState } from "./views/needsYou/NeedsYouDrawer";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
 import { InteractionRuntime } from "./interaction/store";
@@ -41,6 +51,8 @@ const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePa
 // Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
 const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
 const LifeStrategyView = lazy(() => import("./views/strategy/LifeStrategy").then((m) => ({ default: m.LifeStrategyView })));
+// Sidebar → Library (ATLAS-UX-004B): the Intelligence Library as a page.
+const LibraryPage = lazy(() => import("./views/LibraryPage"));
 const GridView = lazy(() => import("./views/Grid").then((m) => ({ default: m.GridView })));
 const ActivityView = lazy(() => import("./views/Activity").then((m) => ({ default: m.ActivityView })));
 const AgentsView = lazy(() => import("./views/Agents").then((m) => ({ default: m.AgentsView })));
@@ -202,7 +214,7 @@ export default function App() {
         </div>
         <div className="spacer" />
         <ViewSwitch badge={needs.list.items.length} badgeLabel={needs.label} />
-        <GlobalSearch phone={phone} />
+        <GlobalSearch phone={phone} records={needs.records} />
         <button type="button" className="mc-open" onClick={() => openMissionControl()} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long">{"\u00a0"}Atlas</span>
         </button>
@@ -287,6 +299,7 @@ export default function App() {
           {view === "overview" && <MissionControl attention={attention} alerts={alerts} />}
           {view === "life-strategy" && <LifeStrategyView />}
           {view === "tasks" && <TaskCenterView />}
+          {view === "library" && <LibraryPage />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}
           {view === "grid" && <GridView />}
@@ -419,7 +432,9 @@ function PhoneNav({ attention, status, needs }: { attention: number; status: Pho
 
 const CORE_WORDS = ["intelligence core", "intelligence", "core", "command center", "scenario", "learning", "incident", "dispatch", "strategy meeting", "executive"];
 
-function GlobalSearch({ phone = false }: { phone?: boolean }) {
+const RECORD_ICON: Record<RecordKind, IconName> = { goal: "compass", mission: "flow", task: "tasks", library: "book" };
+
+function GlobalSearch({ phone = false, records }: { phone?: boolean; records: NeedsYouState["records"] }) {
   const { catalog, repos, uncataloged, filters, setFilters, select, setView, view } = useAtlas();
   const [open, setOpen] = useState(false);
   // On a phone the box was too narrow to read (Dec 21): a search button opens it across the bar.
@@ -442,6 +457,58 @@ function GlobalSearch({ phone = false }: { phone?: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Goals, missions, tasks and Library items (ATLAS-UX-004B, design A): read from the sources Atlas
+  // already has, only while the box is in use. The database's open tasks come from the same overview
+  // the Task Center reads; Library items from the Library's own search, a moment after typing stops.
+  const searching = open && q.trim().length >= 2;
+  const deviceTasks = useTasks();
+  const { data: overview } = useDataOverview(searching);
+  const [library, setLibrary] = useState<{ q: string; rows: readonly OutputSummary[] }>({ q: "", rows: [] });
+  useEffect(() => {
+    const term = q.trim();
+    if (!searching || !libraryAvailability().ok) return;
+    const stop = new AbortController();
+    const t = setTimeout(() => {
+      fetchOutputs({ q: term }, stop.signal)
+        .then((page) => setLibrary({ q: term, rows: page.outputs.slice(0, 3) }))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      stop.abort();
+    };
+  }, [q, searching]);
+  const groups = useMemo(() => {
+    const found = searchRecords(q, {
+      goals: records.goals,
+      missions: records.missions,
+      deviceTasks,
+      databaseTasks: overview.state === "ready" ? overview.value.waiting?.tasks : undefined,
+      library: library.q === q.trim() ? library.rows : [],
+    });
+    return KIND_ORDER.map((kind) => ({ kind, rows: found[kind] })).filter((g) => g.rows.length > 0);
+  }, [q, records, deviceTasks, overview, library]);
+  const openRecord = (r: RecordResult) => {
+    const t = r.target;
+    setFilters({ query: "" });
+    setExpanded(false);
+    input.current?.blur();
+    if (t.kind === "goal") {
+      requestStrategyGoal(t.code);
+      setView("life-strategy");
+    } else if (t.kind === "mission") {
+      setView("overview");
+      focusMission(t.id);
+    } else if (t.kind === "task") {
+      focusTasks({}, t.id);
+      setView("tasks");
+    } else {
+      requestLibraryDocument(t.id);
+      setView("library");
+    }
+  };
+  const firstRecord = groups[0]?.rows[0];
+
   const results = useMemo(() => {
     if (!q.trim()) return [];
     const agents = catalog.agents
@@ -463,8 +530,10 @@ function GlobalSearch({ phone = false }: { phone?: boolean }) {
     openCore();
   };
 
-  // The list views filter in place, so the popover is only needed elsewhere.
-  const showPopover = open && q.trim() && view !== "agents" && view !== "repos" && view !== "grid";
+  // The list views filter agents and repositories in place, so there the popover shows only the other kinds.
+  const listView = view === "agents" || view === "repos" || view === "grid";
+  const showPopover = open && q.trim() && (!listView || groups.length > 0);
+  const places = listView ? [] : results;
 
   return (
     <div style={phone ? undefined : { position: "relative" }} className={phone ? `search-phone${expanded || q ? " expanded" : ""}` : undefined}>
@@ -478,13 +547,14 @@ function GlobalSearch({ phone = false }: { phone?: boolean }) {
         <input
           ref={input}
           value={q}
-          placeholder="Search agents, repos, frameworks"
+          placeholder="Search goals, missions, tasks, Library, agents"
           onChange={(e) => setFilters({ query: e.target.value })}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => { setOpen(false); setExpanded(false); }, 150)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setFilters({ query: "" });
-            if (e.key === "Enter" && results[0]) pick(results[0]);
+            if (e.key === "Enter" && firstRecord) openRecord(firstRecord);
+            else if (e.key === "Enter" && results[0]) pick(results[0]);
             else if (e.key === "Enter" && core) openFromSearch();
           }}
           aria-label="Search"
@@ -492,7 +562,7 @@ function GlobalSearch({ phone = false }: { phone?: boolean }) {
         <kbd>⌘K</kbd>
       </label>
       {showPopover && (
-        <div className="card" style={{ position: "absolute", top: 44, left: 0, right: 0, zIndex: 20, padding: 6 }}>
+        <div className="card search-pop" role="listbox" aria-label="Search results">
           {core && (
             <button className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={openFromSearch}>
               <span className="kind-icon">
@@ -504,8 +574,25 @@ function GlobalSearch({ phone = false }: { phone?: boolean }) {
               </span>
             </button>
           )}
-          {results.length === 0 && !core && <div className="empty small">No matches</div>}
-          {results.map((r) => (
+          {places.length === 0 && groups.length === 0 && !core && <div className="empty small">No matches</div>}
+          {groups.map((g) => (
+            <div key={g.kind} className="search-group" role="group" aria-label={KIND_LABEL[g.kind]}>
+              <div className="search-group-head">{KIND_LABEL[g.kind]}</div>
+              {g.rows.map((r) => (
+                <button key={r.key} className={`list-row${r === firstRecord ? " first" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => openRecord(r)}>
+                  <span className="kind-icon">
+                    <Icon name={RECORD_ICON[r.kind]} size={14} />
+                  </span>
+                  <span className="grow">
+                    <div className="title">{r.title}</div>
+                    <div className="meta">{r.meta}</div>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ))}
+          {groups.length > 0 && places.length > 0 && <div className="search-group-head">Agents and places</div>}
+          {places.map((r) => (
             <button key={`${r.kind}:${r.id}`} className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
               <span className="kind-icon">
                 <Icon name={r.kind === "agent" ? "agents" : "repos"} size={14} />
@@ -516,7 +603,7 @@ function GlobalSearch({ phone = false }: { phone?: boolean }) {
               </span>
             </button>
           ))}
-          {results.length > 0 && (
+          {places.length > 0 && (
             <button className="text-btn small" style={{ margin: "4px 6px" }} onMouseDown={(e) => e.preventDefault()} onClick={() => setView("agents")}>
               Show all matching agents
             </button>

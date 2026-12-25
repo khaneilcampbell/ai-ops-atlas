@@ -48,7 +48,8 @@ describe("feature placement matrix", () => {
   });
 
   it("records today's counts and the proposed ones", () => {
-    expect(currentNavCounts()).toEqual({ topSwitch: 3, sidebar: 8, primary: 11, sectionTabs: 12, pageTabs: 41 });
+    // UX-004B added Library to the sidebar (8 → 9), as Khaneil picked.
+    expect(currentNavCounts()).toEqual({ topSwitch: 3, sidebar: 9, primary: 12, sectionTabs: 12, pageTabs: 41 });
     const p = proposedNavCounts();
     expect(p.sidebar).toBe(6);
     expect(p.everydayTabs).toBeLessThan(currentNavCounts().pageTabs / 2);

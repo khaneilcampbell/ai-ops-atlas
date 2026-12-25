@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { useAtlas } from "../../state";
 import { formatDay } from "../../lib/timezone";
@@ -12,6 +12,7 @@ import { buildReport, periodOf, REPORT_KINDS, REPORT_LABEL, type ReportKind } fr
 import { verifiedCurrent } from "../../strategy/goals";
 import { ConfirmForm, MeasurementForm, StatusActions, type EditContext } from "./GoalEditor";
 import { GoalMissions } from "./GoalMissions";
+import { takeRequestedGoal } from "./openPage";
 
 // The Life Strategy Center's secondary pages. Pages whose work arrives in a later phase say so plainly
 // instead of showing controls that don't work yet. Objectives and the vision are editable (Phase 3).
@@ -58,8 +59,15 @@ function ObjectiveRow({ o, input, edit }: { o: StrategySeed; input: DashboardInp
   const p = goalProgress(o, input.seeds, input.measurements);
   const latest = verifiedCurrent(o, input.measurements);
   const personal = o.sensitivity !== "standard";
+  const row = useRef<HTMLLIElement>(null);
+  // A search result for this goal opens Objectives and lands here.
+  useEffect(() => {
+    if (!takeRequestedGoal(o.code)) return;
+    row.current?.scrollIntoView({ block: "center" });
+    row.current?.focus({ preventScroll: true });
+  }, [o.code]);
   return (
-    <li className="ls-objective">
+    <li className="ls-objective" id={`goal-${o.code}`} ref={row} tabIndex={-1}>
       <div className="ls-objective-head">
         <span className="ls-code">{o.code}</span>
         <b>{o.title}</b>

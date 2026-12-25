@@ -312,6 +312,8 @@
   display: flex; flex-direction: column;
   background: var(--lib-cream); color: var(--ink); font-family: var(--sans);
 }
+/* As the sidebar's Library page (ATLAS-UX-004B) it fills the page area under the header, not the window. */
+.ilib.as-page { position: absolute; inset: 0; z-index: 1; border-top-left-radius: inherit; overflow: hidden; }
 .ilib-head { display: flex; align-items: center; gap: var(--space-7); padding: var(--space-6) var(--space-9); border-bottom: 1px solid var(--lib-line); }
 .ilib-titles h2 { margin: 0; font-family: var(--serif); font-size: var(--text-3xl); font-weight: 600; color: var(--forest-800); }
 .ilib-search { flex: 1; max-width: 560px; margin: 0; }

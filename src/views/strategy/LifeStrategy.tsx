@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../../styles/command-center.css";
 import "../../styles/life-strategy.css";
 import { Icon } from "../../components/Icon";
@@ -9,7 +9,7 @@ import { canEditStrategy, type StoredStrategyState } from "../../strategy/client
 import { STRATEGY_PAGES, type StrategyPage } from "../../strategy/commands";
 import { decisionQueue } from "../../strategy/decisions";
 import { overviewSummary } from "../../strategy/overview";
-import { takeRequestedPage } from "./openPage";
+import { peekRequestedPage, takeRequestedPage } from "./openPage";
 import { useStrategyInput } from "./useStrategyInput";
 import { loadSettings, saveSettings, type StrategySettings } from "../../strategy/settings";
 import type { EditContext } from "./GoalEditor";
@@ -254,7 +254,9 @@ export function LifeStrategyView() {
   const { input, stored, refresh } = useStrategyInput();
   const edit: EditContext = { canEdit: canEditStrategy() && stored.state === "ready", onSaved: refresh };
   const drafts = input.seeds.filter((s) => s.level === "annual" && s.status === "proposed").length;
-  const [tab, setTab] = useState<StrategyTab>(() => takeRequestedPage() ?? "Overview");
+  const [tab, setTab] = useState<StrategyTab>(() => peekRequestedPage() ?? "Overview");
+  // Read once the page has opened, so a second render of the initializer still sees it.
+  useEffect(() => void takeRequestedPage(), []);
   const [settings, setSettings] = useState<StrategySettings>(loadSettings);
   const update = (s: StrategySettings) => {
     setSettings(s);

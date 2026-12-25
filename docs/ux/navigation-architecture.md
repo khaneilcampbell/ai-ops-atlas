@@ -188,7 +188,7 @@ no new index or store.
 | Step | Change | Needs Khaneil's approval? | Size |
 |---|---|---|---|
 | **UX-004A** | This plan, matrix and test (no screen change) | No | S, built |
-| UX-004B | Search finds goals, missions, tasks, Library items; Library gets a sidebar entry | Sidebar entry: **yes** (Dec 4 rule). Search groups: no | S to M |
+| UX-004B | Search finds goals, missions, tasks, Library items; Library gets a sidebar entry | **Approved and built** (Khaneil picked design A, Dec 24): `search/records.ts`, `views/LibraryPage.tsx`, check `visual/search-library.web.ts` | S to M |
 | UX-004C | Team: Roster and both Directories into one List; one Goals & performance; Projects + Grid as one page (list/grid) | **Yes** (tab merges) | M |
 | UX-004D | Intel split: Health (Production, Activity) and Advanced (the rest) | **Yes** (section change) | M |
 | UX-004E | Labels Today and City, sidebar Goals/Work/Team/Library/Health/Settings/Advanced, Business goal tabs read Compass, Ask palette and Ask box share one flow | **Yes** (renames, Dec 14 rule) | L |
@@ -234,7 +234,7 @@ up, so the revert ships as a newer build to every Mac.
 - Source of truth for where pages live: `src/lib/sections.ts`. The plan: `src/lib/navPlan.ts`.
   When UX-004B to F land, each updates `sections.ts`, then `navPlan.ts` `now` fields, and the
   test keeps both honest.
-- Next step: UX-004B search groups (no approval needed) plus the Library sidebar entry (approval).
+- Done: UX-004B (grouped search, Library after Tasks in the sidebar, iPhone More). Next: UX-004C to F, each needs Khaneil's OK of the exact change.
 - Do not start UX-004C to F without Khaneil's approval of the exact change listed in section 10.
 - Mac first: verify each step in the Mac build (visual stand-in) and the macOS CI build by hand if
   Rust changes (none planned).

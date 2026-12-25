@@ -29,9 +29,11 @@ interface Props {
   phone: boolean;
   onClose: () => void;
   onOpenTask: (taskId: string) => void;
+  /** As the sidebar's Library page (ATLAS-UX-004B): it fills the page instead of covering the app, and has no close button. */
+  asPage?: boolean;
 }
 
-export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }: Props) {
+export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask, asPage = false }: Props) {
   const { catalog } = useAtlas();
   const { q, setQ, format, setFormat, category, setCategory, agent, setAgent, project, setProject, status, setStatus, scope, setScope, collection, setCollection, sort, setSort, prefs, page, setPage, data, state, error, selected, setSelected, agents, projects, projectName, projectOf, total, from, to, filtered, entries, ordered, select, counts, clearFilters, refresh } = lib;
   const view = prefs.view;
@@ -46,8 +48,8 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    search.current?.focus({ preventScroll: true });
-  }, []);
+    if (!asPage) search.current?.focus({ preventScroll: true });
+  }, [asPage]);
   // Any filter leaves Home for the results.
   useEffect(() => {
     if (filtered) {
@@ -60,8 +62,8 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
     e.stopPropagation();
     if (e.key === "Escape" && !(e.target as HTMLElement).closest(".lib-viewer.full")) {
       e.preventDefault();
-      if (selected && phone) setSelected(null);
-      else onClose();
+      if (selected && (phone || asPage)) setSelected(null);
+      else if (!asPage) onClose();
     }
   };
 
@@ -105,7 +107,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   })();
 
   const ui = (
-    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail reading" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
+    <div ref={root} className={`ilib${asPage ? " as-page" : ""}${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail reading" : ""}`} role={asPage ? "region" : "dialog"} aria-modal={asPage ? undefined : true} aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
       <header className="ilib-head">
         <button type="button" className="lib-icon-btn ilib-nav-toggle" onClick={toggleNav} aria-pressed={navOpen} title={navOpen ? "Hide navigation" : "Show navigation"}>
           <Icon name="more" size={16} />
@@ -126,9 +128,9 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
             </button>
           ))}
         </div>
-        <button type="button" className="lib-close" onClick={onClose} aria-label="Close the full library" title="Back to the drawer (Esc)">
+        {!asPage && <button type="button" className="lib-close" onClick={onClose} aria-label="Close the full library" title="Back to the drawer (Esc)">
           <Icon name="close" size={18} />
-        </button>
+        </button>}
       </header>
 
       {data?.environment === "development" && (
@@ -281,7 +283,8 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
     </div>
   );
   // Above the map and the app's own panels, so the library has the whole window.
-  return createPortal(ui, document.body);
+  // Full screen it covers the whole app from the body; as a page it stays where the page puts it.
+  return asPage ? ui : createPortal(ui, document.body);
 }
 
 function HomeView({ counts, total, onCategory, onCollection, recent, favorites, onScope, onAgent }: { counts?: Partial<Record<ArtifactCategory, number>>; total: number; onCategory: (c: ArtifactCategory) => void; onCollection: (id: string) => void; recent: number; favorites: number; onScope: (s: "recent" | "favorites") => void; onAgent: (agent: string) => void }) {

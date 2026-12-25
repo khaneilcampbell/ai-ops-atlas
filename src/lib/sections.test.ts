@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud", "production"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud", "production", "library"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
@@ -12,6 +12,8 @@ describe("sidebar sections", () => {
       ["Agents", ["Agents"]],
       ["Auto", ["Automations"]],
       ["Tasks", ["Tasks"]],
+      // ATLAS-UX-004B (Khaneil picked design A, 2026-12-24): Library between Tasks and Intel.
+      ["Library", ["Library"]],
       ["Intel", ["Explorer", "Overview", "Intelligence", "Engineering Review", "Production", "Repositories", "Cloud", "Activity", "API"]],
       ["Grid", ["Grid"]],
       ["Settings", ["Connections", "Preferences", "Atlas Studio"]],
