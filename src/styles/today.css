@@ -47,6 +47,26 @@
   .mc-fold-head .r { flex-basis: 100%; margin-left: 0; }
 }
 
+/* Executive briefing, design B (ATLAS-UX-005A, Dec 25): Act and Read columns. Existing tokens only. */
+.brief-top { padding: 0 20px 12px; }
+.brief-headline { font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.brief-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 0 20px; }
+.brief-col { min-width: 0; }
+.brief-eyebrow { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-3); font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--sage-200); }
+.brief-sec { padding: 10px 0 4px; }
+.brief-sec h3 { font-family: var(--serif); font-size: var(--text-lg); font-weight: 400; margin: 0 0 6px; }
+.brief-sec .today-list + .today-list { margin-top: 6px; }
+.brief-sec .pl-runs { margin-top: 6px; }
+.brief-truth { flex: none; min-width: 74px; text-align: center; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--sage-100); color: var(--ink-2); }
+.brief-truth.verified { background: var(--white); color: var(--good); border: 1px solid var(--good); }
+.brief-truth.incomplete { background: var(--gold-soft); color: var(--gold-deep); }
+.brief-truth.suggested { background: var(--white); color: var(--ink-2); border: 1px dashed var(--ink-3); }
+.brief-more { padding: 6px 20px 0; }
+@media (max-width: 720px) {
+  .brief-cols { grid-template-columns: 1fr; padding: 0 14px; gap: 6px; }
+  .brief-top, .brief-more { padding-left: 14px; padding-right: 14px; }
+}
+
 /* Related strip (cohesion P0 step 4, mockup D): what a mission or decision connects to. */
 .related-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: var(--space-6) 0; }
 .related-tag { font-size: var(--text-2xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }

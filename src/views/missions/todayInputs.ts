@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { load, save } from "../../lib/storage";
 import type { Source, TodayInputs, TodayTarget } from "../../commandCenter/today";
-import { useMissions } from "../../missions/client";
+import { fetchSiteBrief, useMissions, type SiteBriefState } from "../../missions/client";
 import { useDecisions } from "../../decisions/client";
 import { useStoredStrategy } from "../../strategy/client";
 import { useProposals } from "../../approvals/state";
@@ -84,4 +85,49 @@ export function useOpenTodayTarget(): (t: TodayTarget) => void {
         return select({ kind: "repo", id: t.id });
     }
   };
+}
+
+export type SiteBriefRead = { state: "loading" } | SiteBriefState;
+
+/**
+ * The site's daily brief (ATLAS-UX-005A), read once when Today opens and again on refresh. Read only:
+ * the Mac app uses its sync key, the web page its Access session.
+ */
+export function useSiteBrief(): { brief: SiteBriefRead; refresh: () => void } {
+  const [brief, setBrief] = useState<SiteBriefRead>({ state: "loading" });
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetchSiteBrief()
+      .then((b) => live && setBrief(b))
+      .catch((e: unknown) => live && setBrief({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [n]);
+  return { brief, refresh: () => setN((x) => x + 1) };
+}
+
+const REVIEWED = "briefingReviewed";
+let reviewed: string | null = (() => {
+  const v = load<string | null>(REVIEWED, null);
+  return typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : null;
+})();
+const reviewedListeners = new Set<() => void>();
+
+/** When Khaneil last marked the briefing reviewed on this device (atlas:briefingReviewed), and a setter. */
+export function useLastReview(): [string | null, () => void] {
+  const at = useSyncExternalStore(
+    (l) => {
+      reviewedListeners.add(l);
+      return () => reviewedListeners.delete(l);
+    },
+    () => reviewed,
+  );
+  const mark = () => {
+    reviewed = new Date().toISOString();
+    save(REVIEWED, reviewed);
+    reviewedListeners.forEach((l) => l());
+  };
+  return [at, mark];
 }

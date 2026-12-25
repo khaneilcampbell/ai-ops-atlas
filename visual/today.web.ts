@@ -50,10 +50,29 @@ const running = {
 };
 const goal = { id: "g1", code: "LS-002", title: "Career goal (example wording)", description: null, status: "active", target_date: null, target_value: null, baseline_value: null, budget_limit_usd: null, owner_confirmed_at: iso(NOW - 9 * DAY), archived_at: null, version: 1 };
 
+// The site's daily brief (server/missions/brief.ts) as production answered it on Dec 25: nothing
+// accepted, 8 deliverables not yet checked, runs healthy, worker online.
+const brief = {
+  window: { from: iso(NOW - DAY), to: iso(NOW), hours: 24 },
+  rule: "Results count only accepted live missions ...",
+  results: {
+    missionsCompleted: { value: [], source: "x" },
+    deliverables: { value: { verified: 0, unverified: 8 }, source: "x" },
+    reviews: { value: { passed: 0, failed: 0 }, source: "x" },
+    cloud: { value: { jobs: {}, workers: [{ id: "atlas-cloud-runtime-01", online: true }] }, source: "x" },
+    academy: { value: [], source: "x" },
+    knowledge: { value: { acceptedCandidates: 0, pendingCandidates: 0, newlyVerifiedMemory: 0 }, source: "x" },
+    revenue: { value: { payments: 0, netUsd: 0 }, source: "x" },
+  },
+  activity: { runs: { value: { total: 90, failed: 0, recordedCostUsd: 0.4 }, source: "x" }, missionStates: { value: [], source: "x" }, proposed: { value: [], source: "x" } },
+  attention: { approvals: { value: [], source: "x" }, failed: { value: [], source: "x" }, risks: [] },
+};
+
 async function open(page: Page, firstOpen = false) {
   await page.route("**/api/**", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === "/api/missions/overview") return route.fulfill({ status: 200, json: { missions: [running, mission], live: true, orchestrator: true, emergencyStop: null } });
+    if (u.pathname === "/api/missions/brief") return route.fulfill({ status: 200, json: brief });
     if (u.pathname === "/api/missions/decisions") return route.fulfill({ status: 200, json: { decisions: [decision] } });
     if (u.pathname === "/api/data/strategy") return route.fulfill({ status: 200, json: { goals: [goal], measurements: [], approvals: [], decisions: [] } });
     if (u.pathname.startsWith("/api/github")) {
@@ -77,7 +96,13 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     const today = page.locator(".today");
     // The stand-in's failing CI run shows once, on the agent that runs it (ATLAS-UX-002), and the
     // header's Needs you count is the same number.
-    await expect(today).toContainText("3 things, 1 urgent");
+    // Executive briefing, design B (ATLAS-UX-005A): Act and Read columns under one headline.
+    await expect(today.locator(".brief-headline")).toHaveText("3 things need you · 0 verified results");
+    await expect(today.locator(".brief-col")).toHaveCount(2);
+    await expect(today.locator(".brief-decide .brief-list > li")).toHaveCount(3);
+    await expect(today.locator(".brief-done")).toContainText("8 not yet checked");
+    await expect(today.locator(".brief-done .brief-truth").first()).toHaveText("Not finished");
+    await expect(today.locator(".brief-next .brief-truth")).toHaveText("Suggested");
     if (label === "desktop") await expect(page.locator(".header .needs-open .needs-count")).toHaveText("3");
     await expect(today).toContainText("DEC-001 · Career case-study page");
     await expect(today).toContainText("ATLAS-002 · Atlas health review");
@@ -93,7 +118,7 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(page.locator(".mc-fold")).toHaveCount(3);
     await expect(page.locator(".mc-fold-body")).toHaveCount(0);
     await page.screenshot({ path: join(OUT, `${label}-today.png`) });
-    await page.locator(".today-steps").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await page.locator(".brief-cols").evaluate((e) => e.scrollIntoView({ block: "start" }));
     await settle(page, 1);
     await page.screenshot({ path: join(OUT, `${label}-running.png`) });
     await page.locator(".mc-else-head").evaluate((e) => e.scrollIntoView({ block: "start" }));
@@ -348,7 +373,7 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await settle(page, 3);
     const today = page.locator(".card.today");
     const banner = today.locator(".unread-banner");
-    await expect(banner).toContainText("This page can't reach 4 sources: goals, missions, decisions and approvals.");
+    await expect(banner).toContainText("This page can't reach 5 sources: goals, missions, decisions, approvals and daily brief.");
     await expect(today).not.toContainText("can't be read here");
     await expect(today).not.toContainText("Nothing waits for you");
     await today.evaluate((e) => e.scrollIntoView({ block: "start" }));

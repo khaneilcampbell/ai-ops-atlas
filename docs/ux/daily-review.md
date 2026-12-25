@@ -152,3 +152,13 @@ No autonomy, schedule, batching or permission change is made here.
 - Most "Accomplished" lines will read 0 until deliverables get reviewed and goals get measurements.
 - Not seen in the installed Mac app: the Mac read is covered by tests on both sides; the macOS build
   on the branch is the proof step before merge.
+
+## 12. UX-005A step 2 (Khaneil picked design B, Dec 25)
+
+Today's briefing on Mission Control now reads `buildBriefing`: a headline (same Needs you count as the
+header), then **Act** (Needs your decision, Failed or blocked with the production line's watch-outs,
+Suggested next) and **Read** (Since your last review, Accomplished, Being worked on with the running
+mission cards). One column on iPhone, decisions first. The production line strip, Goals and their work,
+and Quick answers sit below. **Mark reviewed** stores one time on the device (`atlas:briefingReviewed`);
+the next briefing starts from it. Decision lines keep their verb (Approve, Decide, Review, Fix) instead of
+a truth word, since the verb is what Khaneil does. Checks: `visual/today.web.ts`, `visual/attention-model.web.ts`.

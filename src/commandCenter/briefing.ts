@@ -43,6 +43,9 @@ export interface BriefLine {
   /** When it happened, if the record says. */
   at: string | null;
   open: TodayTarget | null;
+  /** For a "Needs your decision" line: what Khaneil does (Approve, Decide, Review, Fix) and whether it's urgent. */
+  verb?: string;
+  urgent?: boolean;
 }
 
 /**
@@ -63,7 +66,7 @@ export interface SiteBrief {
 
 export interface SourceNote {
   name: string;
-  /** "ok" with the time it was read, or why it couldn't be. */
+  /** Why it couldn't be read; for the daily brief when read, the window it covers. */
   ok: boolean;
   note: string;
 }
@@ -174,7 +177,7 @@ export function buildBriefing(i: TodayInputs, opts: { lastReview: string | null;
     done.push({ id: `done:completed:${m.id}`, title: `${m.code} · ${m.title}`, detail: "Mission completed · result not yet accepted", truth: "incomplete", source: "Missions", at: m.completedAt, open: toMissions });
   }
   if (site?.deliverables && site.deliverables.verified + site.deliverables.unverified > 0)
-    done.push({ id: "done:deliverables", title: `${plural(site.deliverables.verified, "deliverable")} verified`, detail: `${site.deliverables.unverified} more not yet checked · not dry runs`, truth: site.deliverables.verified ? "verified" : "incomplete", source: "Daily brief · deliverables", at: null, open: toMissions });
+    done.push({ id: "done:deliverables", title: `${plural(site.deliverables.verified, "deliverable")} verified`, detail: `${site.deliverables.unverified} not yet checked · not dry runs`, truth: site.deliverables.verified ? "verified" : "incomplete", source: "Daily brief · deliverables", at: null, open: toMissions });
   if (site?.reviews && site.reviews.passed + site.reviews.failed > 0)
     done.push({ id: "done:reviews", title: `${plural(site.reviews.passed, "review")} passed`, detail: `${site.reviews.failed} failed its checks`, truth: "verified", source: "Daily brief · deliverable reviews", at: null, open: toMissions });
   if (site?.revenue && site.revenue.payments > 0)
@@ -195,7 +198,7 @@ export function buildBriefing(i: TodayInputs, opts: { lastReview: string | null;
     failedLines.push({ id: "failed:worker", title: "No cloud worker online", detail: "Cloud missions wait until a worker sends a heartbeat", truth: "recorded", source: "Daily brief · cloud runtime", at: null, open: null });
 
   // 4. What needs a decision: the Needs you list, item for item (UX-002).
-  const decide: BriefLine[] = needs.items.map((n: NeedsItem) => ({ id: `decide:${n.id}`, title: `${n.verb}: ${n.title}`, detail: n.detail, truth: "recorded" as Truth, source: n.source, at: n.since, open: n.open }));
+  const decide: BriefLine[] = needs.items.map((n: NeedsItem) => ({ id: `decide:${n.id}`, title: n.title, detail: n.detail, truth: "recorded" as Truth, source: n.source, at: n.since, open: n.open, verb: n.verb, urgent: n.urgent }));
 
   // 5. What is being worked on: running missions with their progress. Progress is steps the engine
   // recorded, not proof of a result, so it's "Not finished".
@@ -210,9 +213,9 @@ export function buildBriefing(i: TodayInputs, opts: { lastReview: string | null;
     ...(["goals", "measurements", "approvals", "missions", "decisions"] as const).map((k) => {
       const s = i[k];
       const name = { goals: "Goals", measurements: "Results", approvals: "Approvals", missions: "Missions", decisions: "Decisions" }[k];
-      return { name, ok: s.ok, note: s.ok ? `Read ${new Date(now).toISOString()}` : s.why };
+      return { name, ok: s.ok, note: s.ok ? "" : s.why };
     }),
-    site ? { name: "Daily brief", ok: true, note: `Covers ${site.window.from} to ${site.window.to}` } : { name: "Daily brief", ok: false, note: opts.siteWhy ?? "Not reached on this device" },
+    site ? { name: "Daily brief", ok: true, note: `last ${site.window.hours} hours` } : { name: "Daily brief", ok: false, note: opts.siteWhy ?? "Not reached on this device" },
   ];
   const allRead = sources.every((s) => s.ok);
   const missionsRead = i.missions.ok;
