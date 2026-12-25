@@ -127,3 +127,8 @@
 .mc-suggest .mc-pick { background: none; border: 0; border-top: 1px solid var(--glass-line); border-radius: 0; padding: var(--space-3) 0; text-align: left; color: var(--on-dark); font-size: var(--text-sm); }
 .mc-suggest .mc-pick::before { content: "↗  "; color: var(--gold); }
 .mc-suggest .mc-pick:hover { color: var(--gold); }
+
+/* Goal it serves, above Send (UX-003 picker, design A) */
+.mc-goal { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0 4px; }
+.mc-goal-field { display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 320px); font-size: 12px; color: var(--ink-3); }
+.mc-goal-field select, .mc-goal-field input { font: inherit; font-size: 14px; color: var(--ink); padding: 6px 8px; border: 1px solid var(--sage-300); border-radius: var(--radius-sm); background: var(--white); }

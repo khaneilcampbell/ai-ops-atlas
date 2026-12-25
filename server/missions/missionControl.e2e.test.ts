@@ -77,7 +77,7 @@ async function sendFromConversation() {
   expect(draft.mode).toBe("live");
   expect(draft.check.ok).toBe(true);
   const { d, sent } = deps();
-  const m = await createMission(d, missionBody(draft, draft.check.engineAutonomy), OWNER);
+  const m = await createMission(d, missionBody(draft, draft.check.engineAutonomy, { noGoalReason: "it is a test mission for the engine." }), OWNER);
   // The engine re-plans the same words with the same planner: the plan Khaneil saw is the plan approved.
   expect(m.plan!.tasks.map((t) => [t.key, t.agentId, t.dependsOn])).toEqual(draft.plan.tasks.map((t) => [t.key, t.agentId, t.dependsOn]));
   expect(m.state).toBe("AWAITING_APPROVAL");

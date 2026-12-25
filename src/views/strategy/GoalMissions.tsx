@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { fetchMissionReceipt, useMissions } from "../../missions/client";
+import { useMemo } from "react";
+import { useMissions } from "../../missions/client";
+import { useReceipts } from "../../missions/useReceipts";
 import { requestGoalMission } from "../../missions/readyMadeRequest";
-import { goalCard, type ReceiptRead } from "../../strategy/goalCard";
+import { goalCard } from "../../strategy/goalCard";
 import type { StrategySeed } from "../../strategy/seeds";
 import { useAtlas } from "../../state";
 import { reveal } from "../missions/overviewFolds";
@@ -9,24 +10,6 @@ import { reveal } from "../missions/overviewFolds";
 // The Compass goal card (UX-003A, design A, Khaneil 2026-12-24): an objective's missions with plain
 // truth words, what is proven by a receipt, its progress, and "Plan a mission for this goal", which
 // opens the existing New mission form with this goal picked. Reads only; nothing runs from here.
-
-/** Receipts for the completed missions this card lists, read once per mission. */
-function useReceipts(ids: readonly string[]): Record<string, ReceiptRead> {
-  const [got, setGot] = useState<Record<string, ReceiptRead>>({});
-  const key = ids.join(",");
-  useEffect(() => {
-    let live = true;
-    for (const id of key ? key.split(",") : []) {
-      fetchMissionReceipt(id)
-        .then((r) => live && setGot((g) => ({ ...g, [id]: r.state === "ready" ? { state: "ready", outcome: r.value.outcome, reason: r.value.outcome === "successful" ? null : (r.value.reasons[0] ?? null) } : { state: "error" } })))
-        .catch(() => live && setGot((g) => ({ ...g, [id]: { state: "error" } })));
-    }
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return got;
-}
 
 export function GoalMissions({ goal, progress }: { goal: StrategySeed; progress: { headline: string; detail: string } }) {
   const { setView } = useAtlas();

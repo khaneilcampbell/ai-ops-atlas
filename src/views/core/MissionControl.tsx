@@ -15,8 +15,10 @@ import { MODE_LABEL, MODE_NOTE, MODES, type Mode, type ReferenceIndex } from "..
 import { checkResult } from "../../intelligenceCore/resultCheck";
 import { useCoreDemand, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL } from "../../intelligenceCore/types";
-import { StatusWordChip } from "../../components/bits";
-import { missionWord } from "../../commandCenter/statusWord";
+import { GoalPicker } from "../../components/GoalPicker";
+import { MissionTruth } from "../../components/MissionTruth";
+import { useStoredStrategy } from "../../strategy/client";
+import { activeGoalChoices, pickedGoalLink } from "../../strategy/goalLink";
 
 // Natural language Mission Control: one conversation box for Atlas, opened with ⌘⇧K (Ctrl+Shift+K)
 // from anywhere, and shown in the Intelligence Core in place of the old single-shot box. Khaneil
@@ -144,6 +146,12 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
   const [note, setNote] = useState<string | null>(null);
   const cols = graphColumns(draft.agents.map((a) => ({ ...a, key: a.taskKey })));
   const current = conv.draft === draft && !conv.missionId;
+  // Every mission names the goal it serves, or why none (UX-003 picker, design A, Khaneil 2026-12-24).
+  const [goalCode, setGoalCode] = useState("");
+  const [noGoalWhy, setNoGoalWhy] = useState("");
+  const { stored } = useStoredStrategy();
+  const goals = useMemo(() => activeGoalChoices(stored.state === "ready" ? stored.goals : []), [stored]);
+  const link = pickedGoalLink(goalCode, noGoalWhy);
   return (
     <div className="mc-plan">
       <p className="mc-sum selectable">{draft.plan.summary}</p>
@@ -193,13 +201,18 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
         </p>
       ))}
       {current && (
+        <div className="mc-goal">
+          <GoalPicker className="mc-goal-field" goals={goals} readable={stored.state === "ready"} value={goalCode} onChange={setGoalCode} why={noGoalWhy} onWhy={setNoGoalWhy} />
+        </div>
+      )}
+      {current && (
         <div className="mc-actions">
           <button
             type="button"
-            disabled={busy || !draft.check.ok}
+            disabled={busy || !draft.check.ok || !link}
             onClick={async () => {
               setBusy(true);
-              const r = await sendDraft(conv);
+              const r = await sendDraft(conv, link);
               setNote(r.message);
               setBusy(false);
               refresh();
@@ -207,7 +220,7 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
           >
             {draft.mode === "live" ? `Send live mission (up to $${draft.budgetUsd.toFixed(2)})` : "Send as dry run"}
           </button>
-          <small>Sending files the mission for your approval. No agent starts until you approve it.</small>
+          <small>{link ? "Sending files the mission for your approval. No agent starts until you approve it." : "Pick the goal it serves, or say why it serves none, to send it."}</small>
         </div>
       )}
       {note && (
@@ -233,7 +246,7 @@ function LiveMission({ mission, refresh }: { mission: MissionView; refresh: () =
         <b className="selectable">
           {mission.code} · {mission.title}
         </b>
-        <StatusWordChip className="mc-chip" w={missionWord(mission.state, mission.progress.awaitingApproval)} />
+        <MissionTruth m={mission} className="mc-chip" />
         <span className="mc-chip">{mission.mode === "live" ? `$${mission.spentUsd.toFixed(2)} of $${mission.budgetUsd.toFixed(2)}` : "Dry run"}</span>
       </header>
       <ol className="mc-tasks">

@@ -27,6 +27,7 @@ import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../m
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { recordKey, strategyLabel, type ReliabilityByWork, type TrackRecords } from "../../src/missions/strategy";
+import { goalLinkProblem } from "../../src/strategy/goalLink";
 import { assignAgents } from "../../src/missions/assign";
 import { decideScheduledStart, deferralKey, dueOrder, validateSchedule, type MissionSchedule } from "../../src/missions/schedule";
 import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
@@ -868,6 +869,8 @@ export async function createMission(
   const v = validateMissionRequest(input, nowOf(d));
   if (!v.ok) throw new MissionRefusal(v.problems.join(" "), 400);
   const req = v.value;
+  const unlinked = goalLinkProblem(req);
+  if (unlinked) throw new MissionRefusal(unlinked, 400);
   if (req.mode === "live" && !d.live)
     throw new MissionRefusal(
       "Live missions are switched off (ATLAS_MISSIONS_LIVE). Khaneil turns them on once the department adapters are published and the agents hold their tool grants. Run it as a dry run for now.",
