@@ -3,8 +3,9 @@ import { searchRecords, type RecordSources } from "./records";
 
 const src = {
   goals: [
-    { code: "BJR-002", title: "Benjaire listings", description: null, status: "active" },
-    { code: "LS-004", title: "Placeholder goal", description: null, status: "proposed" },
+    { code: "BJR-002", title: "Benjaire listings", description: null, status: "active", level: "annual" },
+    { code: "LS-004", title: "Placeholder goal", description: null, status: "proposed", level: "annual" },
+    { code: "LSV-001", title: "Life vision", description: null, status: "proposed", level: "vision" },
   ],
   missions: [
     { id: "m1", code: "ATLAS-014", title: "Benjaire listing refresh", objective: "", state: "completed", goalCode: "BJR-002" },
@@ -21,7 +22,7 @@ const src = {
 describe("global search over goals, missions, tasks and Library", () => {
   it("finds each kind by its words and opens the page that owns it", () => {
     const r = searchRecords("listing", src);
-    expect(r.goal.map((x) => x.target)).toEqual([{ kind: "goal", code: "BJR-002" }]);
+    expect(r.goal.map((x) => x.target)).toEqual([{ kind: "goal", code: "BJR-002", level: "annual" }]);
     expect(r.mission.map((x) => x.target)).toEqual([{ kind: "mission", id: "m1" }]);
     expect(r.task.map((x) => x.target)).toEqual([{ kind: "task", id: "t1", saved: "device" }]);
     expect(r.library.map((x) => x.target)).toEqual([{ kind: "library", id: "out_1" }]);
@@ -48,5 +49,11 @@ describe("global search over goals, missions, tasks and Library", () => {
   it("keeps each group short", () => {
     const many = { goals: Array.from({ length: 9 }, (_, i) => ({ code: `LS-00${i}`, title: "Same", description: null, status: "active" })) } as unknown as RecordSources;
     expect(searchRecords("same", many).goal).toHaveLength(3);
+  });
+
+  it("names where a goal lives, so the vision opens Life Vision and objectives open Objectives", () => {
+    const v = searchRecords("vision", src).goal;
+    expect(v.map((x) => [x.target, x.meta])).toEqual([[{ kind: "goal", code: "LSV-001", level: "vision" }, "Compass · life vision · Proposed"]]);
+    expect(searchRecords("BJR-002", src).goal[0].meta).toBe("Compass · objective · Active");
   });
 });

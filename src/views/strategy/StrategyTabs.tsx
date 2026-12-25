@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { useAtlas } from "../../state";
 import { formatDay } from "../../lib/timezone";
 import { agentAlignment, briefing, type DashboardInput, type KpiId } from "../../strategy/dashboard";
 import { CHIEF_OF_STAFF_AGENT_ID, LIFE_DOMAINS } from "../../strategy/domains";
 import { goalProgress } from "../../strategy/goals";
-import { VISION_CODE, type StrategySeed } from "../../strategy/seeds";
+import { domainCode, VISION_CODE, type StrategySeed } from "../../strategy/seeds";
 import { GOAL_LEVEL_LABEL, type ProgressMethod } from "../../strategy/types";
 import type { StrategySettings } from "../../strategy/settings";
 import { buildReport, periodOf, REPORT_KINDS, REPORT_LABEL, type ReportKind } from "../../strategy/reports";
 import { verifiedCurrent } from "../../strategy/goals";
 import { ConfirmForm, MeasurementForm, StatusActions, type EditContext } from "./GoalEditor";
 import { GoalMissions } from "./GoalMissions";
-import { takeRequestedGoal } from "./openPage";
+import { takeRequestedGoal, useStrategyRequests } from "./openPage";
 
 // The Life Strategy Center's secondary pages. Pages whose work arrives in a later phase say so plainly
 // instead of showing controls that don't work yet. Objectives and the vision are editable (Phase 3).
@@ -53,6 +53,22 @@ export function LifeVisionTab({ input, edit }: { input: DashboardInput; edit: Ed
 const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const valueOf = (o: StrategySeed, n: number) => (o.metricUnit === "usd" ? money(n) : o.metricUnit === "percent" ? `${n}%` : o.metricUnit === "hours" ? `${n} h` : String(n));
 
+/** A life domain's card on Objectives; a search result for that domain (LSD-…) lands here. */
+function DomainSection({ code, label, children }: { code: string; label: string; children: ReactNode }) {
+  const box = useRef<HTMLElement>(null);
+  const requests = useStrategyRequests();
+  useEffect(() => {
+    if (!takeRequestedGoal(code)) return;
+    box.current?.scrollIntoView({ block: "start" });
+    box.current?.focus({ preventScroll: true });
+  }, [code, requests]);
+  return (
+    <section className="cc-card" aria-label={label} id={`goal-${code}`} ref={box} tabIndex={-1}>
+      {children}
+    </section>
+  );
+}
+
 function ObjectiveRow({ o, input, edit }: { o: StrategySeed; input: DashboardInput; edit: EditContext }) {
   const { catalog } = useAtlas();
   const owner = o.ownerAgentId ? catalog.agents.find((a) => a.id === o.ownerAgentId)?.name ?? o.ownerAgentId : "You (no agent)";
@@ -60,12 +76,13 @@ function ObjectiveRow({ o, input, edit }: { o: StrategySeed; input: DashboardInp
   const latest = verifiedCurrent(o, input.measurements);
   const personal = o.sensitivity !== "standard";
   const row = useRef<HTMLLIElement>(null);
-  // A search result for this goal opens Objectives and lands here.
+  const requests = useStrategyRequests();
+  // A search result for this goal opens Objectives and lands here, also when Compass is already open.
   useEffect(() => {
     if (!takeRequestedGoal(o.code)) return;
     row.current?.scrollIntoView({ block: "center" });
     row.current?.focus({ preventScroll: true });
-  }, [o.code]);
+  }, [o.code, requests]);
   return (
     <li className="ls-objective" id={`goal-${o.code}`} ref={row} tabIndex={-1}>
       <div className="ls-objective-head">
@@ -103,10 +120,10 @@ export function ObjectivesTab({ input, edit }: { input: DashboardInput; edit: Ed
       {LIFE_DOMAINS.map((d) => {
         const list = input.seeds.filter((s) => s.level === "annual" && s.domain === d.id);
         return (
-          <section key={d.id} className="cc-card" aria-label={d.label}>
+          <DomainSection key={d.id} code={domainCode(d.id)} label={d.label}>
             <span className="cc-eyebrow">{d.label}</span>
             <ul className="ls-objectives">{list.map((o) => <ObjectiveRow key={o.code} o={o} input={input} edit={edit} />)}</ul>
-          </section>
+          </DomainSection>
         );
       })}
     </>

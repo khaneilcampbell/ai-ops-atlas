@@ -1,5 +1,5 @@
 import { matches, norm } from "../lib/search";
-import type { StoredGoalRow } from "../strategy/stored";
+import type { StrategySeed } from "../strategy/seeds";
 import type { MissionView } from "../missions/types";
 import { MISSION_STATE_LABEL } from "../missions/types";
 import type { StoredTask } from "../tasks/types";
@@ -14,7 +14,7 @@ import type { OutputSummary } from "../library/model";
 export type RecordKind = "goal" | "mission" | "task" | "library";
 
 export type RecordTarget =
-  | { kind: "goal"; code: string }
+  | { kind: "goal"; code: string; level: StrategySeed["level"] }
   | { kind: "mission"; id: string }
   | { kind: "task"; id: string; saved: "device" | "database" }
   | { kind: "library"; id: string };
@@ -30,7 +30,8 @@ export interface RecordResult {
 }
 
 export interface RecordSources {
-  goals?: readonly StoredGoalRow[];
+  /** Compass goals as Compass shows them (seeds with the stored wording and status), so every result has a row to land on. */
+  goals?: readonly Pick<StrategySeed, "code" | "title" | "description" | "status" | "level">[];
   missions?: readonly MissionView[];
   deviceTasks?: readonly StoredTask[];
   databaseTasks?: readonly WaitingTaskRow[];
@@ -58,7 +59,7 @@ export function searchRecords(q: string, src: RecordSources, perKind = 3): Recor
   if (q.trim().length < 2) return out;
   for (const g of src.goals ?? []) {
     if (!matches(q, g.code, g.title, g.description)) continue;
-    out.goal.push({ kind: "goal", key: `goal:${g.code}`, title: `${g.code} · ${g.title}`, meta: `Compass · ${goalState(g.status)}`, target: { kind: "goal", code: g.code }, rank: rankOf(q, g.code, g.title) });
+    out.goal.push({ kind: "goal", key: `goal:${g.code}`, title: `${g.code} · ${g.title}`, meta: `Compass · ${g.level === "annual" ? "objective" : g.level === "domain" ? "life domain" : "life vision"} · ${goalState(g.status)}`, target: { kind: "goal", code: g.code, level: g.level }, rank: rankOf(q, g.code, g.title) });
   }
   for (const m of src.missions ?? []) {
     if (!matches(q, m.code, m.title, m.objective, m.goalCode)) continue;

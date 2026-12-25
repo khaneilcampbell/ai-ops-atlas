@@ -59,7 +59,8 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask, a
   }, [filtered]);
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    e.stopPropagation();
+    // Full screen it keeps keys from the map below; as a page, global shortcuts (⌘K) still work.
+    if (!asPage) e.stopPropagation();
     if (e.key === "Escape" && !(e.target as HTMLElement).closest(".lib-viewer.full")) {
       e.preventDefault();
       if (selected && (phone || asPage)) setSelected(null);

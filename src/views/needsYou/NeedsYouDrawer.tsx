@@ -12,7 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import { needsYouList, needsYouCount, needsYouLabel, type NeedsItem, type NeedsList, type NeedsVerb } from "../../commandCenter/needsYouList";
 import type { AttentionItem } from "../../lib/derive";
 import type { Watch } from "../../alerts/alerts";
-import type { StoredGoalRow } from "../../strategy/stored";
+import { withStoredGoals } from "../../strategy/stored";
+import { LIFE_STRATEGY_SEEDS, type StrategySeed } from "../../strategy/seeds";
 import type { MissionView } from "../../missions/types";
 import { decide } from "../../data/client";
 import { missionAction } from "../../missions/client";
@@ -33,8 +34,8 @@ export interface NeedsYouState {
   /** The same count in words. */
   label: string;
   refresh: () => void;
-  /** The goals and missions these lines were built from, for header search (ATLAS-UX-004B). Empty until read. */
-  records: { goals: readonly StoredGoalRow[]; missions: readonly MissionView[] };
+  /** For header search (ATLAS-UX-004B): Compass goals as Compass shows them, and the missions these lines were built from. */
+  records: { goals: readonly StrategySeed[]; missions: readonly MissionView[] };
 }
 
 /**
@@ -45,7 +46,7 @@ export interface NeedsYouState {
 export function useNeedsYou(attention: readonly AttentionItem[], alerts: readonly Watch[]): NeedsYouState {
   const { inputs, refresh } = useTodayInputs(attention, alerts);
   const list = useMemo(() => needsYouList(inputs), [inputs]);
-  const records = useMemo(() => ({ goals: inputs.goals.ok ? inputs.goals.rows : [], missions: inputs.missions.ok ? inputs.missions.rows : [] }), [inputs.goals, inputs.missions]);
+  const records = useMemo(() => ({ goals: inputs.goals.ok ? withStoredGoals(LIFE_STRATEGY_SEEDS, inputs.goals.rows) : LIFE_STRATEGY_SEEDS, missions: inputs.missions.ok ? inputs.missions.rows : [] }), [inputs.goals, inputs.missions]);
   return { list, count: needsYouCount(list), label: needsYouLabel(list), refresh, records };
 }
 

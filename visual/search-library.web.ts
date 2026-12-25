@@ -67,6 +67,12 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await settle(page, 2);
     await expect(page.locator(".ilib.as-page")).toBeVisible();
     await page.screenshot({ path: join(OUT, `after-library-${label}.png`) });
+    // ⌘K still reaches the header search from inside the Library page.
+    if (label === "desktop") {
+      await page.getByRole("searchbox", { name: "Search the library" }).focus();
+      await page.keyboard.press("Control+k");
+      await expect(page.getByRole("textbox", { name: "Search", exact: true })).toBeFocused();
+    }
     // A goal result opens Compass at that goal.
     if (label === "iphone") await page.getByRole("button", { name: "Search", exact: true }).first().click();
     await page.getByRole("textbox", { name: "Search" }).first().fill("LS-001");
@@ -74,6 +80,13 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.getByRole("group", { name: "Goals" }).getByRole("button").first().click();
     await settle(page, 2);
     await expect(page.locator("#goal-LS-001")).toBeFocused();
+    // A life domain lands on its card on Objectives.
+    if (label === "iphone") await page.getByRole("button", { name: "Search", exact: true }).first().click();
+    await page.getByRole("textbox", { name: "Search" }).first().fill("LSD-001");
+    await settle(page, 1);
+    await page.getByRole("group", { name: "Goals" }).getByRole("button").first().click();
+    await settle(page, 2);
+    await expect(page.locator("#goal-LSD-001")).toBeFocused();
     if (label === "iphone") {
       await page.getByRole("button", { name: "More sections" }).click();
       await settle(page, 1);

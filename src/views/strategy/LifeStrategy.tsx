@@ -9,7 +9,7 @@ import { canEditStrategy, type StoredStrategyState } from "../../strategy/client
 import { STRATEGY_PAGES, type StrategyPage } from "../../strategy/commands";
 import { decisionQueue } from "../../strategy/decisions";
 import { overviewSummary } from "../../strategy/overview";
-import { peekRequestedPage, takeRequestedPage } from "./openPage";
+import { peekRequestedPage, takeRequestedPage, useStrategyRequests } from "./openPage";
 import { useStrategyInput } from "./useStrategyInput";
 import { loadSettings, saveSettings, type StrategySettings } from "../../strategy/settings";
 import type { EditContext } from "./GoalEditor";
@@ -255,8 +255,13 @@ export function LifeStrategyView() {
   const edit: EditContext = { canEdit: canEditStrategy() && stored.state === "ready", onSaved: refresh };
   const drafts = input.seeds.filter((s) => s.level === "annual" && s.status === "proposed").length;
   const [tab, setTab] = useState<StrategyTab>(() => peekRequestedPage() ?? "Overview");
-  // Read once the page has opened, so a second render of the initializer still sees it.
-  useEffect(() => void takeRequestedPage(), []);
+  // Taken once the page has opened (a second run of the initializer still sees it), and again
+  // whenever another screen asks for a page while Compass is already open.
+  const requests = useStrategyRequests();
+  useEffect(() => {
+    const page = takeRequestedPage();
+    if (page) setTab(page);
+  }, [requests]);
   const [settings, setSettings] = useState<StrategySettings>(loadSettings);
   const update = (s: StrategySettings) => {
     setSettings(s);

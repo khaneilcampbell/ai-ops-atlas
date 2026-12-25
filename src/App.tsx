@@ -37,7 +37,7 @@ import { useDataOverview } from "./data/client";
 import { fetchOutputs, libraryAvailability, requestLibraryDocument } from "./library/client";
 import type { OutputSummary } from "./library/model";
 import { focusMission } from "./views/missions/overviewFolds";
-import { requestStrategyGoal } from "./views/strategy/openPage";
+import { requestStrategyGoal, requestStrategyPage } from "./views/strategy/openPage";
 import type { NeedsYouState } from "./views/needsYou/NeedsYouDrawer";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
@@ -494,7 +494,9 @@ function GlobalSearch({ phone = false, records }: { phone?: boolean; records: Ne
     setExpanded(false);
     input.current?.blur();
     if (t.kind === "goal") {
-      requestStrategyGoal(t.code);
+      // Objectives and their life domains are on Objectives; the life vision has its own page.
+      if (t.level === "vision") requestStrategyPage("Life Vision");
+      else requestStrategyGoal(t.code);
       setView("life-strategy");
     } else if (t.kind === "mission") {
       setView("overview");
