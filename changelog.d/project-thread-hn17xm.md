@@ -1,1 +1,1 @@
-- 2026-12-25 · Atlas's look now comes from one set of design values in more places, with rules for focus rings, touch sizes, motion and screen widths written down. Nothing on screen changes (ATLAS-UX-006A)
+- 2026-12-25 · Atlas's look now comes from one set of design values in more places, with rules for focus rings, touch sizes, motion and screen widths written down. Nothing on screen changes (ATLAS-UX-006A) (#840)
