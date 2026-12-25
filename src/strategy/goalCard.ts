@@ -3,7 +3,6 @@
 // missions list, the receipts of finished missions and the goal's progress, and stores nothing.
 // Words follow docs/ux/goals-missions-tasks.md section 3: a completed mission is only "Verified
 // successful" when its receipt says so.
-import type { MissionView } from "../missions/types";
 import type { ReceiptOutcome } from "../missions/receipt";
 import { missionsForGoal } from "./goalLink";
 
@@ -22,7 +21,8 @@ export type TruthWord =
 /** What a finished mission's receipt said, or why it couldn't be read. */
 export type ReceiptRead = { state: "ready"; outcome: ReceiptOutcome; reason: string | null } | { state: "loading" } | { state: "error" };
 
-export type CardMission = Pick<MissionView, "id" | "code" | "title" | "state" | "goalId" | "createdAt" | "progress" | "budgetUsd" | "spentUsd" | "mode">;
+export type { CardMission } from "../missions/types";
+import type { CardMission } from "../missions/types";
 
 export interface MissionLine {
   id: string;

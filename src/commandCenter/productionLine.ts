@@ -4,7 +4,7 @@
 // missions and their steps) and says how much sits in each one, what is running now, and what
 // looks off. Nothing is stored or invented: a stage whose source can't be read here says so.
 
-import type { MissionTaskView, MissionView } from "../missions/types";
+import type { CardMission, MissionTaskView, MissionView } from "../missions/types";
 import { TERMINAL_MISSION_STATES, TERMINAL_TASK_STATES } from "../missions/types";
 import type { StoredGoalRow } from "../strategy/stored";
 import type { PendingApprovalRow } from "../strategy/decisions";
@@ -45,6 +45,8 @@ export interface RunningMission {
   projected: number;
   /** The next place Khaneil is needed, or null when the mission needs nothing from him. */
   nextForYou: { title: string; stepsAway: number } | null;
+  /** The mission as the truth words read it (UX-003): word and reason come from goalCard missionLine. */
+  card: CardMission;
 }
 
 export type WatchKind = "Cost" | "Budget" | "Stalled" | "Retrying" | "Blocked";
@@ -128,7 +130,7 @@ export function runningMission(m: MissionView): RunningMission {
             ? `${doing.map((t) => t.title).slice(0, 2).join(" · ")}${doing.length > 2 ? ` and ${doing.length - 2} more` : ""}`
             : "Waiting for the next heartbeat";
   return {
-    id: m.id,
+    card: { id: m.id, code: m.code, title: m.title, state: m.state, goalId: m.goalId, createdAt: m.createdAt, progress: m.progress, budgetUsd: m.budgetUsd, spentUsd: m.spentUsd, mode: m.mode },    id: m.id,
     code: m.code,
     title: m.title,
     state: m.state,
