@@ -91,11 +91,22 @@ export const STANDALONE_REASON = {
   runSheet: (agentName: string) => `it is a one-off task for ${agentName.slice(0, 80)}, started from the agent's Run button.`,
   scenario: "it is a what-if scenario turned into a dry run from the Scenario console.",
   meeting: (label: string) => `it is the ${label.slice(0, 80)} meeting, run as a dry run from the Meetings console.`,
-  conversation: "it was planned in a Mission Control conversation, which doesn't pick a goal.",
   executive: "it was sent from an Executive request, which doesn't pick a goal.",
 } as const;
 
 /** The engine's rule (UX-003): a new mission names its goal or says why it has none. null when it does. */
 export function goalLinkProblem(req: { goalCode: string | null; constraints: readonly string[] }): string | null {
   return req.goalCode || noGoalFrom(req.constraints) ? null : "Pick the goal this mission serves, or say why it serves none.";
+}
+
+/**
+ * The goal picker's choice as what the engine takes: a goal code, or "none" with a reason. null while
+ * nothing usable is picked, so Send stays off (UX-003 picker, design A, Khaneil 2026-12-24).
+ */
+export function pickedGoalLink(choice: string, why: string): { goalCode: string } | { noGoalReason: string } | null {
+  if (choice === "none") {
+    const t = why.replace(/\s+/g, " ").trim();
+    return t.length >= NO_GOAL_MIN && t.length <= NO_GOAL_MAX ? { noGoalReason: t } : null;
+  }
+  return choice ? { goalCode: choice } : null;
 }

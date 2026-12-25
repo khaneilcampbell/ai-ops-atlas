@@ -185,7 +185,9 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await settle(page, 3);
     const review = page.locator("#mission-m-atlas-002 .exec-goal-meta .status");
     await expect(review).toBeAttached({ timeout: 30_000 });
-    await expect(review).toHaveText("Needs you");
+    // Mission rows use the truth words with a reason (UX-003, design A): a mission in review awaits approval.
+    await expect(review).toHaveText("Awaiting approval");
+    await expect(page.locator("#mission-m-atlas-002 .exec-goal-meta .truth-why")).toHaveText("Review the result");
     await expect(review).toHaveAttribute("title", "Exact state: Ready for your review");
     await page.locator("#mc-missions").evaluate((e) => e.scrollIntoView({ block: "start" }));
     await settle(page, 1);

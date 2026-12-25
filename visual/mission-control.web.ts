@@ -184,8 +184,17 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await expect(mc.getByLabel("Execution graph").last()).toContainText("Live in n8n");
     await shot("3-plan");
 
+    // Send stays off until Khaneil picks the goal it serves, or says why none (UX-003 picker, design A).
+    const send = mc.getByRole("button", { name: /Send live mission/ });
+    await expect(send).toBeDisabled();
+    await expect(mc).toContainText("Pick the goal it serves, or say why it serves none, to send it.");
+    await mc.getByRole("combobox", { name: "Goal it serves" }).selectOption("none");
+    await mc.getByRole("textbox", { name: "No goal, because" }).fill("it is a market check for a product idea, not yet a goal");
+    await expect(send).toBeEnabled();
+    await shot("3b-goal-picker");
+
     // Follow-up in the same conversation, then send.
-    await mc.getByRole("button", { name: /Send live mission/ }).click();
+    await send.click();
     await settle(page, 3);
     await expect(mc).toContainText("Approve the mission (live, up to $1.50)");
     await shot("4-sent-awaiting-approval");

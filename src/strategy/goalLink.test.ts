@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeGoalChoices, goalLabel, goalLinkProblem, linkSummary, missionLink, missionsForGoal, noGoalFrom, noGoalLine, noGoalReason, STANDALONE_REASON } from "./goalLink";
+import { activeGoalChoices, goalLabel, goalLinkProblem, pickedGoalLink, linkSummary, missionLink, missionsForGoal, noGoalFrom, noGoalLine, noGoalReason, STANDALONE_REASON } from "./goalLink";
 import { parseProposal } from "../decisions/proposal";
 import { sampleProposal } from "../decisions/fixtures";
 import { validateMissionRequest } from "../missions/planner";
@@ -103,13 +103,24 @@ describe("UX-003 engine rule: a goal or a reason", () => {
   };
   it("passes a goal or a reason, refuses neither", () => {
     expect(goalLinkProblem(valid({ goalCode: "LS-001" }))).toBeNull();
-    expect(goalLinkProblem(valid({ noGoalReason: STANDALONE_REASON.conversation }))).toBeNull();
     expect(goalLinkProblem(valid({ noGoalReason: STANDALONE_REASON.executive }))).toBeNull();
     expect(goalLinkProblem(valid({}))).toMatch(/Pick the goal/);
   });
 
-  it("a Mission Control conversation sends its standalone reason, so the engine accepts it", () => {
-    const body = missionBody({ objective: "Research the market for a small product launch.", title: "Market", mode: "dry_run", budgetUsd: 1, constraints: [], deliverables: [] } as unknown as Parameters<typeof missionBody>[0], 1);
-    expect(goalLinkProblem(valid(body))).toBeNull();
+  it("a Mission Control conversation sends the goal or reason Khaneil picked, so the engine accepts it", () => {
+    const draft = { objective: "Research the market for a small product launch.", title: "Market", mode: "dry_run", budgetUsd: 1, constraints: [], deliverables: [] } as unknown as Parameters<typeof missionBody>[0];
+    const goal = valid(missionBody(draft, 1, { goalCode: "LS-001" }));
+    expect(goal.goalCode).toBe("LS-001");
+    expect(goalLinkProblem(goal)).toBeNull();
+    const none = valid(missionBody(draft, 1, { noGoalReason: "it keeps Atlas itself running" }));
+    expect(noGoalFrom(none.constraints)).toBe("it keeps Atlas itself running");
+    expect(goalLinkProblem(none)).toBeNull();
+  });
+  it("the goal picker gives the engine a goal, a reason, or nothing while unpicked", () => {
+    expect(pickedGoalLink("", "")).toBeNull();
+    expect(pickedGoalLink("LS-004", "")).toEqual({ goalCode: "LS-004" });
+    expect(pickedGoalLink("none", "short")).toBeNull();
+    expect(pickedGoalLink("none", "  it keeps   Atlas running ")).toEqual({ noGoalReason: "it keeps Atlas running" });
+    expect(pickedGoalLink("none", "x".repeat(301))).toBeNull();
   });
 });
