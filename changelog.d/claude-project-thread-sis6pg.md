@@ -1,1 +1,1 @@
-- 2026-12-25 · Atlas can now build one daily briefing (since your last review, done, failed, needs you, running, next) from the records it already has, on the Mac too. Also fixed the daily brief, which never counted a mission you had accepted (#PR)
+- 2026-12-25 · Atlas can now build one daily briefing (since your last review, done, failed, needs you, running, next) from the records it already has, on the Mac too. Also fixed the daily brief, which never counted a mission you had accepted (#839)
