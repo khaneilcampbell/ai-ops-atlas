@@ -15,7 +15,7 @@
 .status-row b { display: block; font-size: 13.5px; font-weight: 600; }
 .status-row small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
 .status-glyph { width: 8px; display: grid; place-items: center; color: var(--gold-deep); font-weight: 700; font-size: 12px; flex: none; }
-.status-act { display: inline-flex; align-items: center; gap: 5px; background: var(--sage-50); color: var(--gold-deep); border: 1px solid var(--sage-300); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; }
+.status-act { display: inline-flex; align-items: center; gap: 5px; background: var(--sage-50); color: var(--gold-deep); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; }
 .status-act:hover { border-color: var(--gold-deep); }
 .status-act:disabled { opacity: 0.5; cursor: default; }
 

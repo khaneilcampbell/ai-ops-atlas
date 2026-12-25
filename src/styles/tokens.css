@@ -87,4 +87,29 @@
   --glass-blur: blur(12px) saturate(1.2);
   --glass-shadow: 0 1px 0 rgba(233, 236, 223, 0.06) inset, 0 8px 24px rgba(12, 22, 17, 0.24);
   --gold-ring: rgba(208, 173, 105, 0.38);
+
+  /* Focus (ATLAS-UX-006A): the keyboard ring most controls already draw (2px gold, 2px out).
+     Gold on the light surfaces is under 3:1, so UX-006C moves light surfaces to --gold-deep. */
+  --focus-color: var(--gold);
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Touch targets: 24px is the WCAG 2.2 AA floor (2.5.8); 44px is the size to aim for. */
+  --target-min: 24px;
+  --target-comfort: 44px;
+
+  /* Motion: the durations stylesheets already use. prefers-reduced-motion turns them off. */
+  --motion-fast: 0.15s;
+  --motion-base: 0.2s;
+  --motion-slow: 0.4s;
+  --ease: ease;
 }
+
+/*
+ * Screen widths. CSS cannot read a variable inside @media, so the standard is written here and in
+ * src/lib/media.ts (PHONE_QUERY). New rules use only these three:
+ *   phone   max-width: 760px  (the iPhone layout, mobile.css, PHONE_QUERY)
+ *   narrow  max-width: 1180px (narrow Mac windows: panels stack)
+ *   wide    min-width: 1601px (iMac and large displays)
+ * Older rules use 23 other widths; UX-006D folds them into these three one stylesheet at a time.
+ */
