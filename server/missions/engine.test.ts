@@ -215,6 +215,8 @@ describe("ATLAS-001 dry run", () => {
 
     await acceptMission(deps(), m.id, OWNER);
     expect((await view(m.id)).state).toBe("COMPLETED");
+    // The daily brief (brief.ts) counts accepted missions by this exact kind.
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.owner.accepted'", [m.id])).toHaveLength(1);
   });
 
   it("refuses an approval decided by the requester, and cancels on rejection", async () => {
@@ -981,6 +983,9 @@ describe("owner routes", () => {
     expect(appMissionRoute("GET", "learning")).toBe("learning");
     expect(appMissionRoute("GET", "accountability/workforce")).toBe("accountability/workforce");
     expect(appMissionRoute("GET", "accountability")).toBeNull();
+    expect(appMissionRoute("GET", "brief")).toBe("brief");
+    expect(appMissionRoute("POST", "brief")).toBeNull();
+    expect(appMissionRoute("GET", "brief/x")).toBeNull();
     expect(appMissionRoute("POST", "accountability/workforce")).toBeNull();
     expect(appMissionRoute("GET", "decisions")).toBe("decisions");
     expect(appMissionRoute("GET", `decisions/${id.toUpperCase()}`)).toBe(`decisions/${id}`);

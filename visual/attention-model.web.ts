@@ -91,7 +91,8 @@ async function counts(page: Page, phone: boolean) {
   return {
     needs: phone ? ((await button.locator(".badge").count()) ? (await button.locator(".badge").innerText()).trim() : "none") : (await button.innerText()).trim(),
     switchBadge: (await badge.count()) ? (await badge.innerText()).trim() : "none",
-    today: await page.locator(".today-steps > li").first().locator(".today-list > li").count(),
+    // "Needs your decision" in Today's briefing (design B, UX-005A) is the same list.
+    today: await page.locator(".today .brief-decide .brief-list > li").count(),
   };
 }
 

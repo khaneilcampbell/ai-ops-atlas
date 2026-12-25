@@ -5,6 +5,7 @@ import { actForApp, readForApp } from "../data/client";
 import { RECEIPT_VERSION, type MissionReceipt } from "./receipt";
 import type { AgentScorecard, WorkforceMetrics } from "../accountability/workforceScorecard";
 import { isHostedWeb, isTauri } from "../lib/env";
+import { parseSiteBrief, type SiteBrief } from "../commandCenter/briefing";
 import { workKind } from "./departments";
 import {
   TERMINAL_MISSION_STATES,
@@ -201,6 +202,30 @@ export async function fetchWorkforceScorecard(fetcher: typeof fetch = fetch, app
   if (body.method !== WORKFORCE_METHOD || !Array.isArray(body.agents) || !body.metrics || typeof body.metrics !== "object")
     return { state: "error", message: "The site's answer wasn't a workforce scorecard." };
   return { state: "ready", value: { ...(body as unknown as WorkforceReport), limitations: Array.isArray(body.limitations) ? (body.limitations as string[]) : [] } };
+}
+
+export type SiteBriefState = { state: "ready"; value: SiteBrief } | { state: "error"; message: string };
+
+/**
+ * The site's daily executive brief (ATLAS-CONT-001, GET /api/missions/brief), read only, for Today's
+ * briefing (ATLAS-UX-005A). The Mac app reads it with the website sync key
+ * (/api/hooks/app/missions/brief, no Touch ID: it changes nothing); the web page through Access.
+ */
+export async function fetchSiteBrief(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<SiteBriefState> {
+  let body: unknown;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>("missions/brief", ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    if (!isHostedWeb()) return { state: "error", message: "The daily brief is on the hosted Atlas page and in the Mac app." };
+    const r = await fetcher("/api/missions/brief", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const a = await answerOf(r);
+    if (!r.ok) return { state: "error", message: a.message ?? `The site answered ${r.status}.` };
+    body = a;
+  }
+  const value = parseSiteBrief(body);
+  return value ? { state: "ready", value } : { state: "error", message: "The site's answer wasn't a daily brief." };
 }
 
 /** The Touch ID prompt's wording for one mission route (the Mac app); "advance" and "tick" don't ask. */
