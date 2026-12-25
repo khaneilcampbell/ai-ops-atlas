@@ -1,2 +1,2 @@
 - 2026-12-24 · Atlas now refuses to start a mission that names no goal and gives no reason, so new work always says what it counts toward (#836)
-- 2026-12-24 · Mission Control conversations ask which goal a mission serves before you send it, and mission lists show plain words like "Awaiting approval" or "Verified successful" with the reason beside them (#836)
+- 2026-12-24 · Mission Control conversations ask which goal a mission serves before you send it, and mission lists show plain words like "Awaiting approval" or "Verified successful" with the reason beside them, including the Production line card and Meetings (#836)

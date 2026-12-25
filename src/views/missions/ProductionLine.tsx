@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 import type { ProductionLine as Line, RunningMission, StageId, Watchout } from "../../commandCenter/productionLine";
 import { buildProductionLine, money } from "../../commandCenter/productionLine";
-import { StatusWordChip } from "../../components/bits";
-import { missionWord } from "../../commandCenter/statusWord";
+import { MissionTruth } from "../../components/MissionTruth";
 import type { MissionsState } from "../../missions/client";
 import type { StoredStrategyState } from "../../strategy/client";
 import type { DecisionsState } from "../../decisions/client";
@@ -59,7 +58,7 @@ export function RunningCard({ m, onOpen }: { m: RunningMission; onOpen: () => vo
           </div>
           <div className="pl-run-title">{m.headline}</div>
         </div>
-        <StatusWordChip w={missionWord(m.state)} />
+        <MissionTruth m={m.card} />
       </div>
       <div className="pl-track" role="img" aria-label={`${m.done} of ${m.total} steps done`}>
         {m.segments.map((s, i) => (

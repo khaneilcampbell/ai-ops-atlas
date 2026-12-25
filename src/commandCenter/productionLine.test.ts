@@ -1,3 +1,4 @@
+import { missionLine } from "../strategy/goalCard";
 import { describe, expect, it } from "vitest";
 import { buildProductionLine, missionsSummary, runningMission, watchouts, type LineInputs } from "./productionLine";
 import type { MissionTaskView, MissionView } from "../missions/types";
@@ -117,6 +118,8 @@ describe("running mission", () => {
     expect(r.projected).toBeCloseTo(2.14, 2);
     // No approval gate left, so the next time Khaneil is needed is accepting the result.
     expect(r.nextForYou).toEqual({ title: "Accept the finished mission in Review", stepsAway: 4 });
+    // The card reads the same truth word as the Missions rows (UX-003).
+    expect(missionLine(r.card)).toMatchObject({ word: "Running", code: r.code });
   });
 
   it("points at the next approval gate when there is one", () => {

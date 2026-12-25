@@ -178,8 +178,9 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     mkdirSync(OUT, { recursive: true });
     await page.setViewportSize({ width, height });
     await open(page);
+    // The Production line card uses the same truth words as the Missions rows (UX-003).
     const run = page.locator(".pl-run .status");
-    await expect(run).toHaveText("Working");
+    await expect(run).toHaveText("Running");
     await expect(run).toHaveAttribute("title", "Exact state: Running");
     await page.locator('[data-fold="work"] .mc-fold-head, [data-fold="work"] button').first().click();
     await settle(page, 3);
