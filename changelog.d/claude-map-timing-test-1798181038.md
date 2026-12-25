@@ -1,1 +1,1 @@
-- 2026-12-25 · The map builds about twice as fast when Atlas loads a large project list, with the same streets, paving and trees as before (#PR)
+- 2026-12-25 · The map builds about twice as fast when Atlas loads a large project list, with the same streets, paving and trees as before (#837)
