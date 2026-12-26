@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { StrategyPage } from "../../strategy/commands";
+import type { LifeDomainId } from "../../strategy/types";
 
 // Which Life Strategy page to open next, when another screen (the Command Center workstation) sends
 // Khaneil there. Read as the page opens, or at once when it is already open (header search).
@@ -49,4 +50,21 @@ export function takeRequestedGoal(code: string): boolean {
   if (goal !== code) return false;
   goal = null;
   return true;
+}
+
+// "New objective" asked for from another screen (Business > Goals, 2026-12-26): Objectives opens
+// with the form already open in that area.
+let newIn: LifeDomainId | null = null;
+
+export function requestNewObjective(domain: LifeDomainId) {
+  requested = "Objectives";
+  newIn = domain;
+  notify();
+}
+
+/** The area a new objective was asked for, once. */
+export function takeNewObjective(): LifeDomainId | null {
+  const d = newIn;
+  newIn = null;
+  return d;
 }

@@ -113,10 +113,11 @@ function ObjectiveRow({ o, input, edit }: { o: StrategySeed; input: DashboardInp
   );
 }
 
-export function ObjectivesTab({ input, edit }: { input: DashboardInput; edit: EditContext }) {
+export function ObjectivesTab({ input, edit, top }: { input: DashboardInput; edit: EditContext; top?: ReactNode }) {
   return (
     <>
-      <p className="cc-meta">Confirm each draft in your own words with its target and date, then record verified numbers as they come in. Progress only moves on numbers you verified or Atlas computed from its own records.</p>
+      {top}
+      <p className="cc-meta">Confirm each draft in your own words with its target and date, or create a new objective, then record verified numbers as they come in. Progress only moves on numbers you verified or Atlas computed from its own records.</p>
       {LIFE_DOMAINS.map((d) => {
         const list = input.seeds.filter((s) => s.level === "annual" && s.domain === d.id);
         return (

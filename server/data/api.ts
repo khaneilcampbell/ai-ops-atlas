@@ -102,7 +102,7 @@ import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, review
 import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
 import { readFoundation, saveCharterWording, saveRegistry } from "./foundation";
-import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
+import { confirmGoal, createGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
 import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
@@ -249,7 +249,7 @@ const INTAKE_WRITES = new Set(["decide", "access", "revoke"]);
 /**
  * The owner data changes the Mac app may send, each mapped to its owner POST route, or null:
  * review one memory, remember an output, send passages for knowledge review and decide, re-scope or
- * revoke one, journal a decision or its outcome, confirm, reword, re-status or
+ * revoke one, journal a decision or its outcome, create an objective, confirm, reword, re-status or
  * measure one strategic goal, and activate one business objective.
  */
 export function appWriteRoute(path: string): string | null {
@@ -259,7 +259,7 @@ export function appWriteRoute(path: string): string | null {
   if (path === "memory/intake") return path;
   if (p.length === 4 && p[0] === "memory" && p[1] === "intake" && isUuid(p[2]) && INTAKE_WRITES.has(p[3])) return `memory/intake/${p[2].toLowerCase()}/${p[3]}`;
   if (p.length === 3 && p[0] === "strategy" && GOAL_CODE.test(p[1]) && STRATEGY_WRITES.has(p[2])) return path;
-  if (path === "strategy/decisions") return path;
+  if (path === "strategy/decisions" || path === "strategy/objectives") return path;
   if (p.length === 4 && p[0] === "strategy" && p[1] === "decisions" && isUuid(p[2]) && p[3] === "outcome") return `strategy/decisions/${p[2].toLowerCase()}/outcome`;
   if (p.length === 3 && p[0] === "objectives" && GOAL_CODE.test(p[1]) && p[2] === "activate") return path;
   return null;
@@ -528,6 +528,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && b === "foundation" && !c) return { name: "strategy.foundation", ownerOnly: true, run: ({ db }) => readFoundation(db) };
     if (method === "POST" && b === "charter" && !c) return { name: "strategy.charter", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveCharterWording(db, body) };
     if (method === "POST" && b && c === "registry" && !d) return { name: "strategy.registry", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveRegistry(db, b, body) };
+    if (method === "POST" && b === "objectives" && !c) return { name: "strategy.create", ownerOnly: true, idempotent: true, run: ({ db, body }) => createGoal(db, body) };
     if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
     if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
     if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };

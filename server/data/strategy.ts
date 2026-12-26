@@ -1,6 +1,9 @@
 // The Life Strategy Center in the database (Khaneil only; Phase 3, docs/life-strategy/plan.md).
 //
 //   GET  strategy                          stored LSV/LSD/LS goal rows and their measurements
+//   POST strategy/objectives               {domain, title, description?, priority?, progressMethod, metricUnit?,
+//                                          targetValue?, baselineValue?, targetDate?, budgetUsd?} a new
+//                                          active objective under its domain, given the next free LS code
 //   POST strategy/<code>/confirm           {targetDate?, targetValue?, baselineValue?, budgetUsd?}
 //                                          store a draft as an active goal (vision and domain rows too)
 //   POST strategy/<code>/wording           {title, description?} reword a goal already confirmed
@@ -20,17 +23,17 @@
 // career and business goals through the existing area scoping, and never a health goal.
 // Needs migration 0007.
 
-import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, parseWording, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow, type StoredWording } from "../../src/strategy/stored";
+import { confirmedGoalRow, createdSeed, nextObjectiveCode, parseConfirm, parseCreate, parseMeasurement, parseStatus, parseWording, seedFromRow, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow, type StoredWording } from "../../src/strategy/stored";
 import { parseDecision, parseOutcome, type PendingApprovalRow, type StoredDecisionRow } from "../../src/strategy/decisions";
 import { DOMAIN_AREA } from "../../src/strategy/types";
-import { seedByCode, type StrategySeed } from "../../src/strategy/seeds";
+import { seedByCode, toGoalRow, type StrategySeed } from "../../src/strategy/seeds";
 import type { Db } from "./db";
 
 type Answer = { status: number; body: unknown };
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const no = (status: number, message: string): Answer => ({ status, body: { message } });
 
-const COLUMNS = "id, code, title, description, success_criteria, status, target_date::text AS target_date, target_value::text AS target_value, baseline_value::text AS baseline_value, budget_limit_usd::text AS budget_limit_usd, owner_confirmed_at, archived_at, version, updated_at";
+const COLUMNS = "id, code, title, description, success_criteria, status, target_date::text AS target_date, target_value::text AS target_value, baseline_value::text AS baseline_value, budget_limit_usd::text AS budget_limit_usd, owner_confirmed_at, archived_at, version, updated_at, level, domain, priority, metric_unit, progress_method, sensitivity";
 const CODES = "(code LIKE 'LS-%' OR code LIKE 'LSD-%' OR code LIKE 'LSV-%')";
 /** Today in Khaneil's time zone (Atlas's default, src/lib/timezone.ts), YYYY-MM-DD. */
 const todayIn = (at = new Date(), timeZone = "America/New_York") => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
@@ -117,6 +120,34 @@ async function ensureParents(db: Db, seed: StrategySeed): Promise<string | null>
   return parentId;
 }
 
+/** A draft from source, or an objective Khaneil created in Compass (its stored row); undefined for anything else. */
+async function goalSeed(db: Db, code: string): Promise<StrategySeed | undefined> {
+  const seed = strategySeed(code);
+  if (seed || !/^LS-\d{3}$/.test(code) || !(await migrated(db))) return seed;
+  const [row] = await db.query<StoredGoalRow>(`SELECT ${COLUMNS} FROM atlas.goals WHERE code = $1`, [code]);
+  return (row && seedFromRow(row)) || undefined;
+}
+
+/**
+ * Creates an active objective from Compass (2026-12-26). The code is the next free LS number, worked
+ * out under a lock so two creates never take the same one; the area's vision and domain rows are
+ * stored above it if they aren't yet. No agent is named as its owner and no mission or workflow
+ * starts: Khaneil plans those himself.
+ */
+export async function createGoal(db: Db, body: unknown, today = todayIn()): Promise<Answer> {
+  const input = parseCreate(body, today);
+  if (!input.ok) return no(400, input.error);
+  if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
+  await db.query("SELECT pg_advisory_xact_lock(hashtext('atlas.goals.create'))");
+  const taken = await db.query<{ code: string }>("SELECT code FROM atlas.goals WHERE code LIKE 'LS-%'");
+  const code = nextObjectiveCode(taken.map((r) => r.code));
+  if (!code) return no(409, "Every objective code up to LS-999 is used.");
+  const seed = createdSeed(code, input.value);
+  const parentId = await ensureParents(db, seed);
+  const goal = await upsert(db, toGoalRow(seed), parentId);
+  return ok({ result: "created", code, goal }, 201);
+}
+
 export async function confirmGoal(db: Db, code: string, body: unknown, today = todayIn()): Promise<Answer> {
   const seed = strategySeed(code);
   if (!seed) return no(404, "No such Atlas Compass goal.");
@@ -140,7 +171,7 @@ export async function confirmGoal(db: Db, code: string, body: unknown, today = t
 
 /** Rewords a goal Khaneil already confirmed (title and description only; targets stay as stored). */
 export async function rewordGoal(db: Db, code: string, body: unknown): Promise<Answer> {
-  if (!strategySeed(code)) return no(404, "No such Atlas Compass goal.");
+  if (!(await goalSeed(db, code))) return no(404, "No such Atlas Compass goal.");
   const input = parseWording(body);
   if (!input.ok) return no(400, input.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
@@ -152,7 +183,7 @@ export async function rewordGoal(db: Db, code: string, body: unknown): Promise<A
 }
 
 export async function setGoalStatus(db: Db, code: string, body: unknown): Promise<Answer> {
-  if (!strategySeed(code)) return no(404, "No such Atlas Compass goal.");
+  if (!(await goalSeed(db, code))) return no(404, "No such Atlas Compass goal.");
   const to = parseStatus(body);
   if (!to.ok) return no(400, to.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
@@ -166,7 +197,7 @@ export async function setGoalStatus(db: Db, code: string, body: unknown): Promis
 }
 
 export async function recordMeasurement(db: Db, code: string, body: unknown, now = new Date()): Promise<Answer> {
-  const seed = strategySeed(code);
+  const seed = await goalSeed(db, code);
   if (!seed) return no(404, "No such Atlas Compass goal.");
   if (!seed.metricUnit) return no(409, `${code} isn't measured in numbers.`);
   const m = parseMeasurement(body, now);

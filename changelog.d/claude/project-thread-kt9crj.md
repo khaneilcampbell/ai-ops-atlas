@@ -1,0 +1,2 @@
+- 2026-12-26 · You can now create a new objective in Compass with the New objective button: pick its area, say how you will know it is done, and it is saved with the next LS code. New goal in Business > Goals opens the same form. (#842)
+- 2026-12-26 · The New objective form suggests up to three objectives for each area from your records (drafts to confirm, Benjaire objectives, finished missions, the area focus list), and fills in how it is measured, the target and priority from the words you type. It learns from objectives you have already set up. (#842)

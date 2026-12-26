@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { GEMINI_PILOT } from "../../src/intelligence/providers";
 import { GEMINI_SCHEMAS } from "../intelligence/geminiSchemas";
 import type { MissionEnvelope } from "../missions/engine";
-import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
+import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
 import type { JobRow } from "./queue";
+import type { D1, D1Statement } from "../live";
+import { agentDayLeft } from "../intelligence/gemini";
 import { OPS_FEEDBACK, OPS_MAX_STEPS, OPS_TOOLS, OPS_TOOL_NAMES, parseSteps, stepInstructions } from "./opsTools";
 import { OPS_STEP_ACTIONS } from "../intelligence/geminiSchemas";
 
@@ -277,5 +280,64 @@ describe("a crew call has time for the model (ATLAS-016, 2026-12-24)", () => {
     const src = readFileSync("server/runtime/api.ts", "utf8");
     const infer = src.slice(src.indexOf('case "infer"'), src.indexOf("default:", src.indexOf('case "infer"')));
     expect(infer).toMatch(/\}, CREW_CALL_TIMEOUT_MS\);/);
+  });
+});
+
+describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2026-12-24)", () => {
+  function sqliteD1(): D1 {
+    const db = new DatabaseSync(":memory:");
+    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+      bind: (...a) => stmt(sql, a),
+      run: async () => db.prepare(sql).run(...(args as never[])),
+      all: async <T,>() => ({ results: db.prepare(sql).all(...(args as never[])) as T[] }),
+    });
+    return { prepare: (sql) => stmt(sql), batch: async (s) => Promise.all(s.map((x) => x.run())) };
+  }
+  const NOW = Date.parse("2026-12-24T12:00:00Z");
+  const ops = job({ work: OPS_CREW_WORK, agent_id: OPS_CREW.lead, envelope: { ...job().envelope, idempotency_key: "OPS-CREW-001:task 2/b" } as MissionEnvelope });
+  const use = async (db: D1, agent: string, n: number, runId = "other-run") => {
+    await agentDayLeft(db, agent, runId, true, NOW); // creates the log table
+    for (let i = 0; i < n; i++) await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, live) VALUES (?, ?, ?, ?, ?, 'gemini', 'operations_review', 'gemini', 'm', 'done', 'test', 1)").bind(`int_${agent}_${runId}_${i}`, new Date(NOW - 60_000).toISOString(), agent, runId, i + 1).run();
+  };
+
+  it("counts each agent's ceiling from the crew's own tasks", () => {
+    expect(crewCallsByAgent(ops)).toEqual({ [OPS_CREW.lead]: OPS_MAX_STEPS + 1, [OPS_CREW.security]: 1 });
+    expect(crewCallsByAgent(job())).toEqual({ [LEILA]: CREW_MAX_CALLS });
+    for (const [agent, need] of Object.entries({ ...crewCallsByAgent(ops), ...crewCallsByAgent(job()) })) expect(GEMINI_PILOT[agent].requestsPerDay).toBeGreaterThanOrEqual(need);
+  });
+
+  it("holds a fresh run when an agent can't cover it, and says so plainly", async () => {
+    const db = sqliteD1();
+    await use(db, OPS_CREW.lead, GEMINI_PILOT[OPS_CREW.lead].requestsPerDay - OPS_MAX_STEPS);
+    const hold = await crewQuotaHold(db, ops, NOW);
+    expect(hold?.reason).toMatch(/has 5 of 10 free Gemini requests left today and this crew can need 6, so it didn't start and used none/);
+    expect(hold?.retryAt).toBe("2026-12-25T08:01:00.000Z");
+    const r = await crewInfer({ ATLAS_CREW_RUNTIME: "on", LIVE: db } as never, ops, { task_key: "ops_review", call: 1, sources: [], prior: {}, live: true, steps: [], feedback: [] }, {}, NOW);
+    expect(r.body).toMatchObject({ state: "deferred", tools: [] });
+    expect((await agentDayLeft(db, OPS_CREW.lead, crewRunId(ops), true, NOW)).left).toBe(OPS_MAX_STEPS);
+  });
+
+  it("lets it start with enough left, and never holds a run that has already begun or a dry run", async () => {
+    const db = sqliteD1();
+    await use(db, OPS_CREW.lead, GEMINI_PILOT[OPS_CREW.lead].requestsPerDay - OPS_MAX_STEPS - 1);
+    expect(await crewQuotaHold(db, ops, NOW)).toBeNull();
+    await use(db, OPS_CREW.security, GEMINI_PILOT[OPS_CREW.security].requestsPerDay);
+    expect((await crewQuotaHold(db, ops, NOW))?.reason).toMatch(/0 of 4/);
+    await use(db, OPS_CREW.lead, 1, crewRunId(ops));
+    expect(await crewQuotaHold(db, ops, NOW)).toBeNull();
+    const dry = await crewInfer({ ATLAS_CREW_RUNTIME: "on", LIVE: sqliteD1() } as never, job(), body("niche_scout", { call: 1, live: false }), {}, NOW).catch((e) => e);
+    expect(JSON.stringify(dry)).not.toMatch(/didn't start/);
+  });
+
+  it("stops Gemini's retries before the crew call's limit, so the request is closed and the crew hears why", async () => {
+    const { CREW_CALL_TIMEOUT_MS, CREW_MODEL_BUDGET_MS } = await import("./api");
+    expect(CREW_MODEL_BUDGET_MS).toBeLessThanOrEqual(CREW_CALL_TIMEOUT_MS - 10_000);
+    expect(readFileSync("server/runtime/api.ts", "utf8")).toContain("signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS)");
+  });
+
+  it("names the crew call's own limit when it runs out, not the database", () => {
+    const api = readFileSync("server/runtime/api.ts", "utf8");
+    expect(api).toMatch(/path === "infer" && e instanceof DbUnavailable/);
+    expect(api).toContain("The crew call took longer than");
   });
 });

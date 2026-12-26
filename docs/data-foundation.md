@@ -134,6 +134,7 @@ the Atlas Executive (`/api/hooks/app/executive`) and reads Engineering Operation
 | `GET objectives` | Khaneil | Benjaire's stored objectives (`BJR-…` goal rows): status, target date, budget, day activated. Needs migration 0007 |
 | `POST objectives/<code>/activate` | Khaneil | `{ "targetDate": "YYYY-MM-DD", "budgetUsd": n }`: store the objective as an active Business goal. Target, unit and owner come from `src/business/objectives.ts`, never the request |
 | `GET strategy` | Khaneil | Atlas Compass (formerly Life Strategy) goals (LSV/LSD/LS codes), verified measurements, pending approvals for the decision queue, and the decision journal (null until migration 0010). Also in the overview for the Mac app |
+| `POST strategy/objectives` | Khaneil | Create a new active objective from Compass or Business > Goals: the next free LS code (never LS-011), the area's default privacy, no agent owner; reword, status and measurements then work as for the drafts (2026-12-26) |
 | `POST strategy/<code>/confirm` | Khaneil | Confirm a draft objective with its own wording, target, date and budget (stores the vision and domain above it) |
 | `POST strategy/<code>/status` | Khaneil | Pause, resume, mark achieved, drop or archive a confirmed objective |
 | `POST strategy/<code>/wording` | Khaneil | Reword a confirmed objective's title and description (target, date and budget stay) |
