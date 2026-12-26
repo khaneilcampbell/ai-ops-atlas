@@ -568,6 +568,7 @@
 .kr-chip { font-size: var(--text-xs); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--gold-soft); color: var(--gold-deep); }
 .kr-chip.quiet { background: transparent; border: 1px solid var(--lib-line); color: var(--ink-3); }
 .kr-chip.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.kr-chip.open { background: color-mix(in srgb, var(--ok, #4f7a55) 14%, transparent); color: var(--ok, #4f7a55); }
 .kr-card blockquote { margin: var(--space-4) 0 0; font-size: var(--text-xl); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .kr-agents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; border: 0; }
 .kr-agents legend { font-size: var(--text-xs); color: var(--ink-3); margin-bottom: var(--space-2); padding: 0; }

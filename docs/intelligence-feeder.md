@@ -17,8 +17,23 @@ conversations.json. Khaneil picked layout A, "One panel".
 | Readers for a batch | `src/library/knowledgeBatch.ts` (device only, `atlas:knowledge-batches`) | The readers and link Khaneil ticks travel to the waiting cards; nothing is pre-ticked; "Approve all from this batch" calls the same decide route per passage |
 | Library report | `LibraryParts.tsx` Organize | "Send to knowledge review" uses `src/library/toKnowledge.ts` (merged in #771, unwired until now) |
 
-Unchanged: the server screens every passage again; only ticked, screened passages are sent; no agent
-reads anything until Khaneil approves it, and then only the agents he named (`memoryVisibility`).
+The server screens every passage again, and only ticked, screened passages are sent.
+
+## Shared on arrival (Khaneil's pick, 2026-12-26)
+
+Asked to give agents more memory without approving each passage, Khaneil picked "Screened knowledge
+to all agents" (`server/memory/intake.ts`):
+
+- A passage that passes screening is written to `atlas.memory_items` at once: unverified, internal,
+  tagged `unreviewed`, no `agent_id`. Every agent whose key may read its area (`memoryVisibility`)
+  finds it, as a lead in mission hand-overs, never as trusted.
+- Passages let through as private topics (the opt-in) are not shared until approved.
+- Approving updates that same row: verified (trusted), with the mission or objective tags. Naming
+  readers narrows it to them; naming none keeps it with every agent in its area, unless he marks it
+  confidential or restricted, which keeps it with him. Changing readers to none opens it again.
+- Rejecting or revoking retires the row, so no agent reads it again.
+- No grant changed: agents read only areas and sensitivities their keys already allow, and
+  restricted memory never reaches an agent.
 
 ## Phase 3: mission runs favor linked knowledge
 

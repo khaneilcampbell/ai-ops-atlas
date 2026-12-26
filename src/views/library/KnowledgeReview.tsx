@@ -72,7 +72,11 @@ export function KnowledgeReview() {
       <div className="kr-answers">
         <div><strong>{a.waiting}</strong><span>waiting for you</span></div>
         <div><strong>{a.approved}</strong><span>approved</span></div>
-        <div><strong>{a.readers}</strong><span>{a.readers === 1 ? "agent can read some" : "agents can read some"}</span></div>
+        {a.shared > 0 ? (
+          <div><strong>{a.shared}</strong><span>open to every agent in its area</span></div>
+        ) : (
+          <div><strong>{a.readers}</strong><span>{a.readers === 1 ? "agent can read some" : "agents can read some"}</span></div>
+        )}
       </div>
       <div className="kr-bar">
         <div className="kr-tabs" role="tablist" aria-label="Knowledge by status">
@@ -252,7 +256,7 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
               </select>
             </label>
           )}
-          <Readers picked={readers} toggle={toggleReader} suggested={[]} disabled={busy} legend="Who may read it once you approve" />
+          <Readers picked={readers} toggle={toggleReader} suggested={[]} disabled={busy} legend="Keep it to these agents (optional)" openTo="its area" />
           <div className="kr-actions">
             <button type="button" className="kr-ok" disabled={busy || total === 0} onClick={send}>{busy ? "Sending…" : `Send ${total} for review`}</button>
             <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
@@ -295,7 +299,7 @@ const PRIVACY: { id: NonNullable<IntakeDecision["classification"]>; label: strin
 ];
 const isTruth = (v: string): v is NonNullable<IntakeDecision["epistemic"]> => (TRUTH as string[]).includes(v);
 
-function Readers({ picked, toggle, suggested, disabled, legend = "Who may read it" }: { picked: string[]; toggle: (id: string) => void; suggested: string[]; disabled: boolean; legend?: string }) {
+function Readers({ picked, toggle, suggested, disabled, legend = "Who may read it", openTo }: { picked: string[]; toggle: (id: string) => void; suggested: string[]; disabled: boolean; legend?: string; openTo?: string }) {
   const { catalog } = useAtlas();
   const name = (id: string) => identityFor(id, catalog.agents).name;
   const shown = [...new Set([...suggested, ...picked])];
@@ -314,7 +318,7 @@ function Readers({ picked, toggle, suggested, disabled, legend = "Who may read i
           {rest.map((id) => <option key={id} value={id}>{name(id)}</option>)}
         </select>
       )}
-      {picked.length === 0 && <span className="kr-hint">None ticked: only you</span>}
+      {picked.length === 0 && <span className="kr-hint">{openTo ? `None ticked: every agent in ${openTo}` : "None ticked: only you"}</span>}
     </fieldset>
   );
 }
@@ -365,7 +369,7 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
         if (!r.ok) return { ok: false, message: `Stopped after ${n} of ${batchWaiting.length}: ${r.message}` };
         n++;
       }
-      return { ok: true, message: `Approved ${n} for ${batch?.agents.length ? `${batch.agents.length} agent${batch.agents.length === 1 ? "" : "s"}` : "you only"}.` };
+      return { ok: true, message: `Approved ${n} for ${batch?.agents.length ? `${batch.agents.length} agent${batch.agents.length === 1 ? "" : "s"}` : "every agent in its area"}.` };
     });
   const status = c.status;
 
@@ -377,6 +381,7 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
         <span className="kr-chip quiet">{EPISTEMIC_LABEL[c.epistemic]}</span>
         {c.masked > 0 && <span className="kr-chip warn">{c.masked} private detail{c.masked === 1 ? "" : "s"} hidden</span>}
         {c.retired_at && <span className="kr-chip warn">Revoked</span>}
+        {c.shared && !c.retired_at && <span className="kr-chip open">{c.status === "pending" ? "Agents can read it · unreviewed" : `Every agent in ${c.area ?? "its area"}`}</span>}
         {c.status === "pending" && batch?.link && <span className="kr-chip quiet">{linkLabel(batch.link)}</span>}
         {(c.links ?? []).map((t) => <span key={t} className="kr-chip quiet">{tagLabel(t)}</span>)}
       </div>
@@ -398,7 +403,7 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
               <label className="kr-field">Review again<input type="date" value={reviewAt} onChange={(e) => setReviewAt(e.target.value)} disabled={busy} /></label>
             </div>
           )}
-          {restricted ? <p className="kr-hint">Restricted knowledge is never named to an agent.</p> : <Readers picked={picked} toggle={toggle} suggested={suggestedAgents(c.domain)} disabled={busy} />}
+          {restricted ? <p className="kr-hint">Restricted knowledge is never named to an agent.</p> : <Readers picked={picked} toggle={toggle} suggested={suggestedAgents(c.domain)} disabled={busy} openTo={privacy === "internal" || privacy === "public" ? (c.area ?? "its area") : undefined} />}
           <div className="kr-actions">
             <button type="button" className="kr-ok" disabled={busy} onClick={() => approve()}>Approve</button>
             <button type="button" disabled={busy} onClick={() => approve(true)} title="Keep it as your own verified decision">Approve as my decision</button>
@@ -412,7 +417,7 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
       {status === "approved" && !c.retired_at &&
         (editing ? (
           <>
-            <Readers picked={picked} toggle={toggle} suggested={suggestedAgents(c.domain)} disabled={busy} />
+            <Readers picked={picked} toggle={toggle} suggested={suggestedAgents(c.domain)} disabled={busy} openTo={c.area ?? "its area"} />
             <div className="kr-actions">
               <button type="button" className="kr-ok" disabled={busy} onClick={async () => { if (await run(() => setReaders(c.id, picked))) setEditing(false); }}>Save readers</button>
               <button type="button" disabled={busy} onClick={() => { setPicked(c.agents); setEditing(false); }}>Cancel</button>

@@ -34,6 +34,10 @@ export interface KnowledgeCandidate {
   agents: string[];
   /** mission:<code> and objective:<code> tags of approved knowledge (older answers leave it out). */
   links?: string[];
+  /** Readable by every agent allowed its area: shared on arrival (unreviewed) or approved with no readers named. */
+  shared?: boolean;
+  /** The memory area agents need to read it (business, projects, ...), once it is in memory. */
+  area?: string | null;
 }
 
 export interface IntakeList {
@@ -79,10 +83,11 @@ const SUGGEST: Record<KnowledgeDomain, string[]> = {
  */
 export const suggestedAgents = (domain: KnowledgeDomain): string[] => (SUGGEST[domain] ?? []).filter(canBeNamed).slice(0, 4);
 
-/** The three plain answers at the top: waiting, approved, and how many agents can read any of it. */
-export function intakeAnswers(list: IntakeList): { waiting: number; approved: number; readers: number } {
+/** The three plain answers at the top: waiting, approved, and how many agents can read any of it (or how much is open to every agent). */
+export function intakeAnswers(list: IntakeList): { waiting: number; approved: number; readers: number; shared: number } {
   const readers = new Set(list.candidates.filter((c) => c.status === "approved").flatMap((c) => c.agents));
-  return { waiting: list.counts.pending, approved: list.counts.approved, readers: readers.size };
+  const shared = list.candidates.filter((c) => c.shared && !c.retired_at).length;
+  return { waiting: list.counts.pending, approved: list.counts.approved, readers: readers.size, shared };
 }
 
 async function answerOf(r: Response): Promise<{ message?: string } & Record<string, unknown>> {
