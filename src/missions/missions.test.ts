@@ -166,6 +166,24 @@ describe("mission plans", () => {
     expect(business.has("personal_career")).toBe(false);
     expect(business.has("financial_intelligence")).toBe(false);
   });
+  it("plans a job-title goal as career work, not AI Engineering (ATLAS-017)", () => {
+    const plan = (objective: string) => {
+      const v = validateMissionRequest({ objective }, NOW);
+      if (!v.ok) throw new Error(v.problems.join(" "));
+      const p = planMission(v.value);
+      if (!p.ok) throw new Error(p.reason);
+      return p.value.plan.tasks.map((t) => t.work);
+    };
+    // Khaneil's own wording, typo included.
+    const atlas017 = plan("Make a plan to make me more competivite as a AI Applied Engineer");
+    expect(atlas017).toContain("career.research");
+    expect(atlas017).not.toContain("engineering.feasibility");
+    expect(plan("Help me become a data analyst in six months")).toContain("career.research");
+    // Engineering words outside a job title still plan engineering work.
+    const build = plan("Build an AI automation prototype for inquiry triage");
+    expect(build).toContain("engineering.feasibility");
+    expect(build).not.toContain("career.research");
+  });
   it("validates requests", () => {
     expect(validateMissionRequest({ objective: "" }, NOW).ok).toBe(false);
     expect(

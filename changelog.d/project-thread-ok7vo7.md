@@ -1,1 +1,1 @@
-- 2026-12-26 · New connector guide: which outside tools Claude can reach, which ones Atlas can use on its own, and the proposed career pilot (docs only, nothing switched on) (#844)
+- 2026-12-26 · New connector guide, plus a first career pilot as a draft: goals like "work as an AI Applied Engineer" now go to Grace's career work, and Grace has a read-only career assessment tool with an unpublished n8n workflow. Nothing has run or spent money (#844)

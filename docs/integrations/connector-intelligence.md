@@ -239,6 +239,14 @@ Career instead of AI Engineering.
 **Done means:** a mission receipt marked successful, the PDF opening from the Mission Outcome card,
 and Khaneil accepting it.
 
+### Built as a draft (Khaneil's OK, 2026-12-26)
+
+- **Tool:** `career.assess` in `src/intelligence/capabilities.ts`, granted to Grace (`career-studio-lead`) only. It reads two n8n data tables and makes one capped Claude Sonnet call (at most $0.50). It sends nothing and changes no external record.
+- **Routing:** job-title goals ("work as an AI Applied Engineer") now plan `career.research` instead of AI Engineering's feasibility study (`src/missions/departments.ts` `ROLE_PHRASE`, used by `planner.ts`). "Build an AI prototype" still goes to engineering.
+- **n8n:** "Career · Assessment & Roadmap" (`uPOsjwiSyftoy2FZ`) is unpublished and has never run. Its source is `ops/feeds/career-assessment.workflow.js`, its tests are `career-assessment.test.mjs`, and `ops/n8n/career-assessment.sdk.js` is generated from it. It works in this order: confirmed facts (contact rows dropped) and 30 days of Grace's job feed, then the cost cap, then Claude, then Atlas's checks (every strength cites a confirmed fact, every gap cites 2 or more real postings, 3 roadmap phases, no contact details). Only a report that passes those checks is filed to the Output Library as `career-studio-lead:career-assessment`.
+- **Catalog:** `career-assessment` is in `catalog/khaneilcampbell-com.yaml` (paused, draft). It is part of Grace's role-qualification play.
+- **Not done on purpose:** there is no live mission adapter for `career.research`. Adding one needs the workflow published and one verified run first, both by Khaneil. The Anthropic n8n key expires Dec 28, so the first real run has to happen before then or after the key is renewed.
+
 ## 8. Workflow Intelligence deliverable integration
 
 Builds on draft PR #843 (Mission Outcome card in Workflow Intelligence and Mission Control):
