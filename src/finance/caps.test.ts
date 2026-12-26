@@ -25,9 +25,9 @@ describe("spend caps", () => {
 
   it("shows provider spend as a lower bound and flags a nearly used or reached cap", () => {
     const s = capStatus(cap("anthropic-org"), [rec({ costUsd: 4 })], null, now);
-    expect(s).toMatchObject({ spentUsd: 4, limitUsd: 20, exact: false, state: "ok" });
-    expect(capStatus(cap("anthropic-org"), [rec({ costUsd: 17 })], null, now).state).toBe("near");
-    expect(capStatus(cap("anthropic-org"), [rec({ costUsd: 21 })], null, now).state).toBe("over");
+    expect(s).toMatchObject({ spentUsd: 4, limitUsd: 60, exact: false, state: "ok" });
+    expect(capStatus(cap("anthropic-org"), [rec({ costUsd: 51 })], null, now).state).toBe("near");
+    expect(capStatus(cap("anthropic-org"), [rec({ costUsd: 61 })], null, now).state).toBe("over");
   });
 
   it("never guesses spend it can't see", () => {

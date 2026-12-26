@@ -1,4 +1,4 @@
-import { DEPARTMENTS, WORK_KINDS, department, workKind } from "./departments";
+import { DEPARTMENTS, WORK_KINDS, department, withoutRolePhrases, workKind } from "./departments";
 import {
   SENSITIVE_ACTIONS,
   sensitiveActionsIn,
@@ -211,8 +211,10 @@ export function planMission(
       value: { plan: { ...withHeld(plan, heldForOwner), classification: req.classification }, heldForOwner },
     };
   }
+  // A job title the person wants to be ("as an AI Applied Engineer") is career work, not engineering work.
+  const roleless = withoutRolePhrases(text);
   const want = new Set([
-    ...WORK_KINDS.filter((w) => !w.local && w.signals.test(text)).map((w) => w.id),
+    ...WORK_KINDS.filter((w) => !w.local && w.signals.test(w.id === "career.research" ? text : roleless)).map((w) => w.id),
     ...req.suggestedWork,
   ]);
   // Asked-for deliverables pull in the work that produces them.
