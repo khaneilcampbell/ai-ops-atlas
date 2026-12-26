@@ -10,7 +10,7 @@ and reports back over outbound HTTPS. Design and audit: project file
 | `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), one Always Free VM (small AMD Micro by default, or Ampere A1), access policy, $1 budget alert |
 | `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
 | `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs (640 MB and 0.9 on Micro) |
-| `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
+| `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network and its build (`atlas-runtime-worker/1+<commit>.<built UTC>`, `+unknown` if it can't prove one); claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
 
 ## How work reaches it
 The mission engine routes work kinds in `src/missions/adapters.ts` `RUNTIME_ADAPTERS` to `atlas.runtime_jobs`

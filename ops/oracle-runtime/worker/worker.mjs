@@ -15,6 +15,19 @@ import { repoHealth } from "./jobs/repo-health.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
+
+/**
+ * The version this worker reports in every heartbeat: VERSION plus the commit and UTC time the image was built
+ * from, e.g. "atlas-runtime-worker/1+59a01fe2c1d4.20261224T0243Z". The VM's service passes both into the image
+ * build (host/atlas-runtime.service, compose.yaml build args). A worker built any other way reports "+unknown",
+ * so Atlas never shows a build it cannot prove (ATLAS-RUNTIME-001).
+ */
+export function buildVersion(env) {
+  const commit = String(env.ATLAS_BUILD_COMMIT ?? "").trim().toLowerCase();
+  const time = String(env.ATLAS_BUILD_TIME ?? "").trim();
+  if (!/^[0-9a-f]{7,40}$/.test(commit)) return `${VERSION}+unknown`;
+  return /^\d{8}T\d{4}Z$/.test(time) ? `${VERSION}+${commit.slice(0, 12)}.${time}` : `${VERSION}+${commit.slice(0, 12)}`;
+}
 export const HEARTBEAT_MS = 5 * 60_000;
 export const POLL_MS = 60_000;
 export const MAX_JOB_MS = 10 * 60_000;
@@ -60,7 +73,7 @@ export function config(env) {
   if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(workerId)) throw new Error("ATLAS_WORKER_ID must be a lowercase id.");
   // Reported in each heartbeat (metric crew_runtime) so Atlas only proposes crew work this host can run.
   const crew = (env.ATLAS_CREW_RUNTIME ?? "").trim().toLowerCase() === "on" && existsSync(env.ATLAS_CREW_PYTHON || CREW_PYTHON);
-  return { token, site, workerId, concurrency, crew };
+  return { token, site, workerId, concurrency, crew, version: buildVersion(env) };
 }
 
 export function client(cfg, fetcher = fetch) {
@@ -70,7 +83,7 @@ export function client(cfg, fetcher = fetch) {
       try {
         const res = await fetcher(`${cfg.site}/api/hooks/runtime/${path}`, {
           method: "POST",
-          headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json", "user-agent": VERSION },
+          headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json", "user-agent": cfg.version ?? VERSION },
           body: JSON.stringify({ worker_id: cfg.workerId, ...body }),
           signal: AbortSignal.timeout(30_000),
         });
@@ -98,7 +111,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
 
   async function beat() {
     const metrics = await sample({ active_jobs: active.size, ...counts }).catch(() => ({ active_jobs: active.size, ...counts }));
-    const r = await api("heartbeat", { state, version: VERSION, concurrency: cfg.concurrency, metrics: { ...metrics, crew_runtime: cfg.crew ? 1 : 0 } });
+    const r = await api("heartbeat", { state, version: cfg.version ?? VERSION, concurrency: cfg.concurrency, metrics: { ...metrics, crew_runtime: cfg.crew ? 1 : 0 } });
     stop = r.stop ?? null;
     return r;
   }
@@ -174,7 +187,7 @@ async function main() {
   };
   process.on("SIGTERM", () => void quit("SIGTERM"));
   process.on("SIGINT", () => void quit("SIGINT"));
-  log("worker.started", { workerId: cfg.workerId, site: cfg.site, concurrency: cfg.concurrency, version: VERSION });
+  log("worker.started", { workerId: cfg.workerId, site: cfg.site, concurrency: cfg.concurrency, version: cfg.version });
   let nextBeat = 0;
   for (;;) {
     if (quitting) return;
