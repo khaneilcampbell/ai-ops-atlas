@@ -135,11 +135,12 @@
     "career-execution",
     "career-opportunity-studio",
     "career-job-feed",
+    "career-assessment",
     "compass-mission",
     "evidence-chain"
    ],
    "ai_agents": 2,
-   "automations": 18
+   "automations": 19
   },
   {
    "id": "project:github-profile",
@@ -1648,6 +1649,20 @@
    "source": ""
   },
   {
+   "id": "career-assessment",
+   "name": "Career Assessment and Roadmap",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:portfolio-site",
+   "building_name": "Projects & Portfolio Studio",
+   "placement": "Runs from its project building",
+   "owned_by": "career-studio-lead",
+   "project": "portfolio-site",
+   "runtime": "n8n Cloud",
+   "trigger": "Run by hand (n8n draft, unpublished until Khaneil publishes it)",
+   "source": ""
+  },
+  {
    "id": "compass-mission",
    "name": "Compass AI Solutions Engineering Mission",
    "kind": "Automation",
@@ -2577,6 +2592,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-26T09:49:32.249Z",
- "commit": "9101132180b101c4d7227f51faa4f0a948784d5d"
+ "generated_at": "2026-12-26T10:57:36.699Z",
+ "commit": "ef9d647e61bee88e175d0e415e2f3afba1c090f1"
 }
