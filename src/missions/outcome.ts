@@ -82,7 +82,12 @@ export interface MissionOutcome {
   next: string[];
   /** Outstanding work or blockers, in plain words; empty when nothing is outstanding. */
   outstanding: string[];
+  /** The mission report Atlas filed in the Intelligence Library when Khaneil accepted a live mission, or null. */
+  report: { id: string; at: string } | null;
 }
+
+/** History event that records the Library id of a filed mission report (server/missions/libraryFiling.ts). */
+export const FILED_EVENT = "mission.filed";
 
 const LIBRARY_ID = /^out_[0-9a-f]{20}$/;
 
@@ -150,7 +155,19 @@ export function missionKind(objective: string, works: readonly string[]): Missio
 const firstLine = (s: string | null) => (s ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function missionOutcome(r: MissionReceipt, deliverables: readonly DeliverableView[], now?: number): MissionOutcome {
+/** The latest filed mission report among a mission's history events, only when it names a real Library id. */
+export function filedReport(events: readonly { kind: string; detail: string | null; at: string }[]): MissionOutcome["report"] {
+  let best: MissionOutcome["report"] = null;
+  for (const e of events) if (e.kind === FILED_EVENT && e.detail && LIBRARY_ID.test(e.detail) && (!best || e.at > best.at)) best = { id: e.detail, at: e.at };
+  return best;
+}
+
+export function missionOutcome(
+  r: MissionReceipt,
+  deliverables: readonly DeliverableView[],
+  now?: number,
+  events: readonly { kind: string; detail: string | null; at: string }[] = [],
+): MissionOutcome {
   const steps = r.actions.filter((a) => a.tool !== "owner");
   const works = steps.map((a) => a.work).filter((w) => !workKind(w)?.local);
   const kind = missionKind(r.objective.text, works);
@@ -259,7 +276,9 @@ export function missionOutcome(r: MissionReceipt, deliverables: readonly Deliver
         : { label: "Verified", value: verified.length ? "Partly" : "No", sub: `${verified.length} of ${plural(reportsChecked, "report")} checked`, tone: "warn" },
     next: { label: "Next", value: next[0]!.length <= 60 ? next[0]! : shortNext(r.outcome, dry, produced.length > 0, r.state), sub: r.outcome === "successful" ? "ready" : "your call", tone: "neutral" },
   };
-  return { kind, kindLabel: MISSION_KIND_LABEL[kind], expected: expected.expect, answers, products, next, outstanding };
+  // A live mission only: a dry run's placeholders are never filed, so a stray event can't make one look real.
+  const report = dry ? null : filedReport(events);
+  return { kind, kindLabel: MISSION_KIND_LABEL[kind], expected: expected.expect, answers, products, next, outstanding, report };
 }
 
 function shortNext(outcome: MissionReceipt["outcome"], dry: boolean, needsReview: boolean, state: MissionReceipt["state"]): string {
