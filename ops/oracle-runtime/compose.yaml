@@ -7,6 +7,10 @@ services:
       # ATLAS_WORKER_DOCKERFILE=ops/oracle-runtime/worker/Dockerfile.crew adds Python and CrewAI for
       # research.product_intelligence (ATLAS-INTEL-001). The default image stays Node only.
       dockerfile: ${ATLAS_WORKER_DOCKERFILE:-ops/oracle-runtime/worker/Dockerfile}
+      # The commit and time this image is built from, reported in every heartbeat (ATLAS-RUNTIME-001).
+      args:
+        ATLAS_BUILD_COMMIT: ${ATLAS_BUILD_COMMIT:-unknown}
+        ATLAS_BUILD_TIME: ${ATLAS_BUILD_TIME:-unknown}
     image: atlas-runtime-worker:local
     env_file: /run/atlas/worker.env
     read_only: true
@@ -32,6 +36,9 @@ services:
     build:
       context: ../..
       dockerfile: ops/oracle-runtime/worker/Dockerfile.browser
+      args:
+        ATLAS_BUILD_COMMIT: ${ATLAS_BUILD_COMMIT:-unknown}
+        ATLAS_BUILD_TIME: ${ATLAS_BUILD_TIME:-unknown}
     image: atlas-runtime-browser:local
     env_file: /run/atlas/worker.env
     environment:

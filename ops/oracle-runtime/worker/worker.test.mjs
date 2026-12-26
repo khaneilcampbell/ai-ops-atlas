@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { review } from "./jobs/operations-review.mjs";
 import { parseCpu, parseMem, parseNet } from "./metrics.mjs";
-import { config, createWorker } from "./worker.mjs";
+import { buildVersion, config, createWorker, VERSION } from "./worker.mjs";
 
 const KEY = "k".repeat(40);
 const ENV = { ATLAS_RUNTIME_TOKEN: KEY, ATLAS_SITE_URL: "https://atlas.example/", ATLAS_WORKER_ID: "atlas-cloud-runtime-01", ATLAS_WORKER_CONCURRENCY: "8" };
@@ -12,6 +12,24 @@ describe("worker config", () => {
     expect(() => config({ ...ENV, ATLAS_RUNTIME_TOKEN: "short" })).toThrow(/32/);
     expect(() => config({ ...ENV, ATLAS_SITE_URL: "http://atlas.example" })).toThrow(/https/);
     expect(() => config({ ...ENV, ATLAS_WORKER_ID: "Bad Id" })).toThrow(/lowercase/);
+  });
+});
+
+describe("build identity", () => {
+  it("reports the commit and build time the image was built from, and says unknown when it can't prove one", () => {
+    expect(buildVersion({ ATLAS_BUILD_COMMIT: "59A01FE2C1D4E5F60718293A4B5C6D7E8F901234", ATLAS_BUILD_TIME: "20261224T0243Z" })).toBe(`${VERSION}+59a01fe2c1d4.20261224T0243Z`);
+    expect(buildVersion({ ATLAS_BUILD_COMMIT: "59a01fe", ATLAS_BUILD_TIME: "unknown" })).toBe(`${VERSION}+59a01fe`);
+    for (const commit of [undefined, "", "unknown", "main", "59a01fe; rm"]) expect(buildVersion({ ATLAS_BUILD_COMMIT: commit })).toBe(`${VERSION}+unknown`);
+    // Fits the 80 characters the site keeps (server/runtime/api.ts).
+    expect(buildVersion({ ATLAS_BUILD_COMMIT: "f".repeat(40), ATLAS_BUILD_TIME: "20261224T0243Z" }).length).toBeLessThanOrEqual(80);
+  });
+
+  it("sends that version in the heartbeat", async () => {
+    const sent = [];
+    const cfg = config({ ...ENV, ATLAS_BUILD_COMMIT: "abcdef1234567", ATLAS_BUILD_TIME: "20261226T1100Z" });
+    const w = createWorker(cfg, { api: async (path, body) => (sent.push({ path, body }), {}), jobs: {}, works: [] });
+    await w.beat();
+    expect(sent.find((c) => c.path === "heartbeat").body.version).toBe(`${VERSION}+abcdef123456.20261226T1100Z`);
   });
 });
 
