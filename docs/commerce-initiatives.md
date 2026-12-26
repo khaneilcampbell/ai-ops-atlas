@@ -55,3 +55,21 @@ The mission produces 12 deliverables, matching the brief's list. Each one keeps 
 assumptions, estimates and unknowns apart. Today only the three research steps have a live adapter, and
 every other step runs in a dry run only. Andre measures the actual outcomes after launch
 (`skills/outcome-evaluation`).
+
+## ATLAS-COM-002: Aire District brand launch (2026-12-21)
+
+Benjaire LLC's first consumer-facing brand. Benjaire stays the parent company; Aire District keeps its
+own accounts, catalog and store. Records, one place each:
+
+- Brand: `AIRE_DISTRICT` in `src/growth/marketing/brand.ts` (status `proposed`, no channels yet).
+- Initiative: `AIRE_DISTRICT_LAUNCH` in `src/commerce/initiative.ts` ($150 ceiling, $1,000 gross within
+  90 days of an approved launch, same roles and founder approvals as PASSION-001, game marks blocked).
+- Campaign: `AD-001` in `src/growth/marketing/campaigns.ts` (14 videos, 4 posts a week to Jan 22: all 14 approved by Khaneil Dec 21 (V001 and V003 at 05:37 UTC, the 12 before/after setup clips at 06:00 UTC), each bound to its delivered file; posted by hand until accounts exist). The Etsy listing kit (6 listings, title test, upload files) is in project files `com-002/etsy/`.
+- Logo: the Front A tower (F5-A2), picked by Khaneil on Dec 21, 2026, after three rounds; final files in
+  `brand/logo-final/`, earlier rounds kept as history.
+- Files (logos, the Launch Collection, videos, renderer source): project files
+  `ai-ops-atlas/com-002/`. The art is code-generated (`source/art.py`), so one design renders any size.
+
+airedistrict.com was unregistered on Dec 21 (registry lookup, evidence in `clearance/`). Khaneil will buy
+it after the marketplace store has customers. Nothing is registered, listed or published. Accounts, the domain, trademark steps, listings and the
+public launch each need Khaneil's approval.

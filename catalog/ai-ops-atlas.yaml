@@ -2230,6 +2230,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Market Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-20
         event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Intelligence Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
+      - at: 2026-12-21
+        event: "Aire District launch (ATLAS-COM-002, Khaneil 2026-12-21): assigned Market Intelligence (sourced trend, competitor and pricing evidence for each collection) for Benjaire's first consumer brand. No new agent and no new permission. Made so far, all $0: three logo concepts, the five-design Launch Collection and five rendered videos (campaign AD-001, QA passed, waiting on Khaneil's approval). Nothing is registered, listed, published or paid; accounts, domain, listings and launch need Khaneil's approval"
     links:
       - label: n8n workflow draft (Atlas · Skill Runner, unpublished)
         url: https://khancam15.app.n8n.cloud/workflow/mA8Z82Yor3gnRSVK
