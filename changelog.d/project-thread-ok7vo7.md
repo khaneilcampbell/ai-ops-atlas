@@ -1,1 +1,1 @@
-- 2026-12-26 · New connector guide: which outside tools Claude can reach, which ones Atlas can use on its own, and the proposed career pilot (docs only, nothing switched on) (#PR)
+- 2026-12-26 · New connector guide: which outside tools Claude can reach, which ones Atlas can use on its own, and the proposed career pilot (docs only, nothing switched on) (#844)
