@@ -1,3 +1,4 @@
+import { LIVE_ADAPTERS } from "./adapters";
 import { workKind } from "./departments";
 import type { MissionReceipt } from "./receipt";
 import type { DeliverableView } from "./types";
@@ -46,7 +47,7 @@ export type ProductLink =
   | { type: "library"; id: string; label: string }
   | { type: "pull_request"; href: string; label: string }
   | { type: "web"; href: string; label: string }
-  | { type: "n8n_execution"; id: string; label: string };
+  | { type: "n8n_execution"; id: string; label: string; href: string };
 
 export interface OutcomeProduct {
   key: string;
@@ -84,16 +85,38 @@ export interface MissionOutcome {
 }
 
 const LIBRARY_ID = /^out_[0-9a-f]{20}$/;
+
+/** Khaneil's n8n Cloud instance (also in src/tasks/registry.ts and the Context Bridge link hosts). */
+export const N8N_INSTANCE = "https://khancam15.app.n8n.cloud";
+/**
+ * n8n Cloud prunes execution history: on 2026-12-26 the oldest run it still held was from Dec 19, and none of
+ * the mission orchestrator's runs (ATLAS-002 1590, ATLAS-008 3477-3540) could be found. Atlas links a run only
+ * while it is younger than this, so an old link never opens a "not found" page.
+ */
+export const N8N_KEEPS_DAYS = 6;
+const DAY_MS = 86_400_000;
 const PULL_REQUEST = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/i;
 const N8N_ID = /^\d+$/;
 
 /** Reads one stored evidence reference. Unknown or unsafe references are named, never linked. */
-export function linkOf(e: { kind: string; ref: string; title?: string }): ProductLink | string {
+export function linkOf(
+  e: { kind: string; ref: string; title?: string },
+  /** For an n8n run: the step's work (which names its workflow), when it was filed, and now. */
+  ctx?: { work?: string; at?: string; now?: number },
+): ProductLink | string {
   const ref = e.ref.trim();
   if (e.kind === "file" && LIBRARY_ID.test(ref)) return { type: "library", id: ref, label: e.title ?? "Open in the Library" };
   if (PULL_REQUEST.test(ref)) return { type: "pull_request", href: ref, label: e.title ?? `Pull request #${ref.match(/\/pull\/(\d+)/)![1]}` };
   if (/^https:\/\//i.test(ref)) return { type: "web", href: ref, label: e.title ?? ref.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, "") };
-  if (e.kind === "n8n_execution" && N8N_ID.test(ref)) return { type: "n8n_execution", id: ref, label: `n8n execution ${ref}` };
+  if (e.kind === "n8n_execution" && N8N_ID.test(ref)) {
+    const wf = ctx?.work ? LIVE_ADAPTERS.find((a) => a.work === ctx.work)?.workflowId : undefined;
+    const at = ctx?.at ? Date.parse(ctx.at) : NaN;
+    const fresh = ctx?.now != null && Number.isFinite(at) && ctx.now - at < N8N_KEEPS_DAYS * DAY_MS;
+    if (wf && fresh) return { type: "n8n_execution", id: ref, label: `n8n run ${ref}`, href: `${N8N_INSTANCE}/workflow/${wf}/executions/${ref}` };
+    return wf && ctx?.now != null && Number.isFinite(at)
+      ? `n8n run ${ref} (cleared: n8n keeps runs about a week; the result is kept here in Atlas)`
+      : `n8n run ${ref}`;
+  }
   if (e.kind === "run") return `Cloud worker run ${ref.replace(/^oracle:/, "")}`;
   if (/^dry-run:/.test(ref)) return "Dry run step (simulated)";
   if (/^mission:/.test(ref)) return "This mission's history";
@@ -127,7 +150,7 @@ export function missionKind(objective: string, works: readonly string[]): Missio
 const firstLine = (s: string | null) => (s ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function missionOutcome(r: MissionReceipt, deliverables: readonly DeliverableView[]): MissionOutcome {
+export function missionOutcome(r: MissionReceipt, deliverables: readonly DeliverableView[], now?: number): MissionOutcome {
   const steps = r.actions.filter((a) => a.tool !== "owner");
   const works = steps.map((a) => a.work).filter((w) => !workKind(w)?.local);
   const kind = missionKind(r.objective.text, works);
@@ -135,12 +158,15 @@ export function missionOutcome(r: MissionReceipt, deliverables: readonly Deliver
   const dry = r.mode === "dry_run";
 
   const filed = new Set(deliverables.map((d) => d.key));
+  const workOfTask = new Map(r.actions.map((a) => [a.task, a.work]));
   const products: OutcomeProduct[] = deliverables.map((d) => {
+    // A deliverable names its step by task id; the receipt's actions by plan key. Match through the deliverable key.
+    const work = r.actions.find((a) => a.deliverables.includes(d.key))?.work ?? (d.taskId ? workOfTask.get(d.taskId) : undefined);
     const status: ProductStatus = d.dryRun ? "simulated" : d.verified ? "verified" : "produced";
     const links: ProductLink[] = [];
     const records: string[] = [];
     for (const e of d.evidence) {
-      const l = linkOf(e);
+      const l = linkOf(e, { work, at: d.at, now });
       if (typeof l === "string") {
         if (!records.includes(l)) records.push(l);
       } else if (!links.some((x) => JSON.stringify(x) === JSON.stringify(l))) links.push(l);

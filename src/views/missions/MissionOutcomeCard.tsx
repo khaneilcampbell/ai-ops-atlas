@@ -33,7 +33,6 @@ function Open({ l }: { l: ProductLink }) {
         Open in Library
       </button>
     );
-  if (l.type === "n8n_execution") return <span className="outcome-record">{l.label}</span>;
   return (
     <ExternalLink href={l.href} className="btn small" title={l.href}>
       {l.type === "pull_request" ? l.label : "Open source"} ↗
@@ -78,9 +77,9 @@ function Product({ p }: { p: OutcomeProduct }) {
               </ol>
             )}
             {runs.length + p.records.length > 0 && (
-              <ul className="outcome-links muted">
+              <ul className="outcome-links">
                 {runs.map((l) => (
-                  <li key={l.label}>{l.label}</li>
+                  <li key={l.label}>{l.type === "n8n_execution" && <ExternalLink href={l.href}>{l.label} ↗</ExternalLink>}</li>
                 ))}
                 {p.records.map((r) => (
                   <li key={r}>{r}</li>
@@ -112,7 +111,8 @@ export function MissionOutcomeCard({ id, version, detail }: { id: string; versio
       </section>
     );
   const r = receipt.value;
-  const o = missionOutcome(r, detail.value.deliverables);
+  // Now, only to tell whether n8n still keeps a run (it prunes runs after about a week).
+  const o = missionOutcome(r, detail.value.deliverables, Date.now());
   const a = o.answers;
   const sub =
     r.mode === "dry_run"

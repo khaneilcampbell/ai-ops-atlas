@@ -75,7 +75,8 @@ function detail(over: Partial<MissionDetail["mission"]> = {}, tasks = [task()], 
   };
 }
 
-const outcome = (d: MissionDetail) => missionOutcome(missionReceipt(d), d.deliverables);
+const NOW = Date.parse("2026-12-21T10:00:00.000Z");
+const outcome = (d: MissionDetail, now = NOW) => missionOutcome(missionReceipt(d), d.deliverables, now);
 
 function atlas017(): MissionDetail {
   const tasks = [
@@ -119,9 +120,19 @@ describe("Mission Outcome", () => {
     expect(p).toMatchObject({ status: "verified", note: "Three competitors." });
     expect(p.links).toEqual([
       { type: "web", href: "https://example.com/market", label: "example.com/market" },
-      { type: "n8n_execution", id: "1210", label: "n8n execution 1210" },
+      { type: "n8n_execution", id: "1210", label: "n8n run 1210", href: "https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c/executions/1210" },
     ]);
     expect(o.next).toEqual(["Open Market brief: it is verified and ready to use."]);
+  });
+
+  it("links an n8n run only while n8n still keeps it, then says it was cleared", () => {
+    const old = outcome(detail(), Date.parse("2026-12-28T10:00:00.000Z")).products[0]!;
+    expect(old.links.map((l) => l.type)).toEqual(["web"]);
+    expect(old.records).toEqual(["n8n run 1210 (cleared: n8n keeps runs about a week; the result is kept here in Atlas)"]);
+    // A step whose work has no n8n workflow (a cloud worker job) is named, never linked.
+    const oracle = outcome(detail({}, [task({ work: "operations.cloud_review" })])).products[0]!;
+    expect(oracle.links.map((l) => l.type)).toEqual(["web"]);
+    expect(oracle.records).toEqual(["n8n run 1210"]);
   });
 
   it("a real but unchecked deliverable asks for the owner's review, with its Library file", () => {
@@ -155,6 +166,7 @@ describe("Mission Outcome", () => {
     expect(linkOf({ kind: "url", ref: "javascript:alert(1)" })).toBe("url javascript:alert(1)");
     expect(linkOf({ kind: "file", ref: "out_bad" })).toBe("file out_bad");
     expect(linkOf({ kind: "n8n_execution", ref: "../x" })).toBe("n8n_execution ../x");
+    expect(linkOf({ kind: "n8n_execution", ref: "12" })).toBe("n8n run 12");
   });
 
   it("picks the kind from the objective first, then from the work", () => {
