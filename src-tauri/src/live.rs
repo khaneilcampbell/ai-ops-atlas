@@ -513,6 +513,8 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
             true
         }
         ["strategy", "decisions"] => true,
+        // A new Compass objective; the site gives it the next code and names no agent as its owner.
+        ["strategy", "objectives"] => true,
         ["strategy", "decisions", id, "outcome"] if is_uuid(id) => true,
         ["objectives", code, "activate"] if is_goal_code(code) => true,
         ["ops", "control" | "autonomy"] => true,
@@ -982,6 +984,7 @@ mod tests {
             "strategy/LS-001/measurements".to_string(),
             "objectives/BJR-003/activate".to_string(),
             "strategy/decisions".to_string(),
+            "strategy/objectives".to_string(),
             format!("strategy/decisions/{ID}/outcome"),
             "ops/control".to_string(),
             "ops/autonomy".to_string(),
@@ -1041,6 +1044,8 @@ mod tests {
             "strategy/LS-001/delete",
             "strategy/decisions/x/outcome",
             "strategy/LS-001/registry",
+            "strategy/objectives/LS-012",
+            "strategy/objectives/delete",
             "objectives/BJR-003",
             "objectives/BJR-003/archive",
             "ops/other",

@@ -7,7 +7,7 @@
 // sends only the public pages it read and the crew's earlier answers, as data.
 
 import { professionalProfile } from "../../src/organization/brief";
-import { infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
+import { agentDayLeft, infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
 import type { GeminiMissionType } from "../../src/intelligence/providers";
 import type { JobRow } from "./queue";
 import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
@@ -172,7 +172,7 @@ export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, t
   return {
     ok: true,
     value: {
-      agent: job.agent_id, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: task.search ? (b.call as number) : task.call, slot: task.slot,
+      agent: job.agent_id, missionType: task.missionType, runId: crewRunId(job), call: task.search ? (b.call as number) : task.call, slot: task.slot,
       objective: e.objective.slice(0, 2_000),
       instructions: task.search ? `${task.instructions.slice(0, 2_400)}\n${searchInstructions(b.task_key as string, b.call as number, searches.map((o) => o.label))}` : task.instructions.slice(0, 2_000),
       context, schema: task.search ? `${task.schema}_step` : task.schema,
@@ -202,8 +202,40 @@ export function observationFor(answer: unknown, records: Record<string, unknown>
 }
 
 /** POST /api/hooks/runtime/infer for a held crew job. */
+/** The run id a crew's calls are logged under (the job's idempotency key, made safe). */
+export const crewRunId = (job: JobRow) => job.envelope.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120);
+
+/** The most Gemini calls each agent can make in one run of this job's crew (the runtime's ceilings). */
+export function crewCallsByAgent(job: JobRow): Record<string, number> {
+  if (job.work !== OPS_CREW_WORK) return { [job.agent_id]: CREW_MAX_CALLS };
+  const n: Record<string, number> = {};
+  for (const t of Object.values(OPS_TASKS)) n[t.agent] = (n[t.agent] ?? 0) + (t.investigates ? OPS_MAX_STEPS : 1);
+  return n;
+}
+
+/**
+ * Before a live crew's first call: every agent in it must have enough free Gemini requests left today for
+ * the whole run. Otherwise it doesn't start, so no request is used on a run that would stop halfway.
+ */
+export async function crewQuotaHold(db: NonNullable<GeminiEnv["LIVE"]>, job: JobRow, now: number): Promise<{ reason: string; retryAt: string } | null> {
+  const runId = crewRunId(job);
+  for (const [agent, need] of Object.entries(crewCallsByAgent(job))) {
+    const d = await agentDayLeft(db, agent, runId, true, now);
+    if (d.runStarted) return null;
+    if (d.left < need) {
+      const who = professionalProfile(agent)?.name ?? agent;
+      return { reason: `${who} has ${d.left} of ${d.perDay} free Gemini requests left today and this crew can need ${need}, so it didn't start and used none. Free requests reset at midnight Pacific.`, retryAt: d.resetAt };
+    }
+  }
+  return null;
+}
+
 export async function crewInfer(env: GeminiEnv & SearchEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader, search: typeof serperSearch = serperSearch) {
   if (!crewSwitchOn(env)) return { status: 503, body: { state: "refused", reason: "The CrewAI runtime isn't switched on for the site (ATLAS_CREW_RUNTIME)." } };
+  if (b.call === 1 && b.live === true && env.LIVE) {
+    const hold = await crewQuotaHold(env.LIVE, job, now);
+    if (hold) return { status: 200, body: { state: "deferred", reason: hold.reason, retry_at: hold.retryAt, tools: [] } };
+  }
   let aggregate: string | undefined;
   let rec: Record<string, unknown> | undefined;
   const opsTask = job.work === OPS_CREW_WORK && typeof b.task_key === "string" ? OPS_TASKS[b.task_key] : undefined;
@@ -326,7 +358,7 @@ function opsRequest(job: JobRow, b: CrewInferBody, aggregate?: string, records?:
   return {
     ok: true,
     value: {
-      agent: task.agent, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: task.call, slot: task.slot,
+      agent: task.agent, missionType: task.missionType, runId: crewRunId(job), call: task.call, slot: task.slot,
       objective: e.objective.slice(0, 2_000), instructions: `${brief(task.agent)}\n${task.instructions}`.slice(0, 2_000), context, schema: task.schema,
       priority: "normal", deadline: e.deadline, live: b.live,
     },
@@ -350,7 +382,7 @@ function investigateRequest(job: JobRow, b: CrewInferBody, task: OpsTask, record
   return {
     ok: true,
     value: {
-      agent: task.agent, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: b.call as number, slot: task.slot,
+      agent: task.agent, missionType: task.missionType, runId: crewRunId(job), call: b.call as number, slot: task.slot,
       objective: e.objective.slice(0, 2_000), instructions: `${brief(task.agent)}\n${stepInstructions(b.call as number, p.steps, p.feedback)}`.slice(0, 4_000), context, schema: task.schema,
       priority: "normal", deadline: e.deadline, live: b.live,
     },
