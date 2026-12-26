@@ -4,8 +4,10 @@ import { AUTONOMY, DEFAULT_SETTINGS, normaliseSettings, type AutonomySettings } 
 
 // Phase 9 emergency stop, enforced on the site. While it is on, the site refuses every new n8n step
 // send (server/n8nBridge.ts dispatchStep), whichever client asks. It only holds new sends: reports
-// from steps already running, the live feed, alerts and the audit log keep working. Only the signed-in
-// page (behind Cloudflare Access) can turn it on or off, and every change is logged.
+// from steps already running, the live feed, alerts and the audit log keep working. The signed-in
+// page (behind Cloudflare Access) and the Mac app (opsForApp, with the website sync key
+// USAGE_SYNC_TOKEN after Touch ID on the Mac) can turn it on or off, and every change is logged.
+// Touch ID is checked on the Mac, not here, so the sync key alone carries this power: keep it secret.
 
 export interface OpsEnv {
   LIVE?: D1;
