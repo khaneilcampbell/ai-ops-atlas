@@ -7,7 +7,7 @@ engineering each agent from scratch. Builds on the Agent Spec ([factory.md](fact
 
 | Area | What is there | State |
 | --- | --- | --- |
-| Capabilities | 27 in `CAPABILITIES` (`src/intelligence/capabilities.ts`) | 1 verified by a checked run (`intelligence.gemini_free`, EVAL-002 exec 3737), 25 configured (a handler, no checked run on record), 1 with no handler (`shop.publish`, never from Atlas) |
+| Capabilities | 28 in `CAPABILITIES` (`src/intelligence/capabilities.ts`) | 2 verified by a checked run (`intelligence.gemini_free`, EVAL-002 exec 3737; `career.assess`, n8n exec 3762), 25 configured (a handler, no checked run on record), 1 with no handler (`shop.publish`, never from Atlas) |
 | Skills | 64 in `catalog/skills/skills.yaml` | 2 run as code (`knowledge-synthesis`, `profitability-modeling`), 12 approved methods some agent holds the tools for but no runner sends to a model yet, 50 planned |
 | Tool loops | Andre's `OPS_TOOLS` (`server/runtime/opsTools.ts`), Leila's Serper search (`server/runtime/webSearch.ts`) | Each built for one agent; same ideas (site runs tools, bounded steps, fixed feedback) written twice |
 | Fixed sequences | EVAL-002 runner (`ops/eval/eval002/n8n/01-gather.js`), n8n step runner, Mission Orchestrator, career.assess (PR #844) | Agents get a context someone pre-picked; they can't ask for more or less |
