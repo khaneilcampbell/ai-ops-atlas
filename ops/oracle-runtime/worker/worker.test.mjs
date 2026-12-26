@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { review } from "./jobs/operations-review.mjs";
 import { parseCpu, parseMem, parseNet } from "./metrics.mjs";
-import { config, createWorker } from "./worker.mjs";
+import { config, createWorker, worksFor } from "./worker.mjs";
 
 const KEY = "k".repeat(40);
 const ENV = { ATLAS_RUNTIME_TOKEN: KEY, ATLAS_SITE_URL: "https://atlas.example/", ATLAS_WORKER_ID: "atlas-cloud-runtime-01", ATLAS_WORKER_CONCURRENCY: "8" };
@@ -68,5 +68,17 @@ describe("worker loop", () => {
     await w.drain(10);
     expect(calls.at(-1)).toEqual(["heartbeat", expect.objectContaining({ state: "draining" })]);
     expect(await w.poll()).toBe(0);
+  });
+});
+
+describe("which jobs a worker asks for", () => {
+  it("leaves browser checks to a worker built with a browser", () => {
+    expect(worksFor({})).not.toContain("qa.browser_verify");
+    expect(worksFor({ ATLAS_WORKER_BROWSER: "on" })).toContain("qa.browser_verify");
+  });
+  it("lets the browser container ask only for browser checks", () => {
+    expect(worksFor({ ATLAS_WORKER_BROWSER: "on", ATLAS_WORKER_ONLY: "qa.browser_verify" })).toEqual(["qa.browser_verify"]);
+    expect(worksFor({ ATLAS_WORKER_ONLY: "qa.browser_verify" })).toEqual([]);
+    expect(worksFor({ ATLAS_WORKER_ONLY: "not.a.job" })).toEqual([]);
   });
 });

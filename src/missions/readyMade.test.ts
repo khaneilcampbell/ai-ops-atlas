@@ -5,8 +5,8 @@ import { planMission, validateMissionRequest } from "./planner";
 describe("ready-made missions in the New mission form", () => {
   const all = readyMade();
   it("lists Path to First Revenue (Passion Product) first, then the other ready-made missions", () => {
-    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001", "PRODUCT-INTEL-001", "OPS-CREW-001", "ENG-REPO-001"]);
-    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence", "Operation Product Intelligence", "Operation Crew Health", "Repository health report"]);
+    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001", "PRODUCT-INTEL-001", "OPS-CREW-001", "ENG-REPO-001", "EXEC-001"]);
+    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence", "Operation Product Intelligence", "Operation Crew Health", "Repository health report", "Operation Market-to-Product"]);
   });
   it("shows the plan's shape and where it stops for Khaneil", () => {
     const p = all[0];
@@ -28,6 +28,14 @@ describe("ready-made missions in the New mission form", () => {
     const c = all.find((r) => r.template === "CLOUD-001")!;
     expect(c.headline).toBe("2 departments · 3 steps · no decisions after you start it");
     expect(c.outline.map((x) => x.text)[0]).toBe("Review Atlas's operational readiness on the cloud worker");
+  });
+  it("offers Operation Market-to-Product (Khaneil's card 2026-12-22): Firecrawl reads and a browser check, no decision gates, drafts only", () => {
+    const r = all.find((x) => x.template === "EXEC-001")!;
+    expect(r.headline).toBe("4 departments · 6 steps · no decisions after you start it");
+    expect(r.budgetUsd).toBe(1.5);
+    expect(r.outline.some((x) => x.gate)).toBe(false);
+    expect(r.outline[0].text).toMatch(/Read named public marketplace pages.*·.*sandboxed browser/);
+    expect(r.outline.at(-1)!.text).toMatch(/Nothing is published, bought, sent or merged/);
   });
   it("offers both CrewAI crews on the Oracle worker with no decision gates", () => {
     for (const t of ["PRODUCT-INTEL-001", "OPS-CREW-001"]) {
