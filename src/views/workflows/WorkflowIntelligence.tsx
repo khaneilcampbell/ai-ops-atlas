@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ExternalLink } from "../../components/bits";
 import { Icon } from "../../components/Icon";
 import { relative } from "../../lib/time";
@@ -33,6 +33,10 @@ import { scopeOutputs } from "../../outputs/validate";
 import { OutputStudio, useStableOutputs } from "./OutputStudio";
 import { WorkflowDesigner } from "./WorkflowDesigner";
 import type { HandoffRecord } from "../../execution/types";
+import { MISSION_STATE_LABEL, type MissionView } from "../../missions/types";
+import { useMissionDetail, useMissions } from "../../missions/client";
+import { MissionOutcomeCard } from "../missions/MissionOutcomeCard";
+import { focusMission } from "../missions/overviewFolds";
 import "../../styles/workflows.css";
 
 // Workflow Intelligence: pick a goal, see the agents and dependencies it needs, step through a
@@ -65,6 +69,12 @@ export function WorkflowIntelligenceView() {
   const [focus] = useState(takeWorkflowRunFocus);
   // Run: simulate or follow live runs. Design: edit a draft of the goal's workflow (WorkflowDesigner).
   const [screen, setScreen] = useState<"run" | "design">("run");
+  // ATLAS-UX-DEL-001 (design A, Khaneil 2026-12-26): organizational missions join the picker; picking one shows
+  // its outcome (MissionOutcomeCard, the same card Mission Control shows) instead of a workflow run.
+  const { data: missionsData } = useMissions();
+  const missions = missionsData.state === "ready" ? missionsData.value.missions : [];
+  const [missionId, setMissionId] = useState<string | null>(null);
+  const mission = missionId ? missions.find((m) => m.id === missionId) : undefined;
   const [goalId, setGoalId] = useState(focus && GOALS.some((g) => g.id === focus.goalId) ? focus.goalId : GOALS[0].id);
   const goal = GOALS.find((g) => g.id === goalId) ?? GOALS[0];
   const incident = incidentOf(ops, goal.id);
@@ -159,13 +169,39 @@ export function WorkflowIntelligenceView() {
 
   const goalPicker = (
     <label className="field wf-goal-pick">
-      <span className="muted">Goal</span>
-      <select value={goal.id} onChange={(e) => (setGoalId(e.target.value), setStep(0), setRunId(null))}>
-        {GOALS.map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.name}
-          </option>
-        ))}
+      <span className="muted">Goal or mission</span>
+      <select
+        value={mission ? `mission:${mission.id}` : goal.id}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v.startsWith("mission:")) {
+            setMissionId(v.slice("mission:".length));
+            setScreen("run");
+          } else {
+            setMissionId(null);
+            setGoalId(v);
+            setStep(0);
+            setRunId(null);
+          }
+        }}
+      >
+        <optgroup label="Goals">
+          {GOALS.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </optgroup>
+        {missions.length > 0 && (
+          <optgroup label="Missions">
+            {missions.map((m) => (
+              <option key={m.id} value={`mission:${m.id}`}>
+                {m.code} · {m.title} ({MISSION_STATE_LABEL[m.state]}
+                {m.mode === "dry_run" ? ", dry run" : ""})
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
     </label>
   );
@@ -176,13 +212,13 @@ export function WorkflowIntelligenceView() {
         <div className="grow">
           <div className="eyebrow">Mission Control</div>
           <h1>Workflow Intelligence</h1>
-          <p className="lede">Pick a goal, see who does each step and what it depends on, then preview it or follow a live run from the Task Center.</p>
+          <p className="lede">Pick a goal, see who does each step and what it depends on, then preview it or follow a live run from the Task Center. Pick a mission to see its result.</p>
         </div>
         <div className="seg-ctl wf-screen" role="tablist" aria-label="Workflow mode">
           <button role="tab" aria-selected={screen === "run"} className={screen === "run" ? "on" : ""} onClick={() => setScreen("run")}>
             <Icon name="play" size={13} /> Run
           </button>
-          <button role="tab" aria-selected={screen === "design"} className={screen === "design" ? "on" : ""} onClick={() => setScreen("design")}>
+          <button role="tab" aria-selected={screen === "design"} className={screen === "design" ? "on" : ""} onClick={() => (setScreen("design"), setMissionId(null))}>
             <Icon name="flow" size={13} /> Design
           </button>
         </div>
@@ -191,7 +227,9 @@ export function WorkflowIntelligenceView() {
         </button>
       </div>
 
-      {screen === "design" ? (
+      {mission && screen === "run" ? (
+        <MissionPanel m={mission} goalPicker={goalPicker} onOpen={() => (setView("overview"), focusMission(mission.id))} />
+      ) : screen === "design" ? (
         <WorkflowDesigner key={goal.definitionId} goal={goal} template={DEFINITIONS[goal.definitionId]} catalog={catalog} goalPicker={goalPicker} />
       ) : (
       <>
@@ -663,5 +701,24 @@ function Inspector({ node, def, r, status, task, runError, allTasks, events, nam
         <p className="muted small">{mode === "simulation" ? "Nothing yet at this step." : `No events for ${names(node.id)} yet.`}</p>
       )}
     </div>
+  );
+}
+
+/** A mission picked in Workflow Intelligence: its outcome first, the full mission one click away in Mission Control. */
+function MissionPanel({ m, goalPicker, onOpen }: { m: MissionView; goalPicker: ReactNode; onOpen: () => void }) {
+  const detail = useMissionDetail(m.id, m.updatedAt);
+  return (
+    <section className="card wf-goal wf-mission" aria-label="Mission">
+      <div className="wf-goal-main">
+        {goalPicker}
+        <h2 className="wf-goal-name">
+          {m.code} · {m.title}
+        </h2>
+        <MissionOutcomeCard id={m.id} version={m.updatedAt} detail={detail} />
+        <button className="btn small" onClick={onOpen}>
+          Open the full mission in Mission Control
+        </button>
+      </div>
+    </section>
   );
 }

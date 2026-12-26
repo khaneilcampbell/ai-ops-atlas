@@ -92,6 +92,8 @@ for (const width of [1512, 390]) {
     const mission = card.locator(".exec-goal").filter({ hasText: "ATLAS-001" });
     await expect(mission).toContainText("Executive concept approval");
     if (!BEFORE) {
+      // Since ATLAS-UX-DEL-001 the receipt sits folded inside the Mission Outcome card as its proof.
+      await mission.locator("summary", { hasText: "Proof and verification" }).click();
       const receipt = mission.locator('section[aria-label="Mission receipt"]');
       await expect(receipt).toContainText("Outcome");
       await expect(receipt).toContainText("Not finished yet");
