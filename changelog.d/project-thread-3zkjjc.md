@@ -1,0 +1,1 @@
+- 2026-12-26 · The Oracle cloud worker now says which code it is running: each heartbeat carries the commit and time its image was built, so Atlas can prove a fix reached the cloud (shows after the next worker rebuild)
