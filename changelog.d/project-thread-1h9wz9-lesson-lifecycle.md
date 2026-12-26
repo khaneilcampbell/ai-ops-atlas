@@ -1,0 +1,1 @@
+- 2026-12-26 · A test now walks one real Grace lesson (EVAL-002 day 5) through Atlas memory: its source, being held when it reads like an instruction, duplicates refused, your review, approved use, revision and retirement. It also records one gap for your call: an agent's lesson that isn't marked private can be read by other agents in the same area before you review it (#PR)
