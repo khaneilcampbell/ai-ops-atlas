@@ -221,7 +221,8 @@ export const MISSION_LEAD_TOKENS = 700;
 /** Standing policies (human_approved, tagged "always") take at most this many trusted slots, after the relevant knowledge. */
 export const MISSION_POLICY_ITEMS = 2;
 /**
- * Lift for knowledge Khaneil linked to this mission when he approved it (tag mission:<code>,
+ * Lift for knowledge Khaneil linked to this mission or its objective when he approved it (tag
+ * mission:<code> or objective:<code>, counted once,
  * ATLAS-FEED-001 Phase 3). Below this task's own memory (6) and a retry's failure lesson (4), so it
  * reorders within what the task may already read and never outranks either.
  */
@@ -237,17 +238,17 @@ export const MISSION_LINK_BONUS = 3;
  * this mission on approval (mission:<code> tag) gets MISSION_LINK_BONUS. Rows come already limited
  * by memoryVisibility, so ranking never widens access.
  */
-export function rankForMission(all: readonly MemoryRow[], task: { title: string; objective: string; work: string; planKey: string; attempt: number; missionCode?: string }, now: number) {
+export function rankForMission(all: readonly MemoryRow[], task: { title: string; objective: string; work: string; planKey: string; attempt: number; missionCode?: string; objectiveCode?: string | null }, now: number) {
   const rows = usableMemory(all);
   const question = `${task.title} ${task.objective} ${task.work.replace(/[._]/g, " ")}`;
   const always = (m: MemoryRow) => m.category === "human_approved" && m.tags.includes("always");
   const taskKey = `mission.${task.planKey}`;
   const ranked = rankByQuestion(question, rows);
-  const linkTag = task.missionCode ? `mission:${task.missionCode}` : null;
+  const linkTags = [task.missionCode ? `mission:${task.missionCode}` : null, task.objectiveCode ? `objective:${task.objectiveCode}` : null].filter((t): t is string => !!t);
   const bonus = (m: MemoryRow) =>
     (m.task_key === taskKey ? 6 : 0) +
     (task.attempt > 1 && m.kind === "lesson" && m.error_class === "mission.task_failed" ? 4 : 0) +
-    (linkTag && m.tags.includes(linkTag) ? MISSION_LINK_BONUS : 0);
+    (linkTags.some((t) => m.tags.includes(t)) ? MISSION_LINK_BONUS : 0);
   const seen = new Set(ranked.map((x) => x.m.id));
   const keyed = rows.filter((m) => !seen.has(m.id) && bonus(m) > 0).map((m) => ({ m, score: 0, coverage: 0, matched: [] as string[] }));
   const ordered = [...ranked, ...keyed].map((x) => ({ m: x.m, final: x.score + bonus(x.m) })).sort((a, b) => b.final - a.final || a.m.id.localeCompare(b.m.id)).map((x) => x.m);
@@ -316,7 +317,7 @@ export function missionMemoryActor(agentId: string, classification: MissionClass
  */
 export async function memoryForMission(
   db: Db,
-  task: { missionId: string; missionCode: string; planKey: string; title: string; work: string; agentId: string; attempt: number; objective: string; classification?: MissionClassification },
+  task: { missionId: string; missionCode: string; planKey: string; title: string; work: string; agentId: string; attempt: number; objective: string; classification?: MissionClassification; goalId?: string | null },
 ): Promise<MissionMemory | null> {
   try {
     const actor = missionMemoryActor(task.agentId, task.classification);
@@ -327,7 +328,9 @@ export async function memoryForMission(
     const rows = (await db.query(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE ${visible} ORDER BY m.updated_at DESC LIMIT 300`, params)).map(rowOf);
     if (!rows.length) return null;
     const now = Date.now();
-    const { trusted, leads, evidence, evidenceReasons } = rankForMission(rows, task, now);
+    // The mission's objective code, for knowledge linked to the objective rather than the mission.
+    const objectiveCode = task.goalId ? ((await db.query<{ code: string | null }>("SELECT code FROM atlas.goals WHERE id = $1", [task.goalId]))[0]?.code ?? null) : null;
+    const { trusted, leads, evidence, evidenceReasons } = rankForMission(rows, { ...task, objectiveCode }, now);
     const ids = [...trusted, ...leads].map((i) => i.id);
     if (!ids.length) return null;
     await db.query("INSERT INTO atlas.memory_events (action, actor, agent_id, task_key, memory_ids, note) VALUES ('search', 'mission-coordinator', $1, $2, $3, $4)", [

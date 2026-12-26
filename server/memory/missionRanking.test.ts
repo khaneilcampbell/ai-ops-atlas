@@ -59,6 +59,14 @@ describe("rankForMission", () => {
     expect(after.rankedIds).toEqual([strong.id, linked.id, other.id]);
   });
 
+  it("lifts knowledge linked to the mission's objective, once even when linked both ways", () => {
+    const both = row({ title: "Etsy fee check", content: "Etsy listing fees noted for the shop.", tags: ["mission:ATLAS-008", "objective:BJR-001"] });
+    const goal = row({ title: "Etsy fee check", content: "Etsy listing fees noted for the shop.", tags: ["objective:BJR-001"] });
+    const plain = row({ title: "Etsy fee check", content: "Etsy listing fees noted for the shop." });
+    const got = rankForMission([plain, goal, both], { ...task, missionCode: "ATLAS-008", objectiveCode: "BJR-001" }, NOW);
+    expect(got.rankedIds).toEqual([both.id, goal.id, plain.id]); // equal lift, so id order
+  });
+
   it("hands over linked knowledge with no shared words, below the task's own memory", () => {
     const linked = row({ title: "Pinterest saves", content: "Post new listings on Tuesdays.", tags: ["mission:ATLAS-008"] });
     const own = row({ title: "Earlier note", content: "Check the help center copy.", task_key: "mission.etsy-fees" });

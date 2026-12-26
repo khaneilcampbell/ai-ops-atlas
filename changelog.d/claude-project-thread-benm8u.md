@@ -1,2 +1,2 @@
 - 2026-12-26 · Knowledge review's import is now Add knowledge: drop or choose documents, spreadsheets, decks, PDFs or conversation exports, or paste text with its link; see what was kept, hidden or left out; link a batch to a mission or objective and pick who may read it before you approve. Library reports get a Send to knowledge review button. (#850)
-- 2026-12-26 · When a mission runs, its agents now see the knowledge you linked to that mission first. They still only see what you approved for them. (#850)
+- 2026-12-26 · When a mission runs, its agents now see the knowledge you linked to that mission or its objective first. They still only see what you approved for them. (#850)

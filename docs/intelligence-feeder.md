@@ -30,5 +30,5 @@ more than before. The RAG eval (`server/memory/ragEval`, 56 + 82 questions) is u
 carries no mission tags, and recall, evidence labels and 0 unauthorized all match. Tests:
 `server/memory/missionRanking.test.ts`.
 
-Objective links (`objective:<code>`) are stored and shown but not ranked: a mission task does not
-carry its objective code yet.
+Knowledge linked to the mission's objective (`objective:<code>`, read from the mission's goal) gets
+the same lift, counted once when a row is linked both ways.
