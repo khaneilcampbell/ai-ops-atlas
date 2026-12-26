@@ -4,12 +4,13 @@ import { useAtlas } from "../../state";
 import { useTasks } from "../../tasks/store";
 import { useRuns } from "../../workflows/runs";
 import { focusWorkflowRun } from "../../workflows/selection";
-import { addEvidence, confirmGoal, draftGoal, GOAL_TEMPLATES, goalProgress, linkRun, METRIC_INFO, metricValue, type GoalProgress } from "../../business/goals";
+import { addEvidence, confirmGoal, goalProgress, linkRun, METRIC_INFO, type GoalProgress } from "../../business/goals";
 import { businessStore } from "../../business/store";
+import { requestNewObjective } from "../strategy/openPage";
 import { money } from "../../business/revenue";
-import { GOAL_DOMAINS, GOAL_METRICS, type BusinessData, type BusinessGoal, type EvidenceRef, type GoalDomain, type GoalMetric } from "../../business/types";
+import type { BusinessData, BusinessGoal, EvidenceRef } from "../../business/types";
 import type { BusinessFilter, Overview } from "../../business/dashboard";
-import { DOMAIN_LABEL, Empty, ErrorLine, Field, ME, nowIso, Panel, pct, ProvChip, today } from "./parts";
+import { DOMAIN_LABEL, Empty, ErrorLine, ME, nowIso, Panel, pct, ProvChip } from "./parts";
 
 const VERDICT: Record<GoalProgress["verdict"], { label: string; cls: string }> = {
   achieved: { label: "Achieved", cls: "done" },
@@ -51,94 +52,33 @@ export function GoalBars({ goal, p, compact = false, onOpen }: { goal: BusinessG
   );
 }
 
-export function GoalsTab({ o, data, filter, agentName }: { o: Overview; data: BusinessData; filter: BusinessFilter; agentName: (id: string) => string }) {
-  const [form, setForm] = useState(false);
+export function GoalsTab({ o, data, agentName }: { o: Overview; data: BusinessData; filter: BusinessFilter; agentName: (id: string) => string }) {
   const [open, setOpen] = useState<string | null>(null);
+  const { setView } = useAtlas();
   const goal = data.goals.find((g) => g.id === open);
+  // One goal list (2026-12-26): new business goals are Compass objectives in the Business area, stored
+  // in the database with an LS code, so Today, Missions and Compass all see the same one. Goals
+  // already saved on this device still show and update here.
+  const newGoal = () => {
+    requestNewObjective("business");
+    setView("life-strategy");
+  };
   return (
     <>
       <div className="biz-actions-row">
-        <p className="muted small">A goal is achieved only when its business metric reaches the target in real records and you confirm it with evidence. Finished workflows show as work done, never as the result.</p>
-        <button className="btn primary" onClick={() => setForm(true)}><Icon name="plus" size={14} /> New goal</button>
+        <p className="muted small">A goal is achieved only when its business metric reaches the target in real records and you confirm it with evidence. Finished workflows show as work done, never as the result. New goals are created as Compass objectives in the Business area.</p>
+        <button className="btn primary" onClick={newGoal}><Icon name="plus" size={14} /> New goal</button>
       </div>
       {o.goals.length ? (
         <div className="card card-pad biz-goal-list">{o.goals.map(({ goal: g, progress }) => <GoalBars key={g.id} goal={g} p={progress} onOpen={() => setOpen(g.id)} />)}</div>
       ) : (
-        <Empty title="No goals yet"><p className="muted">Start from one of the suggested goals (first product launched, first paying customer, more qualified leads, faster replies, lower AI cost per task) or write your own.</p></Empty>
+        <Empty title="No goals saved on this device">
+          <p className="muted">Your business goals live in Compass with your other objectives.</p>
+          <button className="text-btn" onClick={newGoal}>Create one in Compass</button>
+        </Empty>
       )}
-      {form && <GoalForm data={data} filter={filter} onClose={() => setForm(false)} />}
       {goal && <GoalDetail goal={goal} data={data} agentName={agentName} onClose={() => setOpen(null)} />}
     </>
-  );
-}
-
-function GoalForm({ data, filter, onClose }: { data: BusinessData; filter: BusinessFilter; onClose: () => void }) {
-  const tasks = useTasks();
-  const runs = useRuns();
-  const { catalog } = useAtlas();
-  const [title, setTitle] = useState("");
-  const [domain, setDomain] = useState<GoalDomain>("revenue");
-  const [outcome, setOutcome] = useState("");
-  const [metric, setMetric] = useState<GoalMetric>("net_revenue");
-  const [currency, setCurrency] = useState("USD");
-  const [baseline, setBaseline] = useState("0");
-  const [target, setTarget] = useState("");
-  const [start, setStart] = useState(today());
-  const [due, setDue] = useState("");
-  const [agents, setAgents] = useState<string[]>([]);
-  const [approval, setApproval] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const testMode = filter.provenance === "test";
-
-  const current = (m: GoalMetric, cur = currency) => metricValue({ metric: m, startDate: "0000-01-01", targetDate: today(), currency: cur }, { data, tasks, runs });
-  const pick = (i: number) => {
-    const t = GOAL_TEMPLATES[i];
-    setTitle(t.title); setDomain(t.domain); setOutcome(t.targetOutcome); setMetric(t.metric); setTarget(String(t.target));
-    const c = current(t.metric);
-    setBaseline(c === null ? "" : String(t.metric === "net_revenue" ? c / 100 : c));
-  };
-  const submit = () => {
-    const isMoney = METRIC_INFO[metric].unit === "money";
-    const b = Number(baseline), t = Number(target);
-    const r = draftGoal({ title, domain, targetOutcome: outcome, metric, currency: currency.toUpperCase(), baseline: isMoney ? Math.round(b * 100) : b, target: isMoney ? Math.round(t * 100) : t, startDate: start, targetDate: due, agentIds: agents, requiresApproval: approval, provenance: testMode ? "test" : "real" }, ME, nowIso());
-    if (!r.ok) return setError(r.error);
-    const s = businessStore().create("goals", r.value);
-    if (!s.ok) return setError(s.error);
-    onClose();
-  };
-  return (
-    <Panel title="New business goal" onClose={onClose}>
-      <Field label="Start from a suggestion">
-        <select defaultValue="" onChange={(e) => e.target.value !== "" && pick(Number(e.target.value))}>
-          <option value="">Choose…</option>
-          {GOAL_TEMPLATES.map((t, i) => <option key={t.title} value={i}>{t.title}</option>)}
-        </select>
-      </Field>
-      <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} /></Field>
-      <Field label="Target outcome"><input value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="What the business result looks like" /></Field>
-      <div className="task-row">
-        <Field label="Business area"><select value={domain} onChange={(e) => setDomain(e.target.value as GoalDomain)}>{GOAL_DOMAINS.map((d) => <option key={d} value={d}>{DOMAIN_LABEL[d]}</option>)}</select></Field>
-        <Field label="Measured by"><select value={metric} onChange={(e) => setMetric(e.target.value as GoalMetric)}>{GOAL_METRICS.map((m) => <option key={m} value={m}>{METRIC_INFO[m].label}</option>)}</select></Field>
-      </div>
-      <div className="task-row">
-        <Field label={`Baseline${METRIC_INFO[metric].unit === "money" ? ` (${currency})` : ""}`} hint="Filled from your records when there are any"><input inputMode="decimal" value={baseline} onChange={(e) => setBaseline(e.target.value)} /></Field>
-        <Field label="Target"><input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
-      </div>
-      {metric === "net_revenue" && <Field label="Currency"><input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} /></Field>}
-      <div className="task-row">
-        <Field label="Start date"><input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-        <Field label="Target date"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
-      </div>
-      <Field label="Assigned agents" hint="Hold Cmd to choose more than one">
-        <select multiple value={agents} onChange={(e) => setAgents([...e.target.selectedOptions].map((o) => o.value))} size={5}>
-          {catalog.agents.filter((a) => a.status !== "retired").map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-      </Field>
-      <label className="task-check"><input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> Needs evidence and my confirmation before it counts as achieved</label>
-      {testMode && <p className="muted small">This goal will be test data.</p>}
-      <ErrorLine error={error} />
-      <div className="task-actions"><button className="btn primary" onClick={submit}>Save goal</button><button className="btn" onClick={onClose}>Cancel</button></div>
-    </Panel>
   );
 }
 

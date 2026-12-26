@@ -3,7 +3,7 @@ import { catalog } from "../catalog";
 import { EMPTY_DATA } from "../business/types";
 import { kpiCards } from "./dashboard";
 import { LIFE_STRATEGY_SEEDS, seedByCode } from "./seeds";
-import { confirmedGoalRow, measurementsOf, objectiveChoices, objectiveCodeOf, parseConfirm, parseMeasurement, parseStatus, statusProblem, strategySeed, withStoredGoals, type StoredGoalRow } from "./stored";
+import { confirmedGoalRow, createdSeed, domainSensitivity, measurementsOf, nextObjectiveCode, parseCreate, seedFromRow, objectiveChoices, objectiveCodeOf, parseConfirm, parseMeasurement, parseStatus, statusProblem, strategySeed, withStoredGoals, type StoredGoalRow } from "./stored";
 
 const TODAY = "2026-12-05";
 const ID = "0b8f8a6e-6a51-4c1e-9d43-2f7c9e3b1a10";
@@ -87,5 +87,43 @@ describe("task objective picker", () => {
     expect(objectiveChoices(LIFE_STRATEGY_SEEDS)).toHaveLength(10);
     expect(objectiveCodeOf("LS-004 · Explore a monthly business revenue milestone")).toBe("LS-004");
     expect(objectiveCodeOf("Ship it")).toBeNull();
+  });
+});
+
+describe("creating an objective in Compass", () => {
+  const base = { domain: "career", title: "Publish three case studies", progressMethod: "verified_measurement", metricUnit: "count", targetValue: 3 };
+  it("accepts a measured objective and fills in the defaults", () => {
+    const r = parseCreate(base, TODAY);
+    expect(r).toEqual({ ok: true, value: { domain: "career", title: "Publish three case studies", description: null, priority: "medium", progressMethod: "verified_measurement", metricUnit: "count", targetValue: 3, baselineValue: null, targetDate: null, budgetUsd: null } });
+    expect(parseCreate({ domain: "impact", title: "Mentor two people", progressMethod: "owner_confirmation", priority: "low" }, TODAY).ok).toBe(true);
+  });
+  it("refuses fields Atlas decides, a missing target, numbers on an unmeasured goal and bad areas", () => {
+    for (const bad of [{ ...base, code: "LS-020" }, { ...base, ownerAgentId: "x" }, { ...base, sensitivity: "standard" }, { ...base, targetValue: null }, { ...base, metricUnit: null }, { ...base, metricUnit: "kg" }, { ...base, progressMethod: "milestones" }, { ...base, domain: "health" }, { ...base, title: "ab" }, { ...base, priority: "urgent" }, { ...base, targetDate: TODAY }, { ...base, budgetUsd: -1 }, { ...base, budgetUsd: 10_001 }, null, []])
+      expect(parseCreate(bad, TODAY).ok, JSON.stringify(bad)).toBe(false);
+  });
+  it("gives the next code after the drafts, the retired LS-011 and everything stored", () => {
+    expect(nextObjectiveCode([])).toBe("LS-012");
+    expect(nextObjectiveCode(["LS-012", "LS-014", "LSD-099", "BJR-500"])).toBe("LS-015");
+    expect(nextObjectiveCode(["LS-999"])).toBeNull();
+  });
+  it("names no agent and starts at the area's sensitivity", () => {
+    const r = parseCreate({ ...base, domain: "wellbeing", progressMethod: "milestones", metricUnit: undefined, targetValue: undefined }, TODAY);
+    if (!r.ok) throw new Error(r.error);
+    const s = createdSeed("LS-012", r.value);
+    expect(s).toMatchObject({ code: "LS-012", level: "annual", parent: "LSD-004", status: "active", ownerAgentId: null, dependsOn: [] });
+    expect(s.sensitivity).toBe(domainSensitivity("wellbeing"));
+    expect(s.sensitivity).not.toBe("standard");
+    expect(domainSensitivity("career")).toBe("standard");
+  });
+  it("shows a created objective under its area, and ignores rows that don't look like one", () => {
+    const made = row({ code: "LS-012", title: "My new goal", level: "annual", domain: "career", priority: "high", metric_unit: "count", progress_method: "verified_measurement", sensitivity: "standard", target_value: "3.00" });
+    const list = withStoredGoals(LIFE_STRATEGY_SEEDS, [made, row({ code: "LS-013", level: "domain", domain: "career", progress_method: "milestones" }), row({ code: "LS-014", level: "annual", domain: "space", progress_method: "milestones" }), row({ code: "LS-015", level: "annual", domain: "career", progress_method: "milestones", archived_at: "2026-12-20T00:00:00Z" })]);
+    const g = list.find((s) => s.code === "LS-012");
+    expect(g).toMatchObject({ title: "My new goal", domain: "career", priority: "high", metricUnit: "count", targetValue: 3, status: "active", id: ID });
+    expect(list.map((s) => s.code)).not.toEqual(expect.arrayContaining(["LS-013"]));
+    expect(list.some((s) => ["LS-013", "LS-014", "LS-015"].includes(s.code))).toBe(false);
+    expect(list.length).toBe(LIFE_STRATEGY_SEEDS.length + 1);
+    expect(seedFromRow(row({ code: "LS-004", level: "annual", domain: "business", progress_method: "milestones" }))).toBeNull(); // a draft stays a draft
+    expect(objectiveChoices(list)).toContain("LS-012 · My new goal");
   });
 });

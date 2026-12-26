@@ -1,0 +1,1 @@
+- 2026-12-26 · You can now create a new objective in Compass with the New objective button: pick its area, say how you will know it is done, and it is saved with the next LS code. New goal in Business > Goals opens the same form.
