@@ -153,7 +153,9 @@ function usageTotals(events: MissionDetail["events"]) {
 
 function isRecovery(e: MissionDetail["events"][number]): boolean {
   if (e.kind === "task.recovered" || e.kind === "owner.resumed" || e.kind === "owner.closed_partial") return true;
-  return e.kind === "task.state" && /^Retried\b/.test(e.detail ?? "");
+  // Khaneil's Retry ("Retried ...") and the engine's own retry after a failed or timed-out attempt
+  // ("Failed; retrying (attempt 1 of 3)"), which the receipt used to leave out (ATLAS-FACTORY-006).
+  return e.kind === "task.state" && /^(Retried\b|(Failed|Timed out); retrying\b)/.test(e.detail ?? "");
 }
 
 /** The latest verdict of each reviewer and lens, on the latest version of each deliverable. */

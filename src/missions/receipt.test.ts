@@ -165,13 +165,14 @@ describe("Mission Receipt", () => {
         ev("task.usage", JSON.stringify({ model_calls: 1, input_tokens: 3200, output_tokens: 900 }), "2026-12-20T10:01:00.000Z"),
         ev("task.usage", JSON.stringify({ model_calls: 1, input_tokens: 100 }), "2026-12-20T10:02:00.000Z"),
         ev("task.usage", "not json", "2026-12-20T10:02:00.000Z"),
+        ev("task.state", "Timed out; retrying (attempt 1 of 3)", "2026-12-20T10:01:10.000Z"),
         ev("task.state", "Retried by Khaneil", "2026-12-20T10:01:30.000Z"),
         ev("task.state", "Sent to n8n", "2026-12-20T10:01:40.000Z"),
       ]),
     );
     expect(r.impact).toMatchObject({ measured: true, summary: results.summary });
     expect(r.resources).toMatchObject({ budgetUsd: 1.5, spentUsd: 0.14, modelCalls: 2, inputTokens: 3300, outputTokens: 900, attempts: 2 });
-    expect(r.recoveries.map((x) => x.detail)).toEqual(["Retried by Khaneil"]);
+    expect(r.recoveries.map((x) => x.detail)).toEqual(["Timed out; retrying (attempt 1 of 3)", "Retried by Khaneil"]);
     expect(r.problems[0]).toMatchObject({ task: "market", error: "First send timed out" });
   });
 
