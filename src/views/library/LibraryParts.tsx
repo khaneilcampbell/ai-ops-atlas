@@ -12,7 +12,9 @@ import { categoryAccent } from "../../library/palette";
 import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
 import { markViewed, toggleFavorite, togglePin, updatePrefs, useLibraryPrefs } from "../../library/prefs";
 import { viewerFor } from "../../library/viewers";
-import { isTauri } from "../../lib/env";
+import { isHostedWeb, isTauri } from "../../lib/env";
+import { libraryIntakeRequest } from "../../library/toKnowledge";
+import { sendForReview } from "../../library/knowledgeReview";
 import {
   APPROVAL_LABEL,
   FORMAT_LABEL,
@@ -581,6 +583,25 @@ export function OutputDetailPane({
         <button type="button" className="lib-btn" disabled={!web || !intelligence || changing} onClick={() => act(() => archiveOutput(detail.id, !v.archivedAt), v.archivedAt ? "Back in the Library." : "Archived. Find it under Archive; nothing was deleted.")}>
           {v.archivedAt ? "Unarchive" : "Archive"}
         </button>
+        {(isHostedWeb() || isTauri()) && (
+          <button
+            type="button"
+            className="lib-btn"
+            disabled={changing}
+            title="Screens this version's summary on this device and adds it to Knowledge review. No agent reads it until you approve it there."
+            onClick={() =>
+              act(async () => {
+                const req = libraryIntakeRequest(detail.id, v);
+                if ("error" in req) throw new Error(req.error);
+                const r = await sendForReview(req.body, req.key);
+                if (!r.ok) throw new Error(r.message);
+                return { message: r.queued ? `${r.message} Approve it in Knowledge review.` : r.message };
+              }, "Sent to Knowledge review.")
+            }
+          >
+            Send to knowledge review
+          </button>
+        )}
       </div>
       <p id="lib-organize-note" className="lib-sub">
         {!web ? "Change these from the Atlas web page." : !intelligence ? "Category corrections and archiving turn on once the Library's database update (migration 0002) is applied." : "Corrections are kept with the output and recorded in its history."}

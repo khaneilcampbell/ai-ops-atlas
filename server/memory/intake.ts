@@ -97,7 +97,7 @@ export async function listIntake({ db, actor, url }: MemoryCtx): Promise<Answer>
   const status = url.searchParams.get("status");
   if (status && !["pending", "approved", "rejected"].includes(status)) return no(400, "status is pending, approved or rejected.");
   const rows = await db.query(
-    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at, m.retired_at,
+    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at, m.retired_at, m.tags AS memory_tags,
             coalesce((SELECT string_agg(ka.agent_id, ',' ORDER BY ka.agent_id) FROM atlas.knowledge_access ka WHERE ka.memory_id = c.memory_id), m.agent_id) AS agents
        FROM atlas.knowledge_candidates c LEFT JOIN atlas.memory_items m ON m.id = c.memory_id
       WHERE ($1::text IS NULL OR c.status = $1)
@@ -109,7 +109,12 @@ export async function listIntake({ db, actor, url }: MemoryCtx): Promise<Answer>
   );
   return ok({
     counts: { pending: Number(counts.pending), approved: Number(counts.approved), rejected: Number(counts.rejected) },
-    candidates: rows.map((r) => ({ ...r, agents: r.agents === ACCESS_LIST_AGENT || !r.agents ? [] : String(r.agents).split(",") })),
+    candidates: rows.map(({ memory_tags, ...r }) => ({
+      ...r,
+      agents: r.agents === ACCESS_LIST_AGENT || !r.agents ? [] : String(r.agents).split(","),
+      // The mission or objective approved knowledge is linked to (ATLAS-FEED-001), from its tags.
+      links: String(memory_tags ?? "").split(",").filter((t) => /^(mission|objective):/.test(t)),
+    })),
   });
 }
 
@@ -135,13 +140,22 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
   // Khaneil may correct what kind of truth it is, among the import kinds; only "my decision" makes it his.
   const epistemicFix = str(b.epistemic);
   if (epistemicFix && !IMPORT_EPISTEMIC.has(epistemicFix)) return no(400, "epistemic is historical, ai_recommendation or assumption (use asFounderDecision for your own decision).");
-  const missions = Array.isArray(b.missions) ? b.missions.map(str).filter((m) => /^[A-Z0-9][A-Z0-9-]{1,40}$/.test(m)).slice(0, 10) : [];
+  const missions = Array.isArray(b.missions) ? [...new Set(b.missions.map(str).filter((m) => /^[A-Z0-9][A-Z0-9-]{1,40}$/.test(m)))].slice(0, 10) : [];
+  const objectives = Array.isArray(b.objectives) ? [...new Set(b.objectives.map(str).filter((o) => /^[A-Z]{2,4}-[0-9]{3}$/.test(o)))].slice(0, 10) : [];
 
   return db.tx(async (tx) => {
     const [c] = await tx.query<Record<string, unknown>>("SELECT * FROM atlas.knowledge_candidates WHERE id = $1 FOR UPDATE", [id.toLowerCase()]);
     if (!c) return no(404, "No such candidate.");
     if (c.status !== "pending") return no(409, `Already ${String(c.status)}.`);
     const at = new Date().toISOString();
+    // A link names a real mission or objective (ATLAS-FEED-001): a typo never becomes a tag.
+    if (b.approve && (missions.length || objectives.length)) {
+      const missing = [
+        ...(await tx.query<{ x: string }>("SELECT x FROM unnest(string_to_array($1::text, ',')) x WHERE NOT EXISTS (SELECT 1 FROM atlas.missions WHERE code = x)", [missions.join(",")])).map((r) => r.x),
+        ...(await tx.query<{ y: string }>("SELECT y FROM unnest(string_to_array($1::text, ',')) y WHERE NOT EXISTS (SELECT 1 FROM atlas.goals WHERE code = y)", [objectives.join(",")])).map((r) => r.y),
+      ].join(", ");
+      if (missing) return no(400, `No mission or objective with code ${missing}.`);
+    }
     if (!b.approve) {
       await tx.query("UPDATE atlas.knowledge_candidates SET status = 'rejected', decided_by = $2, decided_at = now(), reason = $3 WHERE id = $1", [c.id, actor.name, reason]);
       await tx.query("INSERT INTO atlas.memory_events (action, actor, note) VALUES ('refused', $1, $2)", [actor.name, `knowledge intake: rejected candidate ${String(c.id)}`]);
@@ -157,7 +171,7 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
       department: "",
       authorizedAgents: [],
       missions,
-      objectives: [],
+      objectives,
       intelligence: String(c.passage),
       insights: [],
       evidence: [],

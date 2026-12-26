@@ -281,7 +281,7 @@ export function toMemoryRow(rec: KnowledgeRecord): { row: Record<string, unknown
       kind: rec.domain === "operational_lessons" ? "lesson" : rec.domain === "policies" ? "procedure" : "fact",
       title: clean(rec.subject, 160),
       content: clean(rec.intelligence, 2000),
-      tags: [`domain:${rec.domain}`, `epistemic:${rec.epistemic}`, `confidence:${rec.confidence.toFixed(2)}`, `intake:${rec.source.kind}`, ...rec.missions.map((m) => `mission:${m}`)].join(",").slice(0, 500),
+      tags: [`domain:${rec.domain}`, `epistemic:${rec.epistemic}`, `confidence:${rec.confidence.toFixed(2)}`, `intake:${rec.source.kind}`, ...rec.missions.map((m) => `mission:${m}`), ...rec.objectives.map((o) => `objective:${o}`)].join(",").slice(0, 500),
       area: DOMAIN_AREA[rec.domain],
       agent_id: rec.authorizedAgents.length === 1 ? rec.authorizedAgents[0] : ACCESS_LIST_AGENT,
       sensitivity: MEMORY_SENSITIVITY[rec.classification],

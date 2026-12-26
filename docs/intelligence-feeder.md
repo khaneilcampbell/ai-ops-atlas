@@ -1,0 +1,26 @@
+# Intelligence Feeder (ATLAS-FEED-001)
+
+Khaneil's brief of 2026-12-26: one simple way to feed Atlas knowledge, inside the Library's existing
+Knowledge review, not another dashboard. Phase 1 (read-only audit and mockups) found the review queue
+live since Dec 15 but unused (0 passages ever) because it read only ChatGPT or Claude
+conversations.json. Khaneil picked layout A, "One panel".
+
+## What Phase 2 adds (no new store, table, migration, model call or spend)
+
+| Part | Where | What |
+| --- | --- | --- |
+| Add knowledge | `src/views/library/KnowledgeReview.tsx` | The "Import an export" panel, widened: drop or choose up to 10 files, or paste text |
+| Formats | `src/intelligence/feedSources.ts`, `src/views/library/feedFile.ts` | conversations.json, .md .txt, .csv .xlsx, .docx, .pptx, .pdf with a text layer, pasted text. Read on the device with the Library's own readers (`officeFiles.ts`, pdf.js, `signatures.ts`); a file whose bytes don't match its name is refused |
+| Links | `pasteSource` | An https link in pasted text is kept as the source (`external_research`) and never opened; a link alone is refused |
+| Status | `planSource` | Each source shows ready passages, hidden details, what was left out (with reason) and what was set aside as instruction-like |
+| Mission or objective link | panel picker, `server/memory/intake.ts` decide | Approval stores `mission:<code>` / `objective:<code>` tags; the route refuses a code that isn't in `atlas.missions` / `atlas.goals` |
+| Readers for a batch | `src/library/knowledgeBatch.ts` (device only, `atlas:knowledge-batches`) | The readers and link Khaneil ticks travel to the waiting cards; nothing is pre-ticked; "Approve all from this batch" calls the same decide route per passage |
+| Library report | `LibraryParts.tsx` Organize | "Send to knowledge review" uses `src/library/toKnowledge.ts` (merged in #771, unwired until now) |
+
+Unchanged: the server screens every passage again; only ticked, screened passages are sent; no agent
+reads anything until Khaneil approves it, and then only the agents he named (`memoryVisibility`).
+
+## Next
+
+Mission retrieval does not yet favor knowledge linked to the running mission (`rankForMission` ignores
+the tags). Adding that needs the RAG eval to show no recall loss and 0 unauthorized.

@@ -250,6 +250,36 @@ describe("knowledge intake routes", () => {
     expect(await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" })).toBeNull();
   });
 
+  it("links approved knowledge to a real mission or objective by tag, and refuses a code that doesn't exist (ATLAS-FEED-001)", async () => {
+    // Only the code columns the check reads: the full mission and strategy migrations need more history.
+    await pg.exec("CREATE TABLE atlas.missions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text UNIQUE NOT NULL); ALTER TABLE atlas.goals ADD COLUMN IF NOT EXISTS code text UNIQUE");
+    await pg.exec("INSERT INTO atlas.missions (code) VALUES ('ATLAS-008')");
+    await db.query("INSERT INTO atlas.goals (code, title, area, origin, created_by, updated_by) VALUES ('BJR-001', 'Synthetic objective', 'business', 'owner', 'test', 'test')");
+
+    const typo = await queueOne();
+    const bad = await owner("POST", `memory/intake/${typo}/decide`, { approve: true, subject: "Price", missions: ["ATLAS-999"], objectives: ["BJR-001"] });
+    expect(bad.status).toBe(400);
+    expect(bad.json.message).toContain("ATLAS-999");
+    expect((await owner("GET", "memory/intake?status=pending")).json.counts.pending).toBe(1);
+
+    const ok = await owner("POST", `memory/intake/${typo}/decide`, { approve: true, subject: "Price", missions: ["ATLAS-008"], objectives: ["BJR-001"], agents: ["market-research"] });
+    expect(ok.status).toBe(201);
+    const [m] = await db.query<J>("SELECT tags FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
+    expect(String(m.tags).split(",")).toEqual(expect.arrayContaining(["mission:ATLAS-008", "objective:BJR-001"]));
+    const [row] = (await owner("GET", "memory/intake?status=approved")).json.candidates;
+    expect(row.links).toEqual(["mission:ATLAS-008", "objective:BJR-001"]);
+    expect(row).not.toHaveProperty("memory_tags");
+  });
+
+  it("takes a document or pasted text with an https source link, never http (ATLAS-FEED-001)", async () => {
+    const doc = await owner("POST", "memory/intake", { source: { kind: "external_research", ref: "Pasted text, Dec 26", url: "https://www.etsy.com/legal/fees", capturedAt: "2026-12-26T12:00:00Z" }, candidates: [{ text: "Etsy fees for the Benjaire shop: listing $0.20, transaction 6.5%.", epistemic: "historical" }] });
+    expect(doc.status).toBe(201);
+    const [c] = await db.query<J>("SELECT source_kind, source_url FROM atlas.knowledge_candidates WHERE id = $1", [doc.json.queued[0]]);
+    expect(c).toMatchObject({ source_kind: "external_research", source_url: "https://www.etsy.com/legal/fees" });
+    const http = await owner("POST", "memory/intake", { source: { kind: "document", ref: "x", url: "http://example.com", capturedAt: "2026-12-26T12:00:00Z" }, candidates: [{ text: PRICE, epistemic: "historical" }] });
+    expect(http.status).toBe(400);
+  });
+
   it("answers 503 before the migration is applied", async () => {
     await pg.exec(MIG("0020_knowledge_intake.down.sql"));
     expect((await submit([{ text: PRICE, epistemic: "historical" }])).status).toBe(503);
