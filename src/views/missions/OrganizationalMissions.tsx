@@ -8,7 +8,7 @@ import { MissionTruth } from "../../components/MissionTruth";
 import { useDecisions } from "../../decisions/client";
 import { missionRelated } from "../../commandCenter/related";
 import { RelatedStrip } from "./RelatedStrip";
-import { MissionReceiptCard } from "./MissionReceiptCard";
+import { MissionOutcomeCard } from "./MissionOutcomeCard";
 import { activeGoalChoices, goalLabel, noGoalFrom, pickedGoalLink } from "../../strategy/goalLink";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
@@ -438,8 +438,9 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
   return (
     <div className="exec-goal-body">
       <RelatedStrip chips={related} label={`${m.code} related records`} />
-      {/* Mission Receipt first (design A, Khaneil 2026-12-22): is it proven, what proves it, what it cost. */}
-      <MissionReceiptCard id={m.id} version={m.updatedAt} />
+      {/* Mission Outcome first (design A, Khaneil 2026-12-26): what was asked, done, filed, proven, and what's next.
+          The Mission Receipt (design A, 2026-12-22) is folded inside it as the proof. */}
+      <MissionOutcomeCard id={m.id} version={m.updatedAt} detail={detail} />
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
       {m.results && (

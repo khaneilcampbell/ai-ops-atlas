@@ -4,6 +4,9 @@
 .wf-page { --wf-teal: #4fb3a5; --wf-teal-soft: rgba(79, 179, 165, 0.16); max-width: 1440px; }
 
 .wf-goal { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: var(--space-10); padding: var(--space-8) var(--space-10); margin-bottom: var(--space-8); }
+.wf-goal.wf-mission { grid-template-columns: minmax(0, 1fr); }
+.wf-mission .outcome-card { margin-top: var(--space-6); }
+.wf-mission .wf-goal-pick select { max-width: 100%; }
 .wf-goal-pick select { max-width: 320px; }
 .wf-goal-name { margin: var(--space-6) 0 var(--space-4); font-family: var(--serif); font-size: var(--text-4xl); font-weight: 500; color: var(--ink); }
 .wf-goal-facts { display: grid; gap: var(--space-4); margin: 0; }
