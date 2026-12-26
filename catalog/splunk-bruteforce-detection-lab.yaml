@@ -303,7 +303,7 @@ agents:
         risk: low
         audit_log: n8n executions and the sheet's Run Log tab
       cost:
-        budget: One Claude triage step a day, capped at $0.01 a run on the $10-a-month benjaire-flow key
+        budget: One Claude triage step a day, capped at $0.01 a run on the $25-a-month benjaire-flow key
       docs:
         technical: docs/output-library.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/splunk-bruteforce-detection-lab.md#atlas-security-sheet

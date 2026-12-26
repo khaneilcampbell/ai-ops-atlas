@@ -109,12 +109,12 @@ export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
   // fallback and the independent second opinion in validation runs. Set the "Atlas agents" project hard
   // limit to $5 on OpenAI's console; Atlas stops at $4.
   openai: { platformLimitUsd: 5, atlasStopUsd: 4, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
-  // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $10 a month since
-  // Khaneil's pick on 2026-12-26, was $5), which
+  // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $25 a month, read from the
+  // Claude Console on 2026-12-26; Atlas had $5 on record), which
   // also pays for Flow intake and the four Claude steps. Khaneil, 2026-12-09 (Claude only for paid agent work): the gateway keeps
   // its Claude calls to $2.50 of it.
   // Khaneil replaced that key on 2026-12-26 (the old one expired 2026-12-28).
-  anthropic: { platformLimitUsd: 10, atlasStopUsd: 2.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
+  anthropic: { platformLimitUsd: 25, atlasStopUsd: 2.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
   // INTEL-001 (Khaneil, 2026-12-18): $0. Free-tier Google AI Studio project only, no billing account.
   // The site holds the key and calls Gemini itself (server/intelligence/gemini.ts); n8n never does.
   gemini: { platformLimitUsd: 0, atlasStopUsd: 0, where: { label: "Google AI Studio rate limits", url: "https://aistudio.google.com/rate-limit" }, enableVar: "INTELLIGENCE_GEMINI" },
