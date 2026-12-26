@@ -11,7 +11,7 @@
 //
 // This module only builds the briefing; the screen that shows it is chosen from mockups first.
 
-import { MISSION_STATE_LABEL, type MissionView } from "../missions/types";
+import { MISSION_STATE_LABEL, missionStateLabel, type MissionView } from "../missions/types";
 import { blockedWork, buildToday, type Source, type TodayInputs, type TodayTarget } from "./today";
 import { needsYouList, type NeedsItem } from "./needsYouList";
 
@@ -131,7 +131,7 @@ export function parseSiteBrief(body: unknown): SiteBrief | null {
 }
 
 function missionChange(m: MissionView): { title: string; truth: Truth; at: string } | null {
-  if (m.state === "COMPLETED") return { title: "Completed", truth: "incomplete", at: m.completedAt ?? m.updatedAt };
+  if (m.state === "COMPLETED") return { title: missionStateLabel(m.state, m.mode), truth: "incomplete", at: m.completedAt ?? m.updatedAt };
   if (m.state === "FAILED" || m.state === "BLOCKED" || m.state === "PAUSED" || m.state === "CANCELLED") return { title: MISSION_STATE_LABEL[m.state], truth: "recorded", at: m.updatedAt };
   return { title: `Now ${MISSION_STATE_LABEL[m.state].toLowerCase()}`, truth: "recorded", at: m.updatedAt };
 }

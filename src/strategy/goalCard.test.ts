@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { goalCard, missionLine, type CardMission } from "./goalCard";
+import { missionStateLabel } from "../missions/types";
 import { requestGoalMission, takeGoalMission } from "../missions/readyMadeRequest";
 
 const m = (o: Partial<CardMission>): CardMission => ({
@@ -14,6 +15,18 @@ describe("Compass goal card (UX-003A design A)", () => {
     expect(missionLine(done, { state: "ready", outcome: "unverified", reason: "2 deliverables unverified" })).toMatchObject({ word: "Completed", detail: "not verified: 2 deliverables unverified" });
     expect(missionLine(done, { state: "error" }).detail).toContain("receipt not read");
     expect(missionLine(done).word).toBe("Completed");
+  });
+
+  it("calls an accepted dry run 'Dry run finished', never Completed or a success (ATLAS-017)", () => {
+    const dry = m({ state: "COMPLETED", mode: "dry_run" });
+    expect(missionLine(dry, { state: "ready", outcome: "successful", reason: null })).toMatchObject({ word: "Dry run finished", detail: "nothing real ran" });
+    expect(missionLine(dry).word).toBe("Dry run finished");
+    expect(missionStateLabel("COMPLETED", "dry_run")).toBe("Dry run finished");
+    expect(missionStateLabel("COMPLETED", "live")).toBe("Completed");
+    expect(missionStateLabel("RUNNING", "dry_run")).toBe("Running");
+    // A dry run counts neither as proven nor as completed on the goal card.
+    const card = goalCard("g1", [dry]);
+    expect(card.proven.headline).toBe("Nothing proven yet");
   });
 
   it("uses the operating words for every state", () => {
