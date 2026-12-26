@@ -247,7 +247,7 @@ const DOC_AUDIT: JsonSchema = {
   type: "object", additionalProperties: false, required: ["entries"],
   properties: {
     entries: {
-      type: "array", minItems: 1, maxItems: 40,
+      type: "array", minItems: 1, maxItems: 12,
       items: {
         type: "object", additionalProperties: false, required: ["requirement", "doc_quote", "status"],
         properties: {

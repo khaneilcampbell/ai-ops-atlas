@@ -1,0 +1,1 @@
+- 2026-12-26 · Eleanor's document audit answer form is now small enough for the free model to accept (her first practice run was refused before she could answer) (#PR)

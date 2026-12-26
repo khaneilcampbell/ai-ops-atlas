@@ -112,6 +112,22 @@ describe("requests", () => {
     expect(GEMINI_PILOT["documentation-lead"].requestsPerDay).toBe(6);
   });
 
+  it("keeps every schema small enough for Google to serve (EVAL-003 live run, Dec 26)", () => {
+    // doc_audit with maxItems 40 and 4 optional fields per entry was refused by Google live:
+    // "The specified schema produces a constraint that has too many states for serving."
+    // Every schema that has answered live caps its arrays at 13 or fewer.
+    const caps: Array<[string, number]> = [];
+    const walk = (name: string, x: unknown) => {
+      if (!x || typeof x !== "object") return;
+      const o = x as Record<string, unknown>;
+      if (o.type === "array") caps.push([name, typeof o.maxItems === "number" ? o.maxItems : Infinity]);
+      for (const v of Object.values(o)) walk(name, v);
+    };
+    for (const [name, schema] of Object.entries(GEMINI_SCHEMAS)) walk(name, schema);
+    expect(caps.filter(([, n]) => n > 13)).toEqual([]);
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: Array.from({ length: 13 }, (_, k) => ({ requirement: `R${k + 1}`, doc_quote: "x x x x", status: "unverifiable" })) }).length).toBe(1);
+  });
+
   it("finds Pacific midnight across daylight saving", () => {
     expect(new Date(pacificDayStart(NOW)).toISOString()).toBe("2026-12-18T08:00:00.000Z");
     expect(new Date(pacificDayStart(Date.parse("2026-07-01T05:00:00Z"))).toISOString()).toBe("2026-06-30T07:00:00.000Z");
