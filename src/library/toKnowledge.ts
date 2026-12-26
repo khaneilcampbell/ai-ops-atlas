@@ -19,7 +19,7 @@ export function parseLibraryRef(sourceRef: string): { outputId: string; version:
 }
 
 export interface LibraryIntakeRequest {
-  body: { source: { kind: "agent_report"; ref: string; url: string | null; capturedAt: string }; candidates: { text: string; domain: string; epistemic: string; masked: number; note: string }[] };
+  body: { source: { kind: "agent_report"; ref: string; url: string | null; capturedAt: string }; candidates: { text: string; domain: string; epistemic: string; masked: number; note: string }[]; hold?: boolean };
   /** Idempotency key: the same version is sent once. */
   key: string;
   plan: IntakePlan;
@@ -45,6 +45,8 @@ export function libraryIntakeRequest(outputId: string, v: OutputVersion): Librar
     body: {
       source: { kind: "agent_report", ref, url, capturedAt: v.producedAt },
       candidates: plan.candidates.map((c) => ({ text: c.text, domain: c.domain, epistemic: c.epistemic, masked: c.masked, note: [`From ${v.title} v${v.version} (${by})`, c.note].filter(Boolean).join(". ").slice(0, 300) })),
+      // A confidential report waits for Khaneil instead of reaching every agent on arrival.
+      ...(v.confidentiality === "confidential" ? { hold: true } : {}),
     },
     key: `library-intake-${outputId}-v${v.version}`,
     plan,

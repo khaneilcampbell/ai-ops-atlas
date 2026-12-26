@@ -107,6 +107,10 @@ async function knowledgeDb(): Promise<Db> {
   await pg.exec(mig("0003_agent_memory.sql"));
   if (process.env.LIBRARY_PREVIEW_KNOWLEDGE === "off") return db;
   await pg.exec(mig("0020_knowledge_intake.sql"));
+  // Add knowledge links (ATLAS-FEED-001): only the code columns the decide route checks, with one
+  // made-up mission and objective that the preview's link picker also lists (PREVIEW_LINKS below).
+  await pg.exec("CREATE TABLE atlas.missions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text UNIQUE NOT NULL); ALTER TABLE atlas.goals ADD COLUMN code text UNIQUE");
+  await pg.exec("INSERT INTO atlas.missions (code) VALUES ('ATLAS-008'); INSERT INTO atlas.goals (code, title, area, origin, created_by, updated_by) VALUES ('BJR-001', 'Sample objective', 'business', 'owner', 'preview', 'preview')");
   const s = knowledgeSamples();
   const queued = await ownerData(db, "POST", "memory/intake", s.submit);
   const ids = ((await queued.json()) as { queued: string[] }).queued;
@@ -151,6 +155,8 @@ const libraryApi = (): Plugin => {
             out = Response.json({ message: `Knowledge preview failed: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 });
           }
         }
+        else if (path === "/api/missions/overview") out = Response.json({ missions: [{ id: "00000000-0000-4000-8000-000000000008", code: "ATLAS-008", title: "Benjaire viability (sample)", objective: "Sample", desiredOutcome: null, sponsor: "khaneil", coordinator: "atlas-executive", state: "DRAFT", stateReason: null, priority: "medium", autonomy: 1, mode: "dry_run", budgetUsd: 0, spentUsd: 0, deadline: null, constraints: [], partial: false, plan: null, planProblems: [], approvalId: null, tasks: [], progress: { done: 0, total: 0, blocked: 0, awaitingApproval: 0 }, createdAt: "2026-12-20T12:00:00Z", updatedAt: "2026-12-20T12:00:00Z", completedAt: null }], live: false, orchestrator: false, stop: null });
+        else if (path === "/api/data/strategy") out = Response.json({ goals: [{ code: "BJR-001", title: "First Benjaire revenue (sample)", status: "active", archived_at: null }], measurements: [] });
         else out = Response.json({ message: "Not in the Library preview." }, { status: 404 });
         res.statusCode = out.status;
         out.headers.forEach((v, k) => res.setHeader(k, v));
