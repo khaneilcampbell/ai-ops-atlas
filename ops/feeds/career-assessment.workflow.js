@@ -26,7 +26,10 @@ const facts = rows('Verified facts')
   .filter((f) => f.confirmed === true && str(f.fact_id) && str(f.claim) && str(f.project).toLowerCase() !== 'header' && !CONTACT.test(str(f.claim)))
   .map((f) => ({ id: str(f.fact_id), project: str(f.project), claim: str(f.claim).slice(0, 400) }));
 
-const postings = rows('Job feed').filter((r) => str(r.job_url).startsWith('https://') && Date.parse(r.found_at || r.posted_at || '') >= now - STEP.days * DAY)
+// The feed matches any posting that mentions AI, sales roles included. Only engineering-track roles count as
+// market evidence for the target (first run, 2026-12-26: gaps cited Account Executive postings).
+const NOT_ENGINEERING = /\\b(account (executive|manager|director)|sales (development|representative|manager|director)|business development|\\b[sb]dr\\b|recruit\\w*|marketing|customer success manager|partner manager)\\b/i;
+const postings = rows('Job feed').filter((r) => str(r.job_url).startsWith('https://') && !NOT_ENGINEERING.test(str(r.title)) && Date.parse(r.found_at || r.posted_at || '') >= now - STEP.days * DAY)
   .map((r) => ({ url: str(r.job_url), title: str(r.title).slice(0, 160), company: str(r.company).slice(0, 80), matched: str(r.matched).split(',').map((m) => m.trim().toLowerCase()).filter(Boolean), score: Number(r.score) || 0 }))
   .sort((a, b) => b.score - a.score).slice(0, 60);
 

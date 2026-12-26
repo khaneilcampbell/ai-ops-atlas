@@ -31,6 +31,7 @@ const job = (i, matched, at = recent) => ({ job_url: `https://jobs.example.com/$
 const FEED = [
   job(1, "llm, python, ai agent"), job(2, "llm, python"), job(3, "ai agent, llm"), job(4, "python, machine learning"),
   job(5, "llm"), job(6, "llm", old), { ...job(7, "llm"), job_url: "http://insecure.example.com/7" },
+  { ...job(8, "ai agent, llm"), title: "Enterprise Account Executive - AI" }, { ...job(9, "ai"), title: "Sales Development Representative" },
 ];
 const prep = (facts = FACTS, feed = FEED) => run(C.PREP_CODE, { "Verified facts": facts, "Job feed": feed })[0];
 
@@ -51,9 +52,10 @@ describe("Career assessment: what goes to Claude", () => {
     expect(sent).not.toMatch(/example\.com|555/);
     expect(p.needsClaude).toBe(true);
   });
-  it("keeps https postings from the last 30 days and counts what they ask for", () => {
+  it("keeps https engineering postings from the last 30 days and counts what they ask for", () => {
     const p = prep();
     expect(p.postings).toHaveLength(5);
+    expect(p.postings.map((x) => x.title).join(" ")).not.toMatch(/Account Executive|Sales Development/);
     expect(p.demand[0]).toEqual({ skill: "llm", postings: 4 });
     expect(p.claudeBody.model).toBe("claude-sonnet-5-5");
     expect(p.estimateUsd).toBeLessThan(0.5);
