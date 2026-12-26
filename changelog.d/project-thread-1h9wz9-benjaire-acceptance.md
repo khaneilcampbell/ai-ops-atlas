@@ -1,1 +1,1 @@
-- 2026-12-26 · Mission Receipts now list Atlas's own automatic retries as recoveries, not only the ones you start. A new offline test runs a Benjaire product-validation mission from your words to an accepted receipt, with nothing published, paid or sent (#PR)
+- 2026-12-26 · Mission Receipts now list Atlas's own automatic retries as recoveries, not only the ones you start. A new offline test runs a Benjaire product-validation mission from your words to an accepted receipt, with nothing published, paid or sent (#852)
