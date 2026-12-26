@@ -52,14 +52,18 @@ export interface Requirements {
 const MAX_TEXT = 6_000;
 const MAX_LISTINGS_SHOWN = 25;
 
-/** Text from HTML or escaped HTML (Greenhouse escapes its content, EVAL-002 defect R-3). */
+const ENTITIES: Readonly<Record<string, string>> = { lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&", nbsp: " " };
+/** One pass over the entities, so "&amp;lt;" becomes "&lt;", never "<". */
+const decodeEntities = (s: string): string => s.replace(/&(lt|gt|quot|#39|amp|nbsp);/g, (_, e: string) => ENTITIES[e]);
+
+/** Text from HTML or escaped HTML (Greenhouse escapes its content, EVAL-002 defect R-3): one decode to reach
+ *  the markup, tags dropped, then the text's own entities decoded once. The result is plain text, never HTML. */
 export function plainText(html: string): string {
-  return html
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  const markup = /&lt;\s*\/?[a-z]/i.test(html) ? decodeEntities(html) : html;
+  return decodeEntities(markup
     .replace(/<\s*(br|\/p|\/li|\/h\d|\/div)\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&").replace(/&nbsp;/g, " ")
+    .replace(/<[^>]+>/g, " "))
     .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
 }
 
