@@ -90,6 +90,9 @@ the live workflow is unchanged.
 
 ## Next executable task
 
+**V1 feature freeze (2026-12-21):** the V1 acceptance criteria, capability status and the V1 backlog
+are in [v1.md](v1.md). Work the V1 backlog in its order; the items below are V1-07 and V1-13 there.
+
 1. After Khaneil adds the key: re-deploy `ops/feeds/business-counts.workflow.js` to n8n `Bkdibku0CxRJZMwZ`
    (keep it published), run it once by hand, confirm 4 rows in `atlas.business_counts`.
 2. Then backlog item G-5 (mirror Jordan's and Leila's n8n Agent sessions into `agent_runs`, read-only,

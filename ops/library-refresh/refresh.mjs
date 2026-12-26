@@ -118,22 +118,48 @@ export function refreshUrl(site) {
   return u.protocol === "https:" && !u.username && !u.password ? `${u.origin}${REFRESH_PATH}` : null;
 }
 
-export async function send(env, change, commit, fetcher = fetch) {
+/**
+ * Cloudflare Pages builds main in about 2-3 minutes, and this workflow starts on the same push, so a
+ * push that adds or changes the route itself reaches the old deployment first (2026-12-21: the run at
+ * 07:03 UTC got a bare 405 from the static site; Pages finished at 07:05). Answers that come from the
+ * site before the route is there (404 or 405 without Atlas's JSON), a gateway error or no answer are
+ * retried every 30 seconds for up to 5 minutes. Atlas's own answers, a wrong key included, are final.
+ * Retrying is safe: the site keys the change by commit and answers "duplicate" for a repeat.
+ */
+export const RETRY_WAIT_MS = 30_000;
+export const MAX_ATTEMPTS = 11;
+
+export function retryable({ status, body }) {
+  const fromAtlas = typeof body?.state === "string" || typeof body?.line === "string" || typeof body?.message === "string";
+  if (status === 0 || status === 502 || status === 503 || status === 504) return true;
+  return (status === 404 || status === 405) && !fromAtlas;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function send(env, change, commit, fetcher = fetch, wait = sleep, log = () => {}) {
   const token = (env.ATLAS_LIBRARY_REFRESH_TOKEN ?? "").trim();
   const url = refreshUrl(env.ATLAS_SITE_URL);
   if (!url || !token) return judge({ url, token });
-  try {
-    const r = await fetcher(url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ commit, agents: change.agents, setup: change.setup }),
-      redirect: "error",
-      signal: AbortSignal.timeout(30_000),
-    });
-    return judge({ url, token, status: r.status, body: await r.json().catch(() => null) });
-  } catch {
-    return judge({ url, token, status: 0 });
+  let answer = { status: 0, body: null };
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      const r = await fetcher(url, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ commit, agents: change.agents, setup: change.setup }),
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+      });
+      answer = { status: r.status, body: await r.json().catch(() => null) };
+    } catch {
+      answer = { status: 0, body: null };
+    }
+    if (!retryable(answer) || attempt === MAX_ATTEMPTS) break;
+    log(`Atlas answered ${answer.status || "nothing"}; the site may still be deploying this push. Trying again in ${RETRY_WAIT_MS / 1000} s (attempt ${attempt + 1} of ${MAX_ATTEMPTS}).`);
+    await wait(RETRY_WAIT_MS);
   }
+  return judge({ url, token, ...answer });
 }
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -165,7 +191,7 @@ async function main() {
     change.setup.length ? `agent setup files ${change.setup.join(", ")}` : "",
   ].filter(Boolean);
   console.log(`Agents in this push: ${parts.join("; ")}.`);
-  const out = await send(process.env, change, after);
+  const out = await send(process.env, change, after, fetch, sleep, (line) => console.log(line));
   console.log(out.line);
   if (!out.ok) process.exitCode = 1;
 }

@@ -1,0 +1,1 @@
+- 2026-12-21 · When a change to an agent reaches main, Atlas now waits for the website to finish updating before it rebuilds the agents' Library files, instead of failing the check while the site is still deploying. Also wrote down what Atlas V1 must prove and the order of the remaining work (#797)
