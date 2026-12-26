@@ -96,9 +96,12 @@ describe("agent spec: the five pilot agents today (2026-12-26)", () => {
     const s = spec("career-studio-lead");
     expect(codes(s)).toEqual([
       "hand_written:ops/eval/eval002/n8n/01-gather.js",
+      // The career assessment workflow (PR #844) writes its own "You are Grace" prompt too.
+      "hand_written:ops/feeds/career-assessment.workflow.js",
       "hand_written:ops/feeds/compass-mission.workflow.js",
       "hand_written:ops/feeds/evidence-chain.workflow.js",
       "hand_written:ops/feeds/grace-job-feed.workflow.js",
+      "hand_written:ops/n8n/career-assessment.sdk.js",
       "skill_planned:career-opportunity-discovery",
       "skill_planned:job-qualification-analysis",
       "skill_planned:resume-optimization",

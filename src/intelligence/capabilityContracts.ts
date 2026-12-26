@@ -56,6 +56,7 @@ export const DOMAIN_OF: Readonly<Record<string, Domain>> = {
   "browser.verify": "verification",
   "handoff.report": "deliverables",
   "decision.record": "business",
+  "career.assess": "business",
   "improvement.propose": "knowledge",
   "tasks.delegate": "execution",
   "status.read": "engineering",
@@ -66,6 +67,7 @@ export const DOMAIN_OF: Readonly<Record<string, Domain>> = {
 /** Capabilities with a checked live run, and the run. Add one only after reading the run's record. */
 export const VERIFIED_BY: Readonly<Record<string, string>> = {
   "intelligence.gemini_free": "EVAL-002 pilot, n8n exec 3737 (2026-12-25): 7 of 7 Gemini calls answered, $0",
+  "career.assess": "Career · Assessment & Roadmap, n8n exec 3762 (2026-12-26): success, all checks passed, $0.023, filed in the Library",
 };
 
 export type Risk = "low" | "medium" | "high" | "blocked";

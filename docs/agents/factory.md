@@ -83,7 +83,8 @@ First count is F-1, second is after F-2 (same day):
 - **Grace** 21 → 10: granted `research.web_search`, `model.light`, `model.advanced`, `handoff.report`
   and `improvement.propose`, so her assigned skills and `career.research` have their tools. Left: 4
   hand-written prompts, 3 planned career skills, no Academy, no live `career.research` adapter (thread
-  37), exam blueprint.
+  37), exam blueprint. After PR #844 merged, its career assessment workflow added 2 more hand-written
+  prompts (12).
 - **Leila** 5 → 3: assigned 7 approved skills (all tools already held) and a role framework. Left: 1
   hand-written prompt, no Academy, no practical mission.
 - **Andre** 8: unchanged (7 hand-written prompts, exam blueprint).

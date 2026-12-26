@@ -1297,6 +1297,7 @@ agents:
           career-opportunity-studio: decide
           career-job-feed: understand
           compass-mission: decide
+          career-assessment: decide
           evidence-chain: decide
         plays:
         - key: role-qualification
@@ -1320,6 +1321,7 @@ agents:
           - career-opportunity-studio
           - career-job-feed
           - compass-mission
+          - career-assessment
           work_kind: career.research
           deliverable:
             key: role-shortlist
@@ -1691,6 +1693,78 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
         last_review: 2026-12-06
+  - id: career-assessment
+    name: Career Assessment and Roadmap
+    purpose: >-
+      n8n workflow, run by hand. The ATLAS-INT-001 career pilot: it reads Khaneil's confirmed career facts (never the
+      contact-details row) and the last 30 days of Grace's job feed, counts what the postings ask for with plain code,
+      and makes one capped Claude Sonnet call for an assessment and 90-day roadmap. Atlas then checks every strength
+      against a confirmed fact and every gap against at least two real postings, and files only a report that passes
+      in the Output Library. It never applies, sends or contacts anyone.
+    framework: n8n
+    owned_by: career-studio-lead      # Grace Mwangi, capability career.assess (Khaneil's card 2026-12-26)
+    model: Claude Sonnet 5.5, one call a run (capped at $0.50 a run)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Run by hand (n8n draft, unpublished until Khaneil publishes it)
+    last_run: null
+    history:
+      - at: 2026-12-26
+        event: "Built as an unpublished n8n draft after Khaneil picked \"Yes, build the pilot as a draft\" (ATLAS-INT-001). Not run yet"
+    links:
+      - label: n8n workflow (Career · Assessment & Roadmap, draft)
+        url: https://khancam15.app.n8n.cloud/workflow/uPOsjwiSyftoy2FZ
+    permissions:
+      - 'n8n data tables: reads confirmed career_verified_facts and career_job_feed; writes nothing to them'
+      - 'One Claude call a run with the capped "Anthropic (Benjaire)" key, sending confirmed facts and job titles only; its cost goes to the Atlas usage hook'
+      - 'Atlas Output Library: saves a report that passed the checks through the existing "Atlas reports" credential'
+    registry:
+      title: Career Assessment and Roadmap
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow uPOsjwiSyftoy2FZ built from ops/feeds/career-assessment.workflow.js; filtering, counting and checks are plain code; one capped Sonnet call writes the plan. No run yet
+      mission:
+        problem: ATLAS-017 asked for a plan to be more competitive as an AI Applied Engineer, but it only ran as a dry run and no plan exists.
+        outcomes:
+          - A career assessment and 90-day roadmap where every claim cites a confirmed fact or real postings
+          - The first three actions for this week
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read confirmed facts and recent postings, Count what postings ask for, Write the assessment with one capped call, Check every claim against its sources, File the report in the Output Library]
+        tools: [Workflow data tables, Output Library]
+        inputs: [Confirmed rows in career_verified_facts, Last 30 days of career_job_feed]
+        outputs: [Career assessment and 90-day roadmap in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas reports credential and the capped Anthropic (Benjaire) key
+        limitations: [Needs at least 5 postings in the last 30 days, Skills come from the feed's own match words, A report that fails a check is not filed]
+      goals:
+        objective: Give Khaneil a verified career plan that Atlas can prove, at under $0.50 a run.
+        review_frequency: Quarterly
+        kpis:
+          - name: Reports that pass Atlas's checks
+            kind: quality
+            target: Every filed report passes; none filed with an unchecked claim
+            basis: Check and write node result per n8n execution
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Assessment and plan only. No applications, no messages, nothing posted; Khaneil decides every next step.
+        approval: Unpublished draft; Khaneil publishes it in n8n
+        data_sensitivity: confidential
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/integrations/connector-intelligence.md
+        known_issues:
+          - Not run yet; the first run is Khaneil's
+        last_review: 2026-12-26
   - id: compass-mission
     name: Compass AI Solutions Engineering Mission
     purpose: >-

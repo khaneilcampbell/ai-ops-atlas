@@ -276,6 +276,17 @@ describe("infer", () => {
     expect(await callGemini("m", {}, { fetcher: hang, key: KEY, correlationId: "c", signal: ctl.signal })).toMatchObject({ ok: false, kind: "cancelled", attempts: 0 });
   });
 
+  it("closes the request as failed when the caller's time runs out mid-retry (ATLAS-016, 2026-12-24)", async () => {
+    const e = env();
+    const ctl = new AbortController();
+    const busy = (async (_u: string, init: RequestInit) => { ctl.abort(); return Promise.reject(new Error(init.signal!.aborted ? "aborted" : "network")); }) as unknown as typeof fetch;
+    const a = await infer(e, ask(), { ...deps(busy), signal: ctl.signal }, NOW);
+    expect(a).toMatchObject({ status: "failed" });
+    expect("reason" in a ? a.reason : "").toMatch(/still busy .* when this call.s time ran out/);
+    const rows = (await e.LIVE!.prepare("SELECT state FROM intelligence_log WHERE id = ?").bind(a.id).all<{ state: string }>()).results;
+    expect(rows).toEqual([{ state: "failed" }]);
+  });
+
   it("treats Google's free-tier quota error as proof of tier, and a paid quota as a reason to switch off", async () => {
     const e = env();
     const g = google({ status: 429, body: quota429("GenerateRequestsPerDayPerProjectPerModel-FreeTier") });

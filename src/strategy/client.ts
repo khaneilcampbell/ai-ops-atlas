@@ -4,7 +4,7 @@ import { invokeCommand, ownerPost } from "../data/client";
 import type { DataOverview } from "../data/records";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { DecisionInput, OutcomeInput, PendingApprovalRow, StoredDecisionRow } from "./decisions";
-import type { ConfirmInput, MeasurementInput, StatusAction, StoredGoalRow, StoredMeasurementRow, WordingInput } from "./stored";
+import type { ConfirmInput, CreateInput, MeasurementInput, StatusAction, StoredGoalRow, StoredMeasurementRow, WordingInput } from "./stored";
 
 // What the database holds about Khaneil's Life Strategy goals, and his changes to them. The web page
 // asks its own site (/api/data/strategy, behind Cloudflare Access); the Mac app reads the same rows
@@ -70,3 +70,16 @@ export const changeGoalStatus = (code: string, status: StatusAction, fetcher: ty
 export const recordMeasurement = (code: string, input: MeasurementInput, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(code)}/measurements`, input, keyOf(`measure-${code}`, input), fetcher);
 export const journalDecision = (input: DecisionInput, fetcher: typeof fetch = fetch) => post("decisions", input, keyOf("decision", input), fetcher);
 export const journalOutcome = (id: string, input: OutcomeInput, fetcher: typeof fetch = fetch) => post(`decisions/${encodeURIComponent(id)}/outcome`, input, keyOf(`outcome-${id}`, input), fetcher);
+
+/** Creates an objective (Compass, 2026-12-26). The site picks the code and says which one it used. */
+export async function createObjective(input: CreateInput, fetcher: typeof fetch = fetch): Promise<{ ok: true; code: string; message: string } | { ok: false; message: string }> {
+  try {
+    const r = await ownerPost("/api/data/strategy/objectives", "strategy/objectives", input, keyOf("create", input), "create an objective", fetcher);
+    if (!r.ok) return { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+    announceChange(["goal"]);
+    const code = typeof r.body.code === "string" ? r.body.code : "";
+    return { ok: true, code, message: code ? `Created ${code}.` : "Created." };
+  } catch (e) {
+    return { ok: false, message: message(e) };
+  }
+}
