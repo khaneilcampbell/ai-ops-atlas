@@ -5,13 +5,17 @@
 //                                   screens each one again and queues it; raw exports never arrive.
 //   GET  memory/intake              the review queue (pending first) and recent decisions
 //   POST memory/intake/<id>/decide  approve (into atlas.memory_items, with named agents) or reject
-//   POST memory/intake/<id>/access  change who may read approved knowledge (agents: [] = Khaneil only)
+//   POST memory/intake/<id>/access  change who may read approved knowledge (agents: [] = every agent in its
+//                                   area, or Khaneil only when it is confidential)
 //   POST memory/intake/<id>/revoke  retire approved knowledge: no agent reads it again
 //
-// Khaneil only, every route. An approved passage becomes owner memory: project_knowledge, or
-// human_approved when he marks it as his own decision. Agents read it only when named: one agent goes
-// in memory_items.agent_id, several go in atlas.knowledge_access with agent_id set to an id no agent
-// holds, and none means nobody but Khaneil. Revoking is the existing memory review "retire".
+// Khaneil only, every route. Shared on arrival (Khaneil's choice, 2026-12-26, ATLAS-FEED-001): a
+// passage that passes screening (and was not let through as a private topic) is also written to
+// atlas.memory_items at once, unverified, tagged "unreviewed", with no agent_id, so every agent that
+// may read its area finds it as a lead. Approving it updates that row: verified (trusted) and, when
+// he names readers, only those agents (one in memory_items.agent_id, several in
+// atlas.knowledge_access). Rejecting retires it. Private topics, and confidential or restricted
+// classifications, stay with Khaneil. Revoking is the existing memory review "retire".
 
 import { ACCESS_LIST_AGENT, decide, KNOWLEDGE_DOMAINS, screenPassage, SOURCE_KINDS, toMemoryRow, type KnowledgeDomain, type KnowledgeRecord, type SourceKind } from "../../src/intelligence/knowledgeIntake";
 import { AGENT_GRANTS, MEMORY_GRANTS } from "../../src/intelligence/capabilities";
@@ -42,6 +46,23 @@ const knownAgent = (id: string) => !!(AGENT_GRANTS[id] || MEMORY_GRANTS[id]) && 
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/**
+ * The memory row a screened passage gets on arrival: unverified, internal, readable by every agent in
+ * its area (no agent_id), tagged "unreviewed" until Khaneil decides. Uses the same mapping approval
+ * uses, so nothing about the row differs but trust and readers.
+ */
+function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string | null; capturedAt: string; domain: KnowledgeDomain; epistemic: KnowledgeRecord["epistemic"]; text: string; note: string | null }): Record<string, unknown> | null {
+  const firstLine = p.text.split(/(?<=[.!?])\s/)[0] ?? p.text;
+  const at = new Date().toISOString();
+  const mapped = toMemoryRow({
+    id: p.id, subject: (p.note || firstLine).slice(0, 120), source: { kind: p.kind, ref: p.ref, url: p.url, capturedAt: p.capturedAt }, classification: "internal", domain: p.domain,
+    department: "", authorizedAgents: [], missions: [], objectives: [], intelligence: p.text, insights: [], evidence: [], confidence: 0.5, epistemic: p.epistemic,
+    validation: "unverified", approval: "approved", createdAt: at, updatedAt: at, reviewAt: null, version: 1, supersedes: null, suspicious: null,
+  });
+  if ("error" in mapped) return null;
+  return { ...mapped.row, agent_id: null, verification: "unverified", tags: `${String(mapped.row.tags)},unreviewed`.slice(0, 500) };
+}
 
 export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answer> {
   if (actor.kind !== "owner") return no(403, "Only Khaneil imports knowledge.");
@@ -79,13 +100,29 @@ export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answ
     }
     const domain = (KNOWLEDGE_DOMAINS.includes(str(c.domain) as KnowledgeDomain) ? str(c.domain) : s.domain) as KnowledgeDomain;
     const note = str(c.note).slice(0, 300) || null;
-    const rows = await db.query<{ id: string }>(
+    const passageSha = await sha256Hex(s.text);
+    const queuedId = await db.tx(async (tx) => {
+    const rows = await tx.query<{ id: string }>(
       `INSERT INTO atlas.knowledge_candidates (source_kind, source_ref, source_url, captured_at, domain, epistemic, passage, masked, note, passage_sha256, created_by)
        VALUES ($1, $2, $3, $4::timestamptz, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (passage_sha256) WHERE status <> 'rejected' DO NOTHING RETURNING id`,
-      [kind, ref, url, capturedAt, domain, epistemic, s.text, Math.max(s.masked, typeof c.masked === "number" && c.masked >= 0 ? Math.min(100, Math.floor(c.masked)) : 0), note, await sha256Hex(s.text), actor.name],
+      [kind, ref, url, capturedAt, domain, epistemic, s.text, Math.max(s.masked, typeof c.masked === "number" && c.masked >= 0 ? Math.min(100, Math.floor(c.masked)) : 0), note, passageSha, actor.name],
     );
-    if (rows[0]) queued.push(rows[0].id);
+    const cid = rows[0]?.id;
+    if (!cid) return null;
+    if (c.includePrivate !== true) {
+      const shared = sharedRow({ id: cid, kind, ref, url, capturedAt, domain, epistemic: epistemic as KnowledgeRecord["epistemic"], text: s.text, note });
+      if (shared) {
+        const row: Record<string, unknown> = { ...shared, created_by: actor.name, updated_by: actor.name };
+        const cols = Object.keys(row);
+        const [m] = await tx.query<{ id: string }>(`INSERT INTO atlas.memory_items (${cols.join(", ")}) VALUES (${cols.map((_, j) => `$${j + 1}`).join(", ")}) RETURNING id`, cols.map((k) => row[k]));
+        await tx.query("UPDATE atlas.knowledge_candidates SET memory_id = $2 WHERE id = $1", [cid, m.id]);
+        await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('write', $1, $2, $3)", [m.id, actor.name, `knowledge intake: candidate ${cid} shared unreviewed with agents in ${String(row.area)}`.slice(0, 300)]);
+      }
+    }
+    return cid;
+    });
+    if (queuedId) queued.push(queuedId);
     else duplicates++;
   }
   return ok({ queued, duplicates, refused }, queued.length ? 201 : 200);
@@ -97,7 +134,8 @@ export async function listIntake({ db, actor, url }: MemoryCtx): Promise<Answer>
   const status = url.searchParams.get("status");
   if (status && !["pending", "approved", "rejected"].includes(status)) return no(400, "status is pending, approved or rejected.");
   const rows = await db.query(
-    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at, m.retired_at,
+    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at, m.retired_at, m.tags AS memory_tags, m.area AS memory_area,
+            (m.id IS NOT NULL AND m.retired_at IS NULL AND m.agent_id IS NULL) AS shared,
             coalesce((SELECT string_agg(ka.agent_id, ',' ORDER BY ka.agent_id) FROM atlas.knowledge_access ka WHERE ka.memory_id = c.memory_id), m.agent_id) AS agents
        FROM atlas.knowledge_candidates c LEFT JOIN atlas.memory_items m ON m.id = c.memory_id
       WHERE ($1::text IS NULL OR c.status = $1)
@@ -109,7 +147,15 @@ export async function listIntake({ db, actor, url }: MemoryCtx): Promise<Answer>
   );
   return ok({
     counts: { pending: Number(counts.pending), approved: Number(counts.approved), rejected: Number(counts.rejected) },
-    candidates: rows.map((r) => ({ ...r, agents: r.agents === ACCESS_LIST_AGENT || !r.agents ? [] : String(r.agents).split(",") })),
+    candidates: rows.map(({ memory_tags, memory_area, ...r }) => ({
+      ...r,
+      agents: r.agents === ACCESS_LIST_AGENT || !r.agents ? [] : String(r.agents).split(","),
+      // The mission or objective approved knowledge is linked to (ATLAS-FEED-001), from its tags.
+      links: String(memory_tags ?? "").split(",").filter((t) => /^(mission|objective):/.test(t) && t !== "unreviewed"),
+      // Shared on arrival or after approval: every agent that may read this area can read it.
+      shared: r.shared === true,
+      area: memory_area ?? null,
+    })),
   });
 }
 
@@ -135,14 +181,25 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
   // Khaneil may correct what kind of truth it is, among the import kinds; only "my decision" makes it his.
   const epistemicFix = str(b.epistemic);
   if (epistemicFix && !IMPORT_EPISTEMIC.has(epistemicFix)) return no(400, "epistemic is historical, ai_recommendation or assumption (use asFounderDecision for your own decision).");
-  const missions = Array.isArray(b.missions) ? b.missions.map(str).filter((m) => /^[A-Z0-9][A-Z0-9-]{1,40}$/.test(m)).slice(0, 10) : [];
+  const missions = Array.isArray(b.missions) ? [...new Set(b.missions.map(str).filter((m) => /^[A-Z0-9][A-Z0-9-]{1,40}$/.test(m)))].slice(0, 10) : [];
+  const objectives = Array.isArray(b.objectives) ? [...new Set(b.objectives.map(str).filter((o) => /^[A-Z]{2,4}-[0-9]{3}$/.test(o)))].slice(0, 10) : [];
 
   return db.tx(async (tx) => {
     const [c] = await tx.query<Record<string, unknown>>("SELECT * FROM atlas.knowledge_candidates WHERE id = $1 FOR UPDATE", [id.toLowerCase()]);
     if (!c) return no(404, "No such candidate.");
     if (c.status !== "pending") return no(409, `Already ${String(c.status)}.`);
     const at = new Date().toISOString();
+    // A link names a real mission or objective (ATLAS-FEED-001): a typo never becomes a tag.
+    if (b.approve && (missions.length || objectives.length)) {
+      const missing = [
+        ...(await tx.query<{ x: string }>("SELECT x FROM unnest(string_to_array($1::text, ',')) x WHERE NOT EXISTS (SELECT 1 FROM atlas.missions WHERE code = x)", [missions.join(",")])).map((r) => r.x),
+        ...(await tx.query<{ y: string }>("SELECT y FROM unnest(string_to_array($1::text, ',')) y WHERE NOT EXISTS (SELECT 1 FROM atlas.goals WHERE code = y)", [objectives.join(",")])).map((r) => r.y),
+      ].join(", ");
+      if (missing) return no(400, `No mission or objective with code ${missing}.`);
+    }
     if (!b.approve) {
+      // Shared on arrival: rejecting takes it away from every agent.
+      if (c.memory_id) await tx.query("UPDATE atlas.memory_items SET retired_at = now(), retired_by = $2, retire_reason = 'rejected in knowledge review', updated_by = $2 WHERE id = $1 AND retired_at IS NULL", [c.memory_id, actor.name]);
       await tx.query("UPDATE atlas.knowledge_candidates SET status = 'rejected', decided_by = $2, decided_at = now(), reason = $3 WHERE id = $1", [c.id, actor.name, reason]);
       await tx.query("INSERT INTO atlas.memory_events (action, actor, note) VALUES ('refused', $1, $2)", [actor.name, `knowledge intake: rejected candidate ${String(c.id)}`]);
       return ok({ result: "rejected", id: c.id });
@@ -157,13 +214,14 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
       department: "",
       authorizedAgents: [],
       missions,
-      objectives: [],
+      objectives,
       intelligence: String(c.passage),
       insights: [],
       evidence: [],
       confidence,
       epistemic: (epistemicFix || c.epistemic) as KnowledgeRecord["epistemic"],
-      validation: "unverified",
+      // Khaneil reviewed it: approval makes it trusted (2026-12-26). Its epistemic kind still says what it is.
+      validation: "verified",
       approval: "pending",
       createdAt: String(c.created_at),
       updatedAt: at,
@@ -176,18 +234,31 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
     if ("error" in decided) return no(409, decided.error);
     const mapped = toMemoryRow(decided.record);
     if ("error" in mapped) return no(400, mapped.error);
-    const row: Record<string, unknown> = { ...mapped.row, created_by: actor.name, updated_by: actor.name, verified_by: mapped.row.verification === "verified" ? actor.name : null };
-    const cols = Object.keys(row);
-    const vals = cols.map((k) => row[k]);
+    // No readers named: public or internal knowledge stays with every agent in its area; confidential or restricted stays with Khaneil.
+    const keepShared = !agents.length && (classification === "internal" || classification === "public");
+    const row: Record<string, unknown> = { ...mapped.row, ...(keepShared ? { agent_id: null } : {}), updated_by: actor.name, verified_by: mapped.row.verification === "verified" ? actor.name : null };
     const verifiedAt = row.verification === "verified" ? ", verified_at" : "";
-    const [m] = await tx.query<{ id: string }>(
-      `INSERT INTO atlas.memory_items (${cols.join(", ")}${verifiedAt}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}${verifiedAt ? ", now()" : ""}) RETURNING id`,
-      vals,
-    );
+    const [live] = c.memory_id ? await tx.query<{ id: string }>("SELECT id FROM atlas.memory_items WHERE id = $1 AND retired_at IS NULL FOR UPDATE", [c.memory_id]) : [];
+    let m: { id: string };
+    if (live) {
+      const cols = Object.keys(row);
+      await tx.query(
+        `UPDATE atlas.memory_items SET ${cols.map((k, i) => `${k} = $${i + 2}`).join(", ")}${verifiedAt ? ", verified_at = now()" : ""}, updated_at = now(), version = version + 1 WHERE id = $1`,
+        [live.id, ...cols.map((k) => row[k])],
+      );
+      m = live;
+    } else {
+      const full: Record<string, unknown> = { ...row, created_by: actor.name };
+      const cols = Object.keys(full);
+      [m] = await tx.query<{ id: string }>(
+        `INSERT INTO atlas.memory_items (${cols.join(", ")}${verifiedAt}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}${verifiedAt ? ", now()" : ""}) RETURNING id`,
+        cols.map((k) => full[k]),
+      );
+    }
     for (const a of mapped.access) await tx.query("INSERT INTO atlas.knowledge_access (memory_id, agent_id, granted_by) VALUES ($1, $2, $3)", [m.id, a, actor.name]);
     await tx.query("UPDATE atlas.knowledge_candidates SET status = 'approved', memory_id = $2, decided_by = $3, decided_at = now(), reason = $4 WHERE id = $1", [c.id, m.id, actor.name, reason]);
-    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('write', $1, $2, $3)", [m.id, actor.name, `knowledge intake: approved candidate ${String(c.id)} for ${agents.length ? agents.join(", ") : "Khaneil only"}`.slice(0, 300)]);
-    return ok({ result: "approved", id: c.id, memoryId: m.id, agents }, 201);
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('write', $1, $2, $3)", [m.id, actor.name, `knowledge intake: approved candidate ${String(c.id)} for ${agents.length ? agents.join(", ") : keepShared ? "every agent in its area" : "Khaneil only"}`.slice(0, 300)]);
+    return ok({ result: "approved", id: c.id, memoryId: m.id, agents, shared: keepShared }, 201);
   });
 }
 
@@ -223,11 +294,12 @@ export async function accessIntake({ db, actor, parts, body }: MemoryCtx): Promi
     const agents = namedAgents(obj(body).agents, String(m.sensitivity));
     if (isAnswer(agents)) return agents;
     await tx.query("DELETE FROM atlas.knowledge_access WHERE memory_id = $1", [m.id]);
-    const agentId = agents.length === 1 ? agents[0] : ACCESS_LIST_AGENT;
+    const open = !agents.length && (m.sensitivity === "internal" || m.sensitivity === "shared");
+    const agentId = open ? null : agents.length === 1 ? agents[0] : ACCESS_LIST_AGENT;
     if (agents.length > 1) for (const a of agents) await tx.query("INSERT INTO atlas.knowledge_access (memory_id, agent_id, granted_by) VALUES ($1, $2, $3)", [m.id, a, actor.name]);
     await tx.query("UPDATE atlas.memory_items SET agent_id = $2, updated_by = $3, updated_at = now() WHERE id = $1", [m.id, agentId, actor.name]);
-    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('revise', $1, $2, $3)", [m.id, actor.name, `knowledge intake: readers now ${agents.length ? agents.join(", ") : "Khaneil only"}`.slice(0, 300)]);
-    return ok({ result: "access", memoryId: m.id, agents });
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('revise', $1, $2, $3)", [m.id, actor.name, `knowledge intake: readers now ${agents.length ? agents.join(", ") : open ? "every agent in its area" : "Khaneil only"}`.slice(0, 300)]);
+    return ok({ result: "access", memoryId: m.id, agents, shared: open });
   });
 }
 

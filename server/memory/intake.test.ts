@@ -111,13 +111,14 @@ describe("knowledge intake routes", () => {
     expect((await submit([{ text: PRICE, epistemic: "historical" }])).json.duplicates).toBe(1);
   });
 
-  it("approved knowledge naming several agents is read only by them; none named means Khaneil only", async () => {
+  it("approved knowledge naming several agents is read only by them; none named stays with every agent in its area", async () => {
     const id = await queueOne();
     const ok = await owner("POST", `memory/intake/${id}/decide`, { approve: true, subject: "Starter pack price", agents: ["market-research", "atlas-executive"], confidence: 0.7 });
     expect(ok.status).toBe(201);
     expect(ok.json.agents).toEqual(["market-research", "atlas-executive"]);
     const [m] = await db.query<J>("SELECT agent_id, category, origin, epistemic, confidence, domain, verification FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
-    expect(m).toMatchObject({ agent_id: "knowledge-access-list", category: "project_knowledge", origin: "owner", epistemic: "ai_recommendation", domain: "product", verification: "unverified" });
+    // Approval makes it trusted (2026-12-26); its epistemic kind still says it was an AI recommendation.
+    expect(m).toMatchObject({ agent_id: "knowledge-access-list", category: "project_knowledge", origin: "owner", epistemic: "ai_recommendation", domain: "product", verification: "verified" });
     expect(Number(m.confidence)).toBe(0.7);
     expect((await search(K.nadia, "night-scene")).json.memory.map((x: J) => x.id)).toEqual([ok.json.memoryId]);
     expect((await search(K.exec, "night-scene")).json.memory).toHaveLength(1);
@@ -126,8 +127,14 @@ describe("knowledge intake routes", () => {
     const solo = await queueOne("Etsy listings for Benjaire should use the night-scene photo first.");
     const none = await owner("POST", `memory/intake/${solo}/decide`, { approve: true, subject: "Listing photo order" });
     expect(none.status).toBe(201);
-    expect((await search(K.nadia, "photo first")).json.memory).toEqual([]);
+    expect(none.json.shared).toBe(true);
+    expect((await search(K.nadia, "photo first")).json.memory).toHaveLength(1);
     expect((await owner("GET", "memory/search?q=photo%20first")).json.memory).toHaveLength(1);
+    // Confidential with no readers stays with Khaneil.
+    const secret = await queueOne("Benjaire wholesale margin target for the Etsy shop is forty percent.");
+    const kept = await owner("POST", `memory/intake/${secret}/decide`, { approve: true, subject: "Margin target", classification: "confidential" });
+    expect(kept.json.shared).toBe(false);
+    expect((await search(K.nadia, "wholesale margin")).json.memory).toEqual([]);
 
     const list = await owner("GET", "memory/intake?status=approved");
     expect(list.json.candidates.map((c: J) => c.agents)).toEqual(expect.arrayContaining([[], ["atlas-executive", "market-research"]]));
@@ -172,9 +179,28 @@ describe("knowledge intake routes", () => {
     const id = await queueOne();
     const r = await owner("POST", `memory/intake/${id}/decide`, { approve: false, reason: "Old price" });
     expect(r.json.result).toBe("rejected");
-    const [e] = await db.query<J>("SELECT action, note FROM atlas.memory_events WHERE note LIKE 'knowledge intake%'");
-    expect(e.action).toBe("refused");
+    const actions = (await db.query<J>("SELECT action FROM atlas.memory_events WHERE note LIKE 'knowledge intake%'")).map((e) => String(e.action)).sort();
+    expect(actions).toEqual(["refused", "write"]);
+    // It was shared on arrival; rejecting takes it away from every agent.
+    expect((await search(K.nadia, "night-scene")).json.memory).toEqual([]);
     expect((await submit([{ text: PRICE, epistemic: "historical" }])).json.queued).toHaveLength(1);
+  });
+
+  it("shares a screened passage with every agent in its area on arrival, unreviewed; a private topic waits for Khaneil", async () => {
+    const id = await queueOne();
+    const [c] = await db.query<J>("SELECT memory_id FROM atlas.knowledge_candidates WHERE id = $1", [id]);
+    const [m] = await db.query<J>("SELECT agent_id, verification, tags, sensitivity, retired_at FROM atlas.memory_items WHERE id = $1", [c.memory_id]);
+    expect(m).toMatchObject({ agent_id: null, verification: "unverified", sensitivity: "internal", retired_at: null });
+    expect(String(m.tags)).toContain("unreviewed");
+    expect((await search(K.nadia, "night-scene")).json.memory).toHaveLength(1);
+    expect((await search(K.nina, "night-scene")).json.memory).toEqual([]);
+    const list = await owner("GET", "memory/intake?status=pending");
+    expect(list.json.candidates[0]).toMatchObject({ shared: true, area: "business", links: [] });
+
+    const priv = await submit([{ text: "Benjaire family budget for the Etsy launch is set by my partner and me.", epistemic: "historical", includePrivate: true }]);
+    expect(priv.json.queued).toHaveLength(1);
+    const [p] = await db.query<J>("SELECT memory_id FROM atlas.knowledge_candidates WHERE id = $1", [priv.json.queued[0]]);
+    expect(p.memory_id).toBeNull();
   });
 
   it("refuses unknown agents, restricted knowledge named to an agent, and approvals without a subject", async () => {
@@ -200,6 +226,10 @@ describe("knowledge intake routes", () => {
     expect((await db.query("SELECT 1 FROM atlas.knowledge_access")).length).toBe(0);
     expect((await owner("POST", `memory/intake/${id}/access`, { agents: ["made-up-agent"] })).status).toBe(400);
     expect((await agent(K.exec, "POST", `memory/intake/${id}/access`, { agents: [] })).status).toBe(403);
+    // No readers: open to every agent in its area again.
+    const open = await owner("POST", `memory/intake/${id}/access`, { agents: [] });
+    expect(open.json.shared).toBe(true);
+    expect((await search(K.nadia, "night-scene")).json.memory).toHaveLength(1);
 
     const r = await owner("POST", `memory/intake/${id}/revoke`, { reason: "Price changed" });
     expect(r.json.result).toBe("revoked");
@@ -229,16 +259,20 @@ describe("knowledge intake routes", () => {
     const sent = await owner("POST", "memory/intake", req.body);
     expect(sent.status).toBe(201);
     const task = { missionId: "m1", missionCode: "ATLAS-T", planKey: "viability", title: "Viability", work: "business.viability", attempt: 1, objective: "Should the Etsy starter night-scene pack stay at $7?" };
-    // Pending: no agent reads it.
-    expect(await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" })).toBeNull();
+    // Pending: shared on arrival, so a mission agent in that area finds it as an unreviewed lead, never trusted.
+    const pending = await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" });
+    expect(pending?.leads.length).toBe(1);
+    expect(pending?.trusted).toEqual([]);
 
     const ok = await owner("POST", `memory/intake/${sent.json.queued[0]}/decide`, { approve: true, subject: "Starter pack price (shop manager report)", agents: ["benjaire-ops-monitor"] });
     expect(ok.status).toBe(201);
     const [m] = await db.query<J>("SELECT source_kind, source_ref, source_url, verification, epistemic, area FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
-    expect(m).toMatchObject({ source_kind: "agent", source_ref: "agent_report:library:out_test01@v4", source_url: report.runUrl, verification: "unverified", epistemic: "ai_recommendation", area: "business" });
+    expect(m).toMatchObject({ source_kind: "agent", source_ref: "agent_report:library:out_test01@v4", source_url: report.runUrl, verification: "verified", epistemic: "ai_recommendation", area: "business" });
+    // Approval updates the row it got on arrival: the same memory, now trusted and named to Andre only.
+    expect(ok.json.memoryId).toBe(pending?.memoryIds[0]);
     const andre = await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" });
-    expect(andre?.leads.map((l) => l.id)).toEqual([ok.json.memoryId]);
-    expect(andre?.trusted).toEqual([]);
+    expect(andre?.trusted.map((l) => l.id)).toEqual([ok.json.memoryId]);
+    expect(andre?.leads).toEqual([]);
     expect(await memoryForMission(db, { ...task, agentId: "benjaire-product-lab" })).toBeNull();
 
     expect(libraryKnowledgeState(m.source_ref, [{ version: 4, archivedAt: null }])).toEqual({ state: "current", latest: 4 });
@@ -248,6 +282,36 @@ describe("knowledge intake routes", () => {
 
     await owner("POST", `memory/intake/${sent.json.queued[0]}/revoke`, { reason: "Newer report" });
     expect(await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" })).toBeNull();
+  });
+
+  it("links approved knowledge to a real mission or objective by tag, and refuses a code that doesn't exist (ATLAS-FEED-001)", async () => {
+    // Only the code columns the check reads: the full mission and strategy migrations need more history.
+    await pg.exec("CREATE TABLE atlas.missions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text UNIQUE NOT NULL); ALTER TABLE atlas.goals ADD COLUMN IF NOT EXISTS code text UNIQUE");
+    await pg.exec("INSERT INTO atlas.missions (code) VALUES ('ATLAS-008')");
+    await db.query("INSERT INTO atlas.goals (code, title, area, origin, created_by, updated_by) VALUES ('BJR-001', 'Synthetic objective', 'business', 'owner', 'test', 'test')");
+
+    const typo = await queueOne();
+    const bad = await owner("POST", `memory/intake/${typo}/decide`, { approve: true, subject: "Price", missions: ["ATLAS-999"], objectives: ["BJR-001"] });
+    expect(bad.status).toBe(400);
+    expect(bad.json.message).toContain("ATLAS-999");
+    expect((await owner("GET", "memory/intake?status=pending")).json.counts.pending).toBe(1);
+
+    const ok = await owner("POST", `memory/intake/${typo}/decide`, { approve: true, subject: "Price", missions: ["ATLAS-008"], objectives: ["BJR-001"], agents: ["market-research"] });
+    expect(ok.status).toBe(201);
+    const [m] = await db.query<J>("SELECT tags FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
+    expect(String(m.tags).split(",")).toEqual(expect.arrayContaining(["mission:ATLAS-008", "objective:BJR-001"]));
+    const [row] = (await owner("GET", "memory/intake?status=approved")).json.candidates;
+    expect(row.links).toEqual(["mission:ATLAS-008", "objective:BJR-001"]);
+    expect(row).not.toHaveProperty("memory_tags");
+  });
+
+  it("takes a document or pasted text with an https source link, never http (ATLAS-FEED-001)", async () => {
+    const doc = await owner("POST", "memory/intake", { source: { kind: "external_research", ref: "Pasted text, Dec 26", url: "https://www.etsy.com/legal/fees", capturedAt: "2026-12-26T12:00:00Z" }, candidates: [{ text: "Etsy fees for the Benjaire shop: listing $0.20, transaction 6.5%.", epistemic: "historical" }] });
+    expect(doc.status).toBe(201);
+    const [c] = await db.query<J>("SELECT source_kind, source_url FROM atlas.knowledge_candidates WHERE id = $1", [doc.json.queued[0]]);
+    expect(c).toMatchObject({ source_kind: "external_research", source_url: "https://www.etsy.com/legal/fees" });
+    const http = await owner("POST", "memory/intake", { source: { kind: "document", ref: "x", url: "http://example.com", capturedAt: "2026-12-26T12:00:00Z" }, candidates: [{ text: PRICE, epistemic: "historical" }] });
+    expect(http.status).toBe(400);
   });
 
   it("answers 503 before the migration is applied", async () => {

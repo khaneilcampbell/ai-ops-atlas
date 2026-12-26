@@ -32,6 +32,12 @@ export interface KnowledgeCandidate {
   /** Set when the approved knowledge was revoked. */
   retired_at?: string | null;
   agents: string[];
+  /** mission:<code> and objective:<code> tags of approved knowledge (older answers leave it out). */
+  links?: string[];
+  /** Readable by every agent allowed its area: shared on arrival (unreviewed) or approved with no readers named. */
+  shared?: boolean;
+  /** The memory area agents need to read it (business, projects, ...), once it is in memory. */
+  area?: string | null;
 }
 
 export interface IntakeList {
@@ -77,10 +83,11 @@ const SUGGEST: Record<KnowledgeDomain, string[]> = {
  */
 export const suggestedAgents = (domain: KnowledgeDomain): string[] => (SUGGEST[domain] ?? []).filter(canBeNamed).slice(0, 4);
 
-/** The three plain answers at the top: waiting, approved, and how many agents can read any of it. */
-export function intakeAnswers(list: IntakeList): { waiting: number; approved: number; readers: number } {
+/** The three plain answers at the top: waiting, approved, and how many agents can read any of it (or how much is open to every agent). */
+export function intakeAnswers(list: IntakeList): { waiting: number; approved: number; readers: number; shared: number } {
   const readers = new Set(list.candidates.filter((c) => c.status === "approved").flatMap((c) => c.agents));
-  return { waiting: list.counts.pending, approved: list.counts.approved, readers: readers.size };
+  const shared = list.candidates.filter((c) => c.shared && !c.retired_at).length;
+  return { waiting: list.counts.pending, approved: list.counts.approved, readers: readers.size, shared };
 }
 
 async function answerOf(r: Response): Promise<{ message?: string } & Record<string, unknown>> {
@@ -118,6 +125,9 @@ export interface IntakeDecision {
   confidence?: number;
   /** YYYY-MM-DD. */
   reviewAt?: string;
+  /** Mission codes (ATLAS-008) and objective codes (BJR-001) the knowledge is linked to. */
+  missions?: string[];
+  objectives?: string[];
 }
 
 /** Every agent knowledge can be named to, for the Add agent list. */
@@ -161,11 +171,12 @@ export async function revokeKnowledge(id: string, reason: string, fetcher: typeo
 }
 
 /** Send one conversation's picked passages for review. */
-export async function sendForReview(body: unknown, key: string, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; queued: number; duplicates: number; refused: number }> {
+export async function sendForReview(body: unknown, key: string, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; queued: number; duplicates: number; refused: number; ids: string[] }> {
   const r = await post("/api/data/memory/intake", body, key, fetcher);
-  const queued = Array.isArray(r.body.queued) ? r.body.queued.length : 0;
+  const ids = Array.isArray(r.body.queued) ? r.body.queued.map(String) : [];
+  const queued = ids.length;
   const duplicates = Number(r.body.duplicates ?? 0);
   const refused = Array.isArray(r.body.refused) ? r.body.refused.length : 0;
   if (r.ok) announceChange(["memory"]);
-  return { ok: r.ok, message: r.ok ? `${queued} sent for review${duplicates ? `, ${duplicates} already there` : ""}${refused ? `, ${refused} refused on the server` : ""}.` : r.message, queued, duplicates, refused };
+  return { ok: r.ok, message: r.ok ? `${queued} sent for review${duplicates ? `, ${duplicates} already there` : ""}${refused ? `, ${refused} refused on the server` : ""}.` : r.message, queued, duplicates, refused, ids };
 }

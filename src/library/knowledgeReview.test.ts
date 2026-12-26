@@ -23,7 +23,15 @@ describe("knowledge review", () => {
       counts: { pending: 1, approved: 2, rejected: 1 },
       candidates: [cand({ status: "approved", agents: ["market-research", "atlas-executive"] }), cand({ status: "approved", agents: ["market-research"] }), cand({ status: "pending" }), cand({ status: "rejected" })],
     };
-    expect(intakeAnswers(list)).toEqual({ waiting: 1, approved: 2, readers: 2 });
+    expect(intakeAnswers(list)).toEqual({ waiting: 1, approved: 2, readers: 2, shared: 0 });
+  });
+
+  it("counts knowledge open to every agent in its area, leaving out revoked", () => {
+    const list: IntakeList = {
+      counts: { pending: 2, approved: 1, rejected: 0 },
+      candidates: [cand({ status: "pending", shared: true }), cand({ status: "pending" }), cand({ status: "approved", shared: true, retired_at: "2026-12-26T00:00:00Z" })],
+    };
+    expect(intakeAnswers(list).shared).toBe(1);
   });
 
   it("makes a short subject from the first sentence", () => {
