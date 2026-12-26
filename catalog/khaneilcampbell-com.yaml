@@ -1197,6 +1197,8 @@ agents:
         event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): her first live model work. Ranked 3 live AI engineering openings (Anthropic, Databricks, OpenAI; every link checked against listings fetched that day) against khaneilcampbell.com through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, $0), with fit, gaps and prep steps. Graded 90.0 of 100 (pass); she missed the closest security-focused match. Nothing was applied for or sent. Still Level 1"
       - at: 2026-12-26
         event: "Agent Spec gaps closed (ATLAS-FACTORY-001 F-2, Khaneil 2026-12-26, \"close the agents gaps\"): granted research.web_search, model.light, model.advanced, handoff.report and improvement.propose in src/intelligence/capabilities.ts, the tools her assigned deep-research, report-generation and self-evaluation skills and her career.research work need. Public job pages only, inside each task's cost cap; she still never applies or messages anyone. No mission has used them yet: career.research still has no live adapter. Still Level 1"
+      - at: 2026-12-26
+        event: "Shared skills and tool intelligence (ATLAS-FACTORY-002, Khaneil 2026-12-26): granted research.public_sources (read only, $0): allow-listed public job boards (Greenhouse, Ashby) and her portfolio pages, the reads the EVAL-002 runner hand-codes for her, now shared tools she picks step by step in Atlas's bounded tool loop (src/career/opportunityResearch.ts). Offline only: tested on real day-5 pilot data with scripted answers (4 model steps, 7 tool reads, Atlas's checks passed); no live run, nothing applied for or sent"
     links:
       - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (published, pilot daily 6:30am New York, Dec 21-27)'
         url: https://khancam15.app.n8n.cloud/workflow/K6j0DkJYucYmw1FO
@@ -1205,6 +1207,7 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'Atlas missions: web search and Claude (research.web_search, model.light, model.advanced) on public job pages, a report back and improvement proposals, inside each task''s cost cap (ATLAS-FACTORY-001, 2026-12-26). No live mission yet'
+      - 'Atlas tool loop: reads allow-listed public job boards and khaneilcampbell.com pages (research.public_sources, read only, $0, ATLAS-FACTORY-002). Offline fixtures only until Khaneil approves a live run'
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
