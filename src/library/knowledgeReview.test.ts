@@ -46,7 +46,7 @@ describe("knowledge review", () => {
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/data/memory/intake/c1/decide");
     expect((init.headers as Record<string, string>)["idempotency-key"]).toBe("intake-c1-approve");
-    expect((await decideIntake("c1", { approve: true, subject: "s" }, fetcher as unknown as typeof fetch)).message).toBe("Approved, for you only.");
+    expect((await decideIntake("c1", { approve: true, subject: "s" }, fetcher as unknown as typeof fetch)).message).toBe("Approved, for you only."); // the stub answers without shared
     const refused = vi.fn(async () => Response.json({ message: "Already approved." }, { status: 409 }));
     expect(await decideIntake("c1", { approve: false }, refused as unknown as typeof fetch)).toEqual({ ok: false, message: "Already approved." });
   });

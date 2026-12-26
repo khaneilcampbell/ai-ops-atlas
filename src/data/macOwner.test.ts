@@ -31,7 +31,7 @@ describe("Khaneil's changes from the Mac app", () => {
     const { decideIntake } = await import("../library/knowledgeReview");
     const { searchOrganization, canRemember } = await import("../intelligenceCore/knowledgeClient");
     const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
-    expect((await decideIntake(id, { approve: false, reason: "Old" }, never)).message).toBe("Rejected.");
+    expect((await decideIntake(id, { approve: false, reason: "Old" }, never)).message).toBe("Rejected. No agent reads it now.");
     expect(acted()[0]).toMatchObject({ path: `memory/intake/${id}/decide`, reason: "reject a knowledge passage" });
     expect(await searchOrganization("price (2026)", never)).toEqual({ kind: "ok", items: [] });
     expect(invoke).toHaveBeenCalledWith("live_owner_read", { kind: "memory/search?q=price%20%282026%29&limit=15" });

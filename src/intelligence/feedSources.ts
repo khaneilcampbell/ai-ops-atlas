@@ -193,11 +193,26 @@ export function sourceSummary(p: FeedPlan): string {
 }
 
 /** The queue request for one source: only the ticked, screened passages, never the source itself. */
-export function feedRequest(p: FeedPlan, picked: readonly number[], includePrivate = false) {
+/**
+ * The send's idempotency key: a hash of exactly what is sent. The server takes only [A-Za-z0-9._:-]
+ * (server/data/api.ts), so a title with spaces or accents can't go in it, and a reused title with
+ * different text must not collide.
+ */
+export async function feedKey(body: unknown): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(body))));
+  return `intake-${[...d].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48)}`;
+}
+
+/**
+ * The queue body for one source. hold: Khaneil ticked readers for this batch, so the server keeps it
+ * from the rest of the agents until he approves (otherwise screened passages are shared on arrival).
+ */
+export function feedRequest(p: FeedPlan, picked: readonly number[], includePrivate = false, hold = false) {
   const chosen = picked.map((i) => p.plan.candidates[i]).filter(Boolean);
   const ref = p.source.kind === "chatgpt_export" || p.source.kind === "claude_chat_export" ? `${p.source.title} (${p.source.ref})` : p.source.ref;
   return {
     source: { kind: p.source.kind, ref: ref.slice(0, 300), url: p.source.url, capturedAt: p.source.capturedAt },
     candidates: chosen.map((c) => ({ text: c.text, epistemic: c.epistemic === "ai_recommendation" ? "ai_recommendation" : "historical", domain: c.domain, note: c.note, masked: c.masked, includePrivate })),
+    ...(hold ? { hold: true } : {}),
   };
 }

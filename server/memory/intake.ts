@@ -54,9 +54,10 @@ const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
  */
 function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string | null; capturedAt: string; domain: KnowledgeDomain; epistemic: KnowledgeRecord["epistemic"]; text: string; note: string | null }): Record<string, unknown> | null {
   const firstLine = p.text.split(/(?<=[.!?])\s/)[0] ?? p.text;
+  // The note is for Khaneil's review ("Claims a decision…", "From <report>…"), never the title agents see.
   const at = new Date().toISOString();
   const mapped = toMemoryRow({
-    id: p.id, subject: (p.note || firstLine).slice(0, 120), source: { kind: p.kind, ref: p.ref, url: p.url, capturedAt: p.capturedAt }, classification: "internal", domain: p.domain,
+    id: p.id, subject: firstLine.slice(0, 120), source: { kind: p.kind, ref: p.ref, url: p.url, capturedAt: p.capturedAt }, classification: "internal", domain: p.domain,
     department: "", authorizedAgents: [], missions: [], objectives: [], intelligence: p.text, insights: [], evidence: [], confidence: 0.5, epistemic: p.epistemic,
     validation: "unverified", approval: "approved", createdAt: at, updatedAt: at, reviewAt: null, version: 1, supersedes: null, suspicious: null,
   });
@@ -110,7 +111,8 @@ export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answ
     );
     const cid = rows[0]?.id;
     if (!cid) return null;
-    if (c.includePrivate !== true) {
+    // Held: a private topic, or a batch Khaneil kept to named readers (or a confidential report).
+    if (c.includePrivate !== true && b.hold !== true) {
       const shared = sharedRow({ id: cid, kind, ref, url, capturedAt, domain, epistemic: epistemic as KnowledgeRecord["epistemic"], text: s.text, note });
       if (shared) {
         const row: Record<string, unknown> = { ...shared, created_by: actor.name, updated_by: actor.name };
@@ -199,7 +201,12 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
     }
     if (!b.approve) {
       // Shared on arrival: rejecting takes it away from every agent.
-      if (c.memory_id) await tx.query("UPDATE atlas.memory_items SET retired_at = now(), retired_by = $2, retire_reason = 'rejected in knowledge review', updated_by = $2 WHERE id = $1 AND retired_at IS NULL", [c.memory_id, actor.name]);
+      // A correction made in memory review while it waited (superseded_by) goes with it.
+      if (c.memory_id)
+        await tx.query(
+          "UPDATE atlas.memory_items SET retired_at = now(), retired_by = $2, retire_reason = 'rejected in knowledge review', updated_by = $2 WHERE (id = $1 OR id = (SELECT superseded_by FROM atlas.memory_items WHERE id = $1)) AND retired_at IS NULL",
+          [c.memory_id, actor.name],
+        );
       await tx.query("UPDATE atlas.knowledge_candidates SET status = 'rejected', decided_by = $2, decided_at = now(), reason = $3 WHERE id = $1", [c.id, actor.name, reason]);
       await tx.query("INSERT INTO atlas.memory_events (action, actor, note) VALUES ('refused', $1, $2)", [actor.name, `knowledge intake: rejected candidate ${String(c.id)}`]);
       return ok({ result: "rejected", id: c.id });
@@ -235,10 +242,13 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
     const mapped = toMemoryRow(decided.record);
     if ("error" in mapped) return no(400, mapped.error);
     // No readers named: public or internal knowledge stays with every agent in its area; confidential or restricted stays with Khaneil.
-    const keepShared = !agents.length && (classification === "internal" || classification === "public");
+    // A passage only a private-topic opt-in let through is never opened to every agent.
+    const keepShared = !agents.length && (classification === "internal" || classification === "public") && screenPassage(String(c.passage), false).kind === "keep";
     const row: Record<string, unknown> = { ...mapped.row, ...(keepShared ? { agent_id: null } : {}), updated_by: actor.name, verified_by: mapped.row.verification === "verified" ? actor.name : null };
     const verifiedAt = row.verification === "verified" ? ", verified_at" : "";
-    const [live] = c.memory_id ? await tx.query<{ id: string }>("SELECT id FROM atlas.memory_items WHERE id = $1 AND retired_at IS NULL FOR UPDATE", [c.memory_id]) : [];
+    const [live] = c.memory_id ? await tx.query<{ id: string; retired_at: string | null }>("SELECT id, retired_at FROM atlas.memory_items WHERE id = $1 FOR UPDATE", [c.memory_id]) : [];
+    // Retired or revised in memory review while it waited: that decision stands.
+    if (live?.retired_at) return no(409, "It was retired or corrected in memory review while it waited. Reject it here, or add the corrected text again.");
     let m: { id: string };
     if (live) {
       const cols = Object.keys(row);
@@ -275,7 +285,7 @@ function namedAgents(v: unknown, sensitivity: string): string[] | Answer {
 async function approvedMemory(tx: Db, id: string): Promise<Record<string, unknown> | Answer> {
   if (!isUuid(id)) return no(400, "The candidate id must be a UUID.");
   const [m] = await tx.query<Record<string, unknown>>(
-    "SELECT m.id, m.sensitivity, m.retired_at FROM atlas.knowledge_candidates c JOIN atlas.memory_items m ON m.id = c.memory_id WHERE c.id = $1 AND c.status = 'approved' FOR UPDATE OF m",
+    "SELECT m.id, m.sensitivity, m.retired_at, c.passage FROM atlas.knowledge_candidates c JOIN atlas.memory_items m ON m.id = c.memory_id WHERE c.id = $1 AND c.status = 'approved' FOR UPDATE OF m",
     [id.toLowerCase()],
   );
   if (!m) return no(404, "No approved knowledge with that id.");
@@ -294,7 +304,7 @@ export async function accessIntake({ db, actor, parts, body }: MemoryCtx): Promi
     const agents = namedAgents(obj(body).agents, String(m.sensitivity));
     if (isAnswer(agents)) return agents;
     await tx.query("DELETE FROM atlas.knowledge_access WHERE memory_id = $1", [m.id]);
-    const open = !agents.length && (m.sensitivity === "internal" || m.sensitivity === "shared");
+    const open = !agents.length && (m.sensitivity === "internal" || m.sensitivity === "shared") && screenPassage(String(m.passage), false).kind === "keep";
     const agentId = open ? null : agents.length === 1 ? agents[0] : ACCESS_LIST_AGENT;
     if (agents.length > 1) for (const a of agents) await tx.query("INSERT INTO atlas.knowledge_access (memory_id, agent_id, granted_by) VALUES ($1, $2, $3)", [m.id, a, actor.name]);
     await tx.query("UPDATE atlas.memory_items SET agent_id = $2, updated_by = $3, updated_at = now() WHERE id = $1", [m.id, agentId, actor.name]);

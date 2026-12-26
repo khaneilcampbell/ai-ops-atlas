@@ -12,7 +12,12 @@ import { loadPdfjs } from "./viewers/pdfjs";
 export type FeedFileRead = { ok: true; sources: FeedSource[]; skipped: number } | { ok: false; error: string };
 
 export async function readFeedFile(file: File): Promise<FeedFileRead> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return { ok: false, error: `${file.name || "That item"} couldn't be read. Drop files, not folders.` };
+  }
   const f = feedFormat(file.name, file.size, bytes.subarray(0, 8192));
   if ("error" in f) return { ok: false, error: f.error };
   const at = new Date(file.lastModified || Date.now()).toISOString();

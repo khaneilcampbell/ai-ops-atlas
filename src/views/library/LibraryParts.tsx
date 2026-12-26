@@ -588,7 +588,7 @@ export function OutputDetailPane({
             type="button"
             className="lib-btn"
             disabled={changing}
-            title="Screens this version's summary on this device and adds it to Knowledge review. No agent reads it until you approve it there."
+            title="Screens this version's summary on this device and adds it to Knowledge review. Agents in its area can read it at once, marked unreviewed (a confidential report waits for you)."
             onClick={() =>
               act(async () => {
                 const req = libraryIntakeRequest(detail.id, v);

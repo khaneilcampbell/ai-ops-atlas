@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../../state";
 import { identityFor } from "../../registry/identity";
 import { formatDay } from "../../lib/timezone";
 import { useRefreshOnChange } from "../../entities/changes";
-import { FEED_ACCEPT, FEED_FORMATS, feedRequest, MAX_FEED_FILES, pasteSource, planSource, sourceSummary, type FeedPlan, type FeedSource } from "../../intelligence/feedSources";
+import { FEED_ACCEPT, FEED_FORMATS, feedKey, feedRequest, MAX_FEED_FILES, pasteSource, planSource, sourceSummary, type FeedPlan, type FeedSource } from "../../intelligence/feedSources";
 import { addBatch, batchOf, linkFields, loadBatches, rememberBatch, type KnowledgeBatch, type KnowledgeLink } from "../../library/knowledgeBatch";
 import { fetchMissions } from "../../missions/client";
 import { fetchStoredStrategy } from "../../strategy/client";
@@ -105,7 +105,7 @@ export function KnowledgeReview() {
 }
 
 function Intro() {
-  return <p className="lib-sub">Passages screened from what you add. Nothing reaches an agent until you approve it, and only the agents you tick can read it.</p>;
+  return <p className="lib-sub">Passages screened from what you add. Each one goes to every agent in its area at once, marked unreviewed. Approving marks it trusted, ticking agents keeps it to them, and rejecting takes it back.</p>;
 }
 
 // ── Add knowledge (read and screened on this device) ─────────────────────────
@@ -149,8 +149,24 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
   const plans = useMemo(() => sources.map((s) => planSource(s, includePrivate)), [sources, includePrivate]);
   const shown = useMemo(() => plans.filter((p) => p.plan.candidates.length || p.leftOut.length).sort((a, b) => b.plan.candidates.length - a.plan.candidates.length), [plans]);
   const key = (p: FeedPlan) => `${p.source.kind}:${p.source.ref}`;
-  // Every passage starts ticked: Khaneil unticks what he doesn't want reviewed.
-  useEffect(() => setPicked(Object.fromEntries(plans.map((p) => [key(p), p.plan.candidates.map((_, i) => i)]))), [plans]);
+  // Passage counts as last shown, to tell a changed source from one that only re-rendered.
+  const counts = useRef<Record<string, number>>({});
+  // A new source starts with every passage ticked; one already shown keeps what Khaneil unticked
+  // (unless the private-topic switch changed its passages, which starts it over).
+  useEffect(
+    () =>
+      setPicked((prev) =>
+        Object.fromEntries(plans.map((p) => {
+          const all = p.plan.candidates.map((_, i) => i);
+          const had = prev[key(p)];
+          return [key(p), had && had.every((i) => i < all.length) && counts.current[key(p)] === all.length ? had : all];
+        })),
+      ),
+    [plans],
+  );
+  useEffect(() => {
+    counts.current = Object.fromEntries(plans.map((p) => [key(p), p.plan.candidates.length]));
+  }, [plans]);
   const total = Object.values(picked).reduce((n, l) => n + l.length, 0);
   const quiet = plans.filter((p) => !p.plan.candidates.length && !p.leftOut.length).length;
 
@@ -195,7 +211,8 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
     for (const p of plans) {
       const chosen = picked[key(p)] ?? [];
       if (!chosen.length) continue;
-      const r = await sendForReview(feedRequest(p, chosen, includePrivate), `intake-${p.source.kind}-${p.source.ref}-${chosen.join(".")}-${includePrivate ? 1 : 0}`.slice(0, 200));
+      const body = feedRequest(p, chosen, includePrivate, readers.length > 0);
+      const r = await sendForReview(body, await feedKey(body));
       if (!r.ok) {
         failed = r.message;
         break;
@@ -230,7 +247,7 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
       >
         <input type="file" multiple accept={FEED_ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} disabled={busy || reading} />
         <b>{reading ? "Reading…" : "Drop files here or choose"}</b>
-        <span>Read and screened on this device, never uploaded. Only passages you tick are sent.</span>
+        <span>Read and screened on this device; only passages you tick are sent, and agents can read those at once.</span>
       </label>
       <div className="kr-paste">
         <textarea id="kr-paste" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Or paste text, with an https link to where it came from" aria-label="Paste text or a link" disabled={busy} />
@@ -256,7 +273,7 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
               </select>
             </label>
           )}
-          <Readers picked={readers} toggle={toggleReader} suggested={[]} disabled={busy} legend="Keep it to these agents (optional)" openTo="its area" />
+          <Readers picked={readers} toggle={toggleReader} suggested={[]} disabled={busy} legend="Keep it to these agents (optional)" openTo="its area" holdNote />
           <div className="kr-actions">
             <button type="button" className="kr-ok" disabled={busy || total === 0} onClick={send}>{busy ? "Sending…" : `Send ${total} for review`}</button>
             <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
@@ -299,7 +316,7 @@ const PRIVACY: { id: NonNullable<IntakeDecision["classification"]>; label: strin
 ];
 const isTruth = (v: string): v is NonNullable<IntakeDecision["epistemic"]> => (TRUTH as string[]).includes(v);
 
-function Readers({ picked, toggle, suggested, disabled, legend = "Who may read it", openTo }: { picked: string[]; toggle: (id: string) => void; suggested: string[]; disabled: boolean; legend?: string; openTo?: string }) {
+function Readers({ picked, toggle, suggested, disabled, legend = "Who may read it", openTo, holdNote = false }: { picked: string[]; toggle: (id: string) => void; suggested: string[]; disabled: boolean; legend?: string; openTo?: string; holdNote?: boolean }) {
   const { catalog } = useAtlas();
   const name = (id: string) => identityFor(id, catalog.agents).name;
   const shown = [...new Set([...suggested, ...picked])];
@@ -319,6 +336,7 @@ function Readers({ picked, toggle, suggested, disabled, legend = "Who may read i
         </select>
       )}
       {picked.length === 0 && <span className="kr-hint">{openTo ? `None ticked: every agent in ${openTo}` : "None ticked: only you"}</span>}
+      {holdNote && picked.length > 0 && <span className="kr-hint">No agent reads it until you approve</span>}
     </fieldset>
   );
 }
@@ -365,11 +383,12 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
     run(async () => {
       let n = 0;
       for (const x of batchWaiting) {
-        const r = await decideIntake(x.id, { approve: true, subject: subjectOf(x.passage), agents: batch?.agents ?? [], epistemic: isTruth(x.epistemic) ? x.epistemic : "historical", classification: "internal", confidence: 0.5, reviewAt: defaultReviewDate(), ...linkFields(batch?.link ?? null) });
+        // The readers and privacy set on this card apply to the whole batch.
+        const r = await decideIntake(x.id, { approve: true, subject: subjectOf(x.passage), agents: restricted ? [] : picked, epistemic: isTruth(x.epistemic) ? x.epistemic : "historical", classification: privacy, confidence: 0.5, reviewAt: defaultReviewDate(), ...linkFields(batch?.link ?? null) });
         if (!r.ok) return { ok: false, message: `Stopped after ${n} of ${batchWaiting.length}: ${r.message}` };
         n++;
       }
-      return { ok: true, message: `Approved ${n} for ${batch?.agents.length ? `${batch.agents.length} agent${batch.agents.length === 1 ? "" : "s"}` : "every agent in its area"}.` };
+      return { ok: true, message: `Approved ${n} for ${picked.length && !restricted ? `${picked.length} agent${picked.length === 1 ? "" : "s"}` : privacy === "internal" || privacy === "public" ? "every agent in its area" : "you only"}.` };
     });
   const status = c.status;
 
@@ -407,7 +426,7 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
           <div className="kr-actions">
             <button type="button" className="kr-ok" disabled={busy} onClick={() => approve()}>Approve</button>
             <button type="button" disabled={busy} onClick={() => approve(true)} title="Keep it as your own verified decision">Approve as my decision</button>
-            {batchWaiting.length > 1 && batchWaiting[0]?.id === c.id && <button type="button" disabled={busy} onClick={approveBatch} title="Each passage keeps its own wording; readers and link come from this batch">Approve all {batchWaiting.length} from this batch</button>}
+            {batchWaiting.length > 1 && batchWaiting[0]?.id === c.id && <button type="button" disabled={busy} onClick={approveBatch} title="Each passage keeps its own wording; the readers and privacy on this card and the batch's link apply to all">Approve all {batchWaiting.length} with these readers</button>}
             <button type="button" className="kr-no" disabled={busy} onClick={() => run(() => decideIntake(c.id, { approve: false }))}>Reject</button>
             <button type="button" className="lib-link kr-more" onClick={() => setMore(!more)} aria-expanded={more}>{more ? "Less" : "More"}</button>
           </div>
@@ -425,7 +444,7 @@ function Card({ c, batch, batchWaiting, onDone }: { c: KnowledgeCandidate; batch
           </>
         ) : (
           <>
-            <p className="kr-decided">{c.agents.length ? `Readable by ${c.agents.map(name).join(", ")}` : "Readable by you only"}{c.decided_at ? ` · approved ${formatDay(c.decided_at)}` : ""}</p>
+            <p className="kr-decided">{c.agents.length ? `Readable by ${c.agents.map(name).join(", ")}` : c.shared ? `Readable by every agent in ${c.area ?? "its area"}` : "Readable by you only"}{c.decided_at ? ` · approved ${formatDay(c.decided_at)}` : ""}</p>
             <div className="kr-actions">
               <button type="button" disabled={busy} onClick={() => setEditing(true)}>Change readers</button>
               <button type="button" className="kr-no" disabled={busy} onClick={() => run(() => revokeKnowledge(c.id, "revoked from knowledge review"))}>Revoke</button>

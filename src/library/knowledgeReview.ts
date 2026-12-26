@@ -142,7 +142,8 @@ export async function decideIntake(id: string, d: IntakeDecision, fetcher: typeo
   if (!r.ok) return { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
   announceChange(["memory"]);
   const named = d.agents?.length ?? 0;
-  return { ok: true, message: !d.approve ? "Rejected." : named ? `Approved for ${named} agent${named === 1 ? "" : "s"}.` : "Approved, for you only." };
+  const open = (r.body as { shared?: boolean }).shared === true;
+  return { ok: true, message: !d.approve ? "Rejected. No agent reads it now." : named ? `Approved for ${named} agent${named === 1 ? "" : "s"}.` : open ? "Approved for every agent in its area." : "Approved, for you only." };
 }
 
 /** A short subject from the passage's first words, which Khaneil can edit before approving. */
@@ -156,11 +157,11 @@ async function post(path: string, body: unknown, key: string, fetcher: typeof fe
   return { ok: r.ok, message: r.body.message ?? (r.ok ? "Done." : `The site answered ${r.status}.`), body: r.body };
 }
 
-/** Change who may read approved knowledge. An empty list keeps it Khaneil's only. */
+/** Change who may read approved knowledge. An empty list opens it to every agent in its area (Khaneil only when confidential). */
 export async function setReaders(id: string, agents: string[], fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
   const r = await post(`/api/data/memory/intake/${encodeURIComponent(id)}/access`, { agents }, `intake-access-${id}-${[...agents].sort().join(",")}`, fetcher);
   if (r.ok) announceChange(["memory"]);
-  return { ok: r.ok, message: r.ok ? (agents.length ? `Readers updated: ${agents.length}.` : "Now readable by you only.") : r.message };
+  return { ok: r.ok, message: r.ok ? (agents.length ? `Readers updated: ${agents.length}.` : r.body.shared === true ? "Now readable by every agent in its area." : "Now readable by you only.") : r.message };
 }
 
 /** Revoke approved knowledge: no agent reads it again. */

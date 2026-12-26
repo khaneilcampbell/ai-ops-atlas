@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asParagraphs, documentSource, exportSources, feedFormat, feedRequest, linesToParagraphs, MAX_FEED_FILE_BYTES, parseCsv, pasteSource, planSource, rowsToParagraphs, sourceSummary, type FeedSource } from "./feedSources";
+import { asParagraphs, documentSource, exportSources, feedFormat, feedKey, feedRequest, linesToParagraphs, MAX_FEED_FILE_BYTES, parseCsv, pasteSource, planSource, rowsToParagraphs, sourceSummary, type FeedSource } from "./feedSources";
 
 // ATLAS-FEED-001 Phase 2: what Add knowledge reads, and what it sends. Synthetic text only.
 
@@ -88,5 +88,22 @@ describe("planSource and feedRequest", () => {
     expect(req.candidates).toHaveLength(1);
     expect(JSON.stringify(req)).not.toContain("night-scene pack");
     expect(req.candidates[0].epistemic).toBe("historical");
+  });
+});
+
+describe("feedKey and hold", () => {
+  it("makes a key the server accepts from any title, and different keys for different text", async () => {
+    const a = await feedKey({ source: { ref: "Pasted text, 12/26/2026 (Café notes)" }, candidates: [{ text: "one" }] });
+    const b = await feedKey({ source: { ref: "Pasted text, 12/26/2026 (Café notes)" }, candidates: [{ text: "two" }] });
+    expect(a).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
+    expect(a).not.toBe(b);
+  });
+
+  it("asks the server to hold a batch only when readers were ticked", () => {
+    const src = documentSource("notes.md", "Benjaire Etsy listing price is $7 for the starter night-scene pack.", "2026-12-26T00:00:00Z");
+    if ("error" in src) throw new Error(src.error);
+    const p = planSource(src, false);
+    expect(feedRequest(p, [0])).not.toHaveProperty("hold");
+    expect(feedRequest(p, [0], false, true)).toMatchObject({ hold: true });
   });
 });

@@ -203,6 +203,33 @@ describe("knowledge intake routes", () => {
     expect(p.memory_id).toBeNull();
   });
 
+  it("holds a batch kept to named readers, and never opens a private-topic passage on approval", async () => {
+    const held = await owner("POST", "memory/intake", { source, candidates: [{ text: PRICE, epistemic: "historical" }], hold: true });
+    const [c] = await db.query<J>("SELECT memory_id FROM atlas.knowledge_candidates WHERE id = $1", [held.json.queued[0]]);
+    expect(c.memory_id).toBeNull();
+    expect((await search(K.nadia, "night-scene")).json.memory).toEqual([]);
+
+    const priv = await submit([{ text: "Benjaire family budget for the Etsy launch is set by my partner and me.", epistemic: "historical", includePrivate: true }]);
+    const ok = await owner("POST", `memory/intake/${priv.json.queued[0]}/decide`, { approve: true, subject: "Launch budget" });
+    expect(ok.json.shared).toBe(false);
+    expect((await search(K.nadia, "family budget")).json.memory).toEqual([]);
+    expect((await owner("POST", `memory/intake/${priv.json.queued[0]}/access`, { agents: [] })).json.shared).toBe(false);
+  });
+
+  it("keeps a memory review retire: approving a passage retired while it waited is refused", async () => {
+    const id = await queueOne();
+    const [c] = await db.query<J>("SELECT memory_id FROM atlas.knowledge_candidates WHERE id = $1", [id]);
+    await db.query("UPDATE atlas.memory_items SET retired_at = now(), retired_by = 'Khaneil', retire_reason = 'wrong' WHERE id = $1", [c.memory_id]);
+    expect((await owner("POST", `memory/intake/${id}/decide`, { approve: true, subject: "Price" })).status).toBe(409);
+    expect((await db.query("SELECT 1 FROM atlas.memory_items WHERE retired_at IS NULL AND content LIKE '%night-scene%'")).length).toBe(0);
+  });
+
+  it("subjects agents see are the passage's words, not the review note", async () => {
+    const r = await submit([{ text: PRICE, epistemic: "historical", note: "Claims a decision: Khaneil confirms before agents treat it as one" }]);
+    const [m] = await db.query<J>("SELECT m.title FROM atlas.knowledge_candidates c JOIN atlas.memory_items m ON m.id = c.memory_id WHERE c.id = $1", [r.json.queued[0]]);
+    expect(String(m.title)).not.toContain("Claims a decision");
+  });
+
   it("refuses unknown agents, restricted knowledge named to an agent, and approvals without a subject", async () => {
     const id = await queueOne();
     expect((await owner("POST", `memory/intake/${id}/decide`, { approve: true, subject: "x", agents: ["made-up-agent"] })).status).toBe(400);
@@ -255,6 +282,8 @@ describe("knowledge intake routes", () => {
     expect(req.body.candidates[0]).toMatchObject({ epistemic: "ai_recommendation", note: expect.stringContaining("benjaire-shop-manager · agent-self-reports · run n8n-9001") });
     expect(libraryIntakeRequest("out_test01", { ...report, archivedAt: "2026-12-18T00:00:00Z" })).toHaveProperty("error");
     expect(libraryIntakeRequest("out_test01", { ...report, confidentiality: "restricted" })).toHaveProperty("error");
+    expect(libraryIntakeRequest("out_test01", { ...report, confidentiality: "confidential" })).toMatchObject({ body: { hold: true } });
+    expect(req.body).not.toHaveProperty("hold");
 
     const sent = await owner("POST", "memory/intake", req.body);
     expect(sent.status).toBe(201);
