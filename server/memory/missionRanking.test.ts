@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MemoryRow } from "../../src/data/memory";
 import { askMemory, assessEvidence, figuresOf, rankByQuestion } from "../../src/data/memoryIntel";
-import { MISSION_LEAD_ITEMS, MISSION_POLICY_ITEMS, MISSION_TRUSTED_ITEMS, rankForMission } from "./center";
+import { MISSION_LEAD_ITEMS, MISSION_LINK_BONUS, MISSION_POLICY_ITEMS, MISSION_TRUSTED_ITEMS, rankForMission } from "./center";
 
 // RAG-001 Phase 2: the mission hand-over ranks memory by the task, keeps standing policies to their own
 // slots, and says how strong its evidence is. The 56-question eval is in ragEval/baseline.test.ts.
@@ -48,6 +48,29 @@ describe("rankForMission", () => {
     const retry = rankForMission([lesson, other], { ...task, attempt: 2 }, NOW);
     expect(retry.rankedIds).toContain(lesson.id);
     expect(retry.leads.map((l) => l.id)).toContain(lesson.id);
+  });
+
+  it("lifts knowledge linked to this mission over the same text linked elsewhere (ATLAS-FEED-001)", () => {
+    const other = row({ title: "Etsy fee check", content: "Etsy listing fees noted for the shop.", tags: ["mission:ATLAS-009"] });
+    const linked = row({ title: "Etsy fee check", content: "Etsy listing fees noted for the shop.", tags: ["mission:ATLAS-008"] });
+    const strong = row({ title: "Etsy listing fee and transaction fee", content: "Etsy listing fee is $0.20. The Etsy transaction fee is 6.5%. Current Etsy fee page.", ...verified });
+    expect(rankForMission([other, linked], task, NOW).rankedIds).toEqual([other.id, linked.id]);
+    const after = rankForMission([other, linked, strong], { ...task, missionCode: "ATLAS-008" }, NOW);
+    expect(after.rankedIds).toEqual([strong.id, linked.id, other.id]);
+  });
+
+  it("hands over linked knowledge with no shared words, below the task's own memory", () => {
+    const linked = row({ title: "Pinterest saves", content: "Post new listings on Tuesdays.", tags: ["mission:ATLAS-008"] });
+    const own = row({ title: "Earlier note", content: "Check the help center copy.", task_key: "mission.etsy-fees" });
+    const got = rankForMission([linked, own], { ...task, missionCode: "ATLAS-008" }, NOW);
+    expect(got.rankedIds).toEqual([own.id, linked.id]);
+    expect(got.leads.map((l) => l.id)).toContain(linked.id);
+    expect(MISSION_LINK_BONUS).toBeLessThan(4);
+  });
+
+  it("never reads a link to widen access: only rows it was given", () => {
+    const got = rankForMission([], { ...task, missionCode: "ATLAS-008" }, NOW);
+    expect(got.rankedIds).toEqual([]);
   });
 
   it("says when nothing matches", () => {

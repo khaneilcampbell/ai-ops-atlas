@@ -20,7 +20,15 @@ conversations.json. Khaneil picked layout A, "One panel".
 Unchanged: the server screens every passage again; only ticked, screened passages are sent; no agent
 reads anything until Khaneil approves it, and then only the agents he named (`memoryVisibility`).
 
-## Next
+## Phase 3: mission runs favor linked knowledge
 
-Mission retrieval does not yet favor knowledge linked to the running mission (`rankForMission` ignores
-the tags). Adding that needs the RAG eval to show no recall loss and 0 unauthorized.
+`rankForMission` (`server/memory/center.ts`) adds `MISSION_LINK_BONUS` (3) to memory tagged
+`mission:<code>` for the mission being run, so knowledge Khaneil linked on approval moves up and is
+handed over even without shared words. It stays below the task's own memory (6) and a retry's
+failure lesson (4), and it only reorders rows `memoryVisibility` already allowed, so no agent reads
+more than before. The RAG eval (`server/memory/ragEval`, 56 + 82 questions) is unchanged: its corpus
+carries no mission tags, and recall, evidence labels and 0 unauthorized all match. Tests:
+`server/memory/missionRanking.test.ts`.
+
+Objective links (`objective:<code>`) are stored and shown but not ranked: a mission task does not
+carry its objective code yet.

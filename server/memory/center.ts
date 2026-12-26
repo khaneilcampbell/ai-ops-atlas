@@ -220,6 +220,12 @@ export const MISSION_TRUSTED_TOKENS = 1200;
 export const MISSION_LEAD_TOKENS = 700;
 /** Standing policies (human_approved, tagged "always") take at most this many trusted slots, after the relevant knowledge. */
 export const MISSION_POLICY_ITEMS = 2;
+/**
+ * Lift for knowledge Khaneil linked to this mission when he approved it (tag mission:<code>,
+ * ATLAS-FEED-001 Phase 3). Below this task's own memory (6) and a retry's failure lesson (4), so it
+ * reorders within what the task may already read and never outranks either.
+ */
+export const MISSION_LINK_BONUS = 3;
 
 /**
  * Orders memory for one mission task (RAG-001 Phase 2). Before, standing policies went first whatever
@@ -227,16 +233,21 @@ export const MISSION_POLICY_ITEMS = 2;
  * found (docs/rag/phase-1-baseline.md). Now: the same ranking as Ask Memory over the task's title,
  * objective and work kind, a standing policy included when it matches like any other memory, memory
  * from this exact task (and, on a retry, its failure lessons) first. Policies that don't match only
- * fill spare trusted slots, at most MISSION_POLICY_ITEMS policies in all. Rows come already limited
+ * fill spare trusted slots, at most MISSION_POLICY_ITEMS policies in all. Knowledge Khaneil linked to
+ * this mission on approval (mission:<code> tag) gets MISSION_LINK_BONUS. Rows come already limited
  * by memoryVisibility, so ranking never widens access.
  */
-export function rankForMission(all: readonly MemoryRow[], task: { title: string; objective: string; work: string; planKey: string; attempt: number }, now: number) {
+export function rankForMission(all: readonly MemoryRow[], task: { title: string; objective: string; work: string; planKey: string; attempt: number; missionCode?: string }, now: number) {
   const rows = usableMemory(all);
   const question = `${task.title} ${task.objective} ${task.work.replace(/[._]/g, " ")}`;
   const always = (m: MemoryRow) => m.category === "human_approved" && m.tags.includes("always");
   const taskKey = `mission.${task.planKey}`;
   const ranked = rankByQuestion(question, rows);
-  const bonus = (m: MemoryRow) => (m.task_key === taskKey ? 6 : 0) + (task.attempt > 1 && m.kind === "lesson" && m.error_class === "mission.task_failed" ? 4 : 0);
+  const linkTag = task.missionCode ? `mission:${task.missionCode}` : null;
+  const bonus = (m: MemoryRow) =>
+    (m.task_key === taskKey ? 6 : 0) +
+    (task.attempt > 1 && m.kind === "lesson" && m.error_class === "mission.task_failed" ? 4 : 0) +
+    (linkTag && m.tags.includes(linkTag) ? MISSION_LINK_BONUS : 0);
   const seen = new Set(ranked.map((x) => x.m.id));
   const keyed = rows.filter((m) => !seen.has(m.id) && bonus(m) > 0).map((m) => ({ m, score: 0, coverage: 0, matched: [] as string[] }));
   const ordered = [...ranked, ...keyed].map((x) => ({ m: x.m, final: x.score + bonus(x.m) })).sort((a, b) => b.final - a.final || a.m.id.localeCompare(b.m.id)).map((x) => x.m);
