@@ -4,7 +4,11 @@ import { LIFE_DOMAINS } from "../../strategy/domains";
 import { domainSensitivity, MAX_GOAL_BUDGET_USD, nextObjectiveCode, PRIORITIES, type CreateInput } from "../../strategy/stored";
 import type { StrategySeed } from "../../strategy/seeds";
 import { METRIC_UNITS, type LifeDomainId, type MetricUnit, type ProgressMethod, type StrategyPriority } from "../../strategy/types";
+import { objectiveSuggestions, type Suggestion } from "../../strategy/suggestions";
+import { guessObjective, type AutofillGuess } from "../../strategy/autofill";
+import { useMissions } from "../../missions/client";
 import type { EditContext } from "./GoalEditor";
+import { requestStrategyGoal } from "./openPage";
 
 // "New objective" in Compass (2026-12-26, design A): one form above the objective list, opened from
 // the Compass header and from Business > Goals. Saving stores an active objective with the next LS
@@ -36,12 +40,16 @@ export interface NewObjectiveProps {
   seeds: readonly StrategySeed[];
   edit: EditContext;
   domain: LifeDomainId;
+  /** True when the area came from where the form was opened (Business > Goals), so autofill keeps it. */
+  areaPicked?: boolean;
   onClose: () => void;
   /** After a save: the code it was stored as, and whether Khaneil asked to plan a mission next. */
   onCreated: (code: string, plan: boolean) => void;
 }
 
-export function NewObjectiveForm({ seeds, edit, domain: firstDomain, onClose, onCreated }: NewObjectiveProps) {
+type Field = "domain" | "method" | "unit" | "target" | "priority";
+
+export function NewObjectiveForm({ seeds, edit, domain: firstDomain, areaPicked = false, onClose, onCreated }: NewObjectiveProps) {
   const [domain, setDomain] = useState<LifeDomainId>(firstDomain);
   const [title, setTitle] = useState("");
   const [why, setWhy] = useState("");
@@ -56,6 +64,42 @@ export function NewObjectiveForm({ seeds, edit, domain: firstDomain, onClose, on
   const [error, setError] = useState<string | null>(null);
   const code = useMemo(() => nextObjectiveCode(seeds.map((s) => s.code)), [seeds]);
   const measured = method === "verified_measurement";
+  const { data } = useMissions();
+  const missions = useMemo(() => (data.state === "ready" ? data.value.missions : []), [data]);
+  // Fields Khaneil set by hand; autofill never changes those.
+  const [touched, setTouched] = useState<ReadonlySet<Field>>(() => new Set<Field>(areaPicked ? ["domain"] : []));
+  const touch = (f: Field) => setTouched((t) => new Set(t).add(f));
+  const [guess, setGuess] = useState<AutofillGuess | null>(null);
+  const typeTitle = (v: string) => {
+    setTitle(v);
+    setUsed(null);
+    const g = guessObjective(v, seeds);
+    setGuess(g);
+    if (!g) return;
+    if (!touched.has("method")) setMethod(g.progressMethod);
+    if (g.metricUnit && !touched.has("unit")) setUnit(g.metricUnit);
+    if (!touched.has("target")) setTarget(g.targetValue === null ? "" : String(g.targetValue));
+    if (g.priority && !touched.has("priority")) setPriority(g.priority);
+    if (g.domain && !touched.has("domain")) setDomain(g.domain);
+  };
+  const suggestions = useMemo(() => objectiveSuggestions(domain, seeds, missions), [domain, seeds, missions]);
+  const [used, setUsed] = useState<string | null>(null);
+  const use = (s: Suggestion) => {
+    if (!s.fill) {
+      // A draft is confirmed on its own row, not created again.
+      if (s.ref) requestStrategyGoal(s.ref);
+      return onClose();
+    }
+    setUsed(s.id);
+    setGuess(null);
+    setTitle(s.fill.title);
+    setWhy(s.fill.description ?? "");
+    setMethod(s.fill.progressMethod);
+    if (s.fill.metricUnit) setUnit(s.fill.metricUnit);
+    setTarget(s.fill.targetValue === null ? "" : String(s.fill.targetValue));
+    setBaseline("");
+    setError(null);
+  };
 
   if (!edit.canEdit)
     return (
@@ -104,19 +148,44 @@ export function NewObjectiveForm({ seeds, edit, domain: firstDomain, onClose, on
         <legend>Area</legend>
         <div className="ls-chips">
           {LIFE_DOMAINS.map((d) => (
-            <button key={d.id} type="button" className={`ls-chip${d.id === domain ? " on" : ""}`} aria-pressed={d.id === domain} onClick={() => setDomain(d.id)}>{shortArea(d.label)}</button>
+            <button key={d.id} type="button" className={`ls-chip${d.id === domain ? " on" : ""}`} aria-pressed={d.id === domain} onClick={() => (setDomain(d.id), setUsed(null), touch("domain"))}>{shortArea(d.label)}</button>
           ))}
         </div>
       </fieldset>
+      {suggestions.length > 0 && (
+        <section className="ls-new-field" aria-label={`Suggestions for ${shortArea(LIFE_DOMAINS.find((d) => d.id === domain)?.label ?? domain)}`}>
+          <div className="ls-sug-head">
+            <span>Start from what Atlas already knows about {shortArea(LIFE_DOMAINS.find((d) => d.id === domain)?.label ?? domain)}</span>
+            <span className="cc-meta">From your records, no AI</span>
+          </div>
+          <ul className="ls-sugs">
+            {suggestions.map((s) => (
+              <li key={s.id}>
+                <button type="button" className={`ls-sug${used === s.id ? " on" : ""}`} aria-pressed={used === s.id} onClick={() => use(s)}>
+                  <b>{s.title}</b>
+                  <span>{s.doneWhen}</span>
+                  <small>{s.ref && <span className="ls-code">{s.ref}</span>} {s.source}</small>
+                  <span className="ls-sug-use">{s.fill ? (used === s.id ? "Filled in below" : "Use this ›") : "Go to it ›"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="ls-form-row ls-new-two">
-        <label>Objective<input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Example: Publish three AI engineering case studies" required /></label>
+        <label>Objective<input value={title} maxLength={200} onChange={(e) => typeTitle(e.target.value)} placeholder="Write your own, or use a suggestion" required /></label>
         <label>Why it matters (optional)<input value={why} maxLength={4000} onChange={(e) => setWhy(e.target.value)} placeholder="One line, for you and for the agents in this area" /></label>
       </div>
+      {guess && (
+        <p className="ls-autofill" role="status">
+          <b>Filled in for you.</b> {guess.reason} Change anything; Atlas won't overwrite what you set.
+        </p>
+      )}
       <fieldset className="ls-new-field">
         <legend>How you'll know it's done</legend>
         <div className="ls-done-when">
           {DONE_WHEN_OPTIONS.map((o) => (
-            <button key={o.id} type="button" className={`ls-option${o.id === method ? " on" : ""}`} aria-pressed={o.id === method} onClick={() => setMethod(o.id)}>
+            <button key={o.id} type="button" className={`ls-option${o.id === method ? " on" : ""}`} aria-pressed={o.id === method} onClick={() => (setMethod(o.id), touch("method"))}>
               {o.label}
               <small>{o.hint}</small>
             </button>
@@ -124,16 +193,16 @@ export function NewObjectiveForm({ seeds, edit, domain: firstDomain, onClose, on
         </div>
       </fieldset>
       <div className="ls-form-row">
-        {measured && <label>Target<input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="3" /></label>}
+        {measured && <label>Target<input inputMode="decimal" value={target} onChange={(e) => (setTarget(e.target.value), touch("target"))} placeholder="3" /></label>}
         {measured && (
           <label>Unit
-            <select value={unit} onChange={(e) => setUnit(e.target.value as MetricUnit)}>{METRIC_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</select>
+            <select value={unit} onChange={(e) => (setUnit(e.target.value as MetricUnit), touch("unit"))}>{METRIC_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</select>
           </label>
         )}
         {measured && <label>Baseline today (optional)<input inputMode="decimal" value={baseline} onChange={(e) => setBaseline(e.target.value)} placeholder="0" /></label>}
         <label>By when (optional)<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label>Priority
-          <select value={priority} onChange={(e) => setPriority(e.target.value as StrategyPriority)}>{PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+          <select value={priority} onChange={(e) => (setPriority(e.target.value as StrategyPriority), touch("priority"))}>{PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
         </label>
       </div>
       <div className="ls-form-row ls-new-two">

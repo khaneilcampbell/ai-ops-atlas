@@ -70,8 +70,18 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(page.locator(".ls-tabs button[aria-selected=true]")).toHaveText("Objectives");
     await expect(form).toContainText("Will be saved as LS-012");
     await expect(form.getByRole("button", { name: "Career", pressed: true })).toBeVisible();
+    // Suggestions from records: the two Career drafts first (each opens its row), then the focus list.
+    const sugs = form.getByRole("region", { name: "Suggestions for Career" });
+    await expect(sugs.getByRole("listitem")).toHaveCount(3);
+    await expect(sugs).toContainText("Confirm LS-008 first");
+    await sugs.getByRole("button", { name: /Career transition objectives/ }).click();
+    await expect(form.getByLabel("Objective")).toHaveValue("Career transition objectives");
+    await expect(form.getByRole("button", { name: "I'll confirm it", pressed: true })).toBeVisible();
+    // Autofill from the words: a count with its target.
     await form.getByLabel("Objective").fill("Publish three case studies");
-    await form.getByLabel("Target").fill("3");
+    await expect(form.getByRole("status").filter({ hasText: "Filled in for you" })).toContainText("measured by counting with a target of 3");
+    await expect(form.getByRole("button", { name: "A number I'll record", pressed: true })).toBeVisible();
+    await expect(form.getByLabel("Target")).toHaveValue("3");
     await form.getByLabel("By when (optional)").fill("2027-03-31");
     await form.getByLabel("Priority").selectOption("high");
     await expect(form).toContainText("You, and agents working in Career, can read it.");
@@ -96,6 +106,11 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     const again = page.getByRole("form", { name: "New objective" });
     await expect(again).toBeVisible();
     await expect(again.getByRole("button", { name: "Business", pressed: true })).toBeVisible();
+    await expect(again.getByRole("region", { name: "Suggestions for Business" })).toContainText("BJR-");
+    // Autofill keeps Business, picked by where the form was opened, and reads money.
+    await again.getByLabel("Objective").fill("Reach $1,000 in sales");
+    await expect(again.getByLabel("Target")).toHaveValue("1000");
+    await expect(again.getByLabel("Unit")).toHaveValue("usd");
     await shot(page, again, `from-business-${label}.png`, label);
   });
 }

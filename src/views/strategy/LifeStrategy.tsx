@@ -263,17 +263,22 @@ export function LifeStrategyView() {
   // whenever another screen asks for a page while Compass is already open.
   const requests = useStrategyRequests();
   const [creating, setCreating] = useState<LifeDomainId | null>(null);
+  const [areaPicked, setAreaPicked] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   useEffect(() => {
     const page = takeRequestedPage();
     if (page) setTab(page);
     const area = takeNewObjective();
-    if (area) setCreating(area);
+    if (area) {
+      setCreating(area);
+      setAreaPicked(true);
+    }
   }, [requests]);
   const { setView } = useAtlas();
   const openNew = () => {
     setCreated(null);
     setCreating("career");
+    setAreaPicked(false);
     setTab("Objectives");
   };
   const onCreated = (code: string, plan: boolean) => {
@@ -320,7 +325,7 @@ export function LifeStrategyView() {
           edit={edit}
           top={
             creating ? (
-              <NewObjectiveForm key={creating} seeds={input.seeds} edit={edit} domain={creating} onClose={() => setCreating(null)} onCreated={onCreated} />
+              <NewObjectiveForm key={creating} seeds={input.seeds} edit={edit} domain={creating} areaPicked={areaPicked} onClose={() => setCreating(null)} onCreated={onCreated} />
             ) : created ? (
               <p className="ls-note ok" role="status">Created {created}. It's active, listed under its area below, and ready for a mission.</p>
             ) : null
