@@ -16,7 +16,7 @@
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.
 
-import type { Db } from "../data/db";
+import { DbUnavailable, type Db } from "../data/db";
 import { healthReport, type HealthEnv } from "../health";
 import { dataHealth } from "../data/health";
 import { reply } from "../http";
@@ -73,6 +73,14 @@ const MAX_REPORT = 40_000;
  * Dec 24). It gets its own limit, still under the 120 seconds the worker waits for the answer (transport.py).
  */
 export const CREW_CALL_TIMEOUT_MS = 110_000;
+
+/**
+ * Gemini retries a busy model (up to 3 tries of 60 s), which can outlast the crew call's limit: on Dec 24 the
+ * route gave up at 110 s while Gemini was still retrying, so the request stayed "reserved" and the crew got a
+ * bare 503. The model gets this long instead and then stops, so the request is closed as failed and the crew
+ * hears why. 15 s are left for reading Atlas's records and answering.
+ */
+export const CREW_MODEL_BUDGET_MS = CREW_CALL_TIMEOUT_MS - 15_000;
 
 const short = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -137,7 +145,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [] }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
           return reply(r.status, r.body);
         }, CREW_CALL_TIMEOUT_MS);
       }
@@ -145,6 +153,8 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
         return reply(404, { message: "Unknown runtime route." });
     }
   } catch (e) {
+    // The crew call's own limit covers the model's wait too, so it isn't reported as the database's fault.
+    if (path === "infer" && e instanceof DbUnavailable && /didn't answer within/.test(e.message)) return reply(504, { message: `The crew call took longer than ${CREW_CALL_TIMEOUT_MS / 1000} seconds (reading Atlas's records and waiting for the model).` });
     return failure(e);
   }
 }
