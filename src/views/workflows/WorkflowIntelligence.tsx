@@ -33,7 +33,7 @@ import { scopeOutputs } from "../../outputs/validate";
 import { OutputStudio, useStableOutputs } from "./OutputStudio";
 import { WorkflowDesigner } from "./WorkflowDesigner";
 import type { HandoffRecord } from "../../execution/types";
-import { MISSION_STATE_LABEL, type MissionView } from "../../missions/types";
+import { missionStateLabel, type MissionView } from "../../missions/types";
 import { useMissionDetail, useMissions } from "../../missions/client";
 import { MissionOutcomeCard } from "../missions/MissionOutcomeCard";
 import { focusMission } from "../missions/overviewFolds";
@@ -196,8 +196,8 @@ export function WorkflowIntelligenceView() {
           <optgroup label="Missions">
             {missions.map((m) => (
               <option key={m.id} value={`mission:${m.id}`}>
-                {m.code} · {m.title} ({MISSION_STATE_LABEL[m.state]}
-                {m.mode === "dry_run" ? ", dry run" : ""})
+                {m.code} · {m.title} ({missionStateLabel(m.state, m.mode)}
+                {m.mode === "dry_run" && m.state !== "COMPLETED" ? ", dry run" : ""})
               </option>
             ))}
           </optgroup>

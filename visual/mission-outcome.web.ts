@@ -121,6 +121,9 @@ for (const width of [1512, 390]) {
     if (!(await mission.locator(".exec-goal-body").count())) await mission.locator(".exec-goal-top").click();
     await settle(page, 1);
     if (!BEFORE) {
+      // Accepted, but nothing real ran: the list says so instead of "Completed".
+      await expect(mission.locator(".exec-goal-top")).toContainText("Dry run finished");
+      await expect(mission.locator(".exec-goal-top")).not.toContainText("Completed");
       const card = mission.locator('section[aria-label="Mission outcome"]');
       await expectOutcome(card);
       await card.locator("summary", { hasText: "Proof and verification" }).click();
@@ -140,7 +143,9 @@ for (const width of [1512, 390]) {
     await settle(page, 1);
     const select = page.locator(".wf-goal-pick select").first();
     if (!BEFORE) {
-      const value = await select.locator("option", { hasText: `${data.code} ·` }).getAttribute("value");
+      const option = select.locator("option", { hasText: `${data.code} ·` });
+      await expect(option).toContainText("(Dry run finished)");
+      const value = await option.getAttribute("value");
       await select.selectOption(value!);
       await settle(page, 1);
       const panel = page.locator('section[aria-label="Mission"]');
