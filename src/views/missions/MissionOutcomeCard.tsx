@@ -112,7 +112,7 @@ export function MissionOutcomeCard({ id, version, detail }: { id: string; versio
     );
   const r = receipt.value;
   // Now, only to tell whether n8n still keeps a run (it prunes runs after about a week).
-  const o = missionOutcome(r, detail.value.deliverables, Date.now());
+  const o = missionOutcome(r, detail.value.deliverables, Date.now(), detail.value.events);
   const a = o.answers;
   const sub =
     r.mode === "dry_run"
@@ -134,6 +134,22 @@ export function MissionOutcomeCard({ id, version, detail }: { id: string; versio
       </div>
       <h3 className="outcome-h">Finished products</h3>
       <ul className="outcome-products">
+        {o.report && (
+          <li className="outcome-product filed">
+            <div className="outcome-ico" aria-hidden="true">
+              DOC
+            </div>
+            <div className="grow">
+              <div>
+                <b>Mission report</b> <span className="outcome-pill">In the Library</span>
+              </div>
+              <div className="small muted">Every deliverable below in one document, filed when you accepted the mission ({formatDateTime(o.report.at)}).</div>
+            </div>
+            <div className="outcome-open">
+              <Open l={{ type: "library", id: o.report.id, label: "Mission report" }} />
+            </div>
+          </li>
+        )}
         {o.products.map((p) => (
           <Product key={p.key} p={p} />
         ))}

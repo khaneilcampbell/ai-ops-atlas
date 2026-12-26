@@ -1,0 +1,1 @@
+- 2026-12-26 · When you accept a live mission, Atlas now files one mission report in the Intelligence Library (every deliverable, its check and its sources), and the mission's result opens it with "Open in Library". Dry runs are never filed (#PR)
