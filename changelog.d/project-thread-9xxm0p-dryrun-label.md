@@ -1,0 +1,1 @@
+- 2026-12-26 · An accepted dry run now reads "Dry run finished · nothing real ran" instead of "Completed" in Missions, Compass goal cards, Workflow Intelligence, search and the daily brief (#PR)
