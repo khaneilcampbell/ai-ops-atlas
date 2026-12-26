@@ -27,10 +27,12 @@ const num = (v: unknown) => Number(v) || 0;
 
 export async function dailyBrief(db: Db, now: number, hours = 24) {
   const since = new Date(now - hours * 3_600_000).toISOString();
-  const missionsCompleted = await read("atlas.mission_events owner.accepted, atlas.missions (live only)", async () =>
+  // The engine writes owner moves as "mission.<event>" (engine.ts moveMission), so an acceptance is
+  // "mission.owner.accepted". Until Dec 25 this read "owner.accepted" and never counted one (UX-005A).
+  const missionsCompleted = await read("atlas.mission_events mission.owner.accepted, atlas.missions (live only)", async () =>
     db.query<{ code: string; title: string; template: string | null; correlation_id: string; spent_usd: string }>(
       `SELECT m.code, m.title, m.template, m.correlation_id, m.spent_usd FROM atlas.mission_events e JOIN atlas.missions m ON m.id = e.mission_id
-        WHERE e.kind = 'owner.accepted' AND e.created_at > $1 AND m.mode = 'live' ORDER BY e.created_at`,
+        WHERE e.kind = 'mission.owner.accepted' AND e.created_at > $1 AND m.mode = 'live' ORDER BY e.created_at`,
       [since],
     ),
   );

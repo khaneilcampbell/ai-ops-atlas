@@ -1,6 +1,6 @@
 // A repository's detail panel (overview, pull requests, agents, activity, insights). Moved out of DetailPanel.tsx.
 import { RepositoryNotice } from "./RepositoryNotice";
-import { isAiAgent, residentsLabel } from "../catalog/roles";
+import { workforceSummary } from "../catalog/essentialRoles";
 import { projectRepositories } from "../catalog/projects";
 import { useMemo, useState } from "react";
 import { Icon } from "./Icon";
@@ -291,7 +291,7 @@ function RepoInsights({ name }: { name: string }) {
     { label: "Last push", value: snap.pushedAt ? relative(snap.pushedAt) : "Unknown", note: snap.pushedAt ? formatDate(snap.pushedAt) : "GitHub didn't report it" },
     { label: "Contributors", value: snap.commits.length ? String(authors) : "Unknown", note: snap.commits.length ? "in the synced commits" : "No commits synced" },
     { label: "Open issues + PRs", value: String(snap.openIssues), note: "Reported by GitHub" },
-    { label: "Agents & automations", value: String(agents.length), note: residentsLabel(agents.filter(isAiAgent).length, agents.filter(a => !isAiAgent(a)).length) },
+    { label: "Agents & automations", value: String(workforceSummary(agents).total), note: workforceSummary(agents).label },
   ];
   return (
     <>

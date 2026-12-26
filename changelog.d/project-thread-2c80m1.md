@@ -1,0 +1,2 @@
+- 2026-12-24 · Atlas now has a written plan for simpler navigation: every page, tab and building has a planned home, and a check stops any page from being lost when menus change later. Nothing on screen changed (ATLAS-UX-004A) (#835)
+- 2026-12-25 · Search now finds your goals, missions, tasks and Library documents, grouped by kind, and each result opens its own page. Library has its own place in the sidebar after Tasks (on iPhone, under More). Search results are also easier to read (ATLAS-UX-004B) (#835)

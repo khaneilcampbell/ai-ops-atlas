@@ -17,7 +17,7 @@
 .cloud-table td:first-child, .cloud-table th:first-child { padding-left: 20px; }
 .cloud-agent { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .cloud-scroll { overflow-x: auto; }
-.cloud-state { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--text-sm); background: var(--sage-200); }
+.cloud-state { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--text-sm); background: var(--sage-200); }
 .cloud-state[data-tone="good"] { color: var(--good); }
 .cloud-state[data-tone="bad"] { color: var(--bad); }
 .cloud-error { display: block; margin-top: 2px; }

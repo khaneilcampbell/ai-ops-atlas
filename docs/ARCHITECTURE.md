@@ -67,6 +67,9 @@ number arrive when that PR merges.
 | Consistency monitor (AGDC-001) | derived on screen from the sources above; never stored | `src/consistency/monitor.ts` `checkConsistency`, shown by `src/views/intel/ConsistencyBlock.tsx` |
 | Intelligence Explorer graph (how everything connects) | derived on the page from the sources above; never stored | `src/intelGraph/` `buildIntelGraph`, `inspect`, `detectGaps` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
+| Which goal a mission serves (UX-003A): a goal, a standalone reason, or neither | `atlas.missions.goal_id`, or the "No goal, because ..." first constraint; never a second copy | `src/strategy/goalLink.ts` `missionLink`, `missionsForGoal`, `linkSummary`; `NewMission` requires `goalCode` or `noGoalReason`; see `docs/ux/goals-missions-tasks.md` |
+| The executive briefing: since your last review, accomplished, failed or blocked, needs your decision, being worked on, suggested next (UX-005A) | derived from Today's reads plus the site's daily brief (`server/missions/brief.ts`, GET `/api/missions/brief`; Mac `missions/brief` via the sync key); never stored | `src/commandCenter/briefing.ts` `buildBriefing`; its "needs your decision" part is `needsYouList` itself; see `docs/ux/daily-review.md` |
+| Where pages live (sections, tabs, view ids) and the planned home of every feature (UX-004A) | `src/lib/sections.ts` (live navigation); the plan is `src/lib/navPlan.ts`, read by no screen | `navPlan.test.ts` fails when a page, tab or building destination has no planned home; see `docs/ux/navigation-architecture.md` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
 | Read-only context for outside advisors (ChatGPT) | the sources above; tools, schemas and safety in `src/contextBridge/` | `npm run context:export`; `/mcp` (off) via `server/contextBridge.ts` |
 | Outside tools (integrations): purpose, allowed agents, read/write, quota, fees, approvals, status | `src/modules/integrationRegistry.ts`, extending the read contracts in `src/modules/integrations.ts`; status computed from n8n runs, never stored | `integrationStatus`, `toolsForAgent` |
@@ -88,7 +91,7 @@ number arrive when that PR merges.
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
 | Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |
 | Secrets | Mac Keychain; Pages secrets | `src-tauri/src/secrets.rs`; `env` in `server/` |
-| Design tokens | `src/styles/tokens.css` | CSS variables |
+| Design tokens (colors, type, spacing, radii, focus, touch targets, motion, screen widths) | `src/styles/tokens.css` (widths also `src/lib/media.ts`) | CSS variables; standard in `docs/ux/design-system.md`; `src/styles/tokens.test.ts`; drift check `ops/design-consistency/` |
 
 ## 4. Rules for new code
 

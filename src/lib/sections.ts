@@ -5,7 +5,7 @@ export interface SectionTab { view: View; label: string }
 export interface Section { id: string; label: string; icon: IconName; tabs: SectionTab[] }
 
 /**
- * Where every page lives. The left sidebar shows, in this order, Projects (the list; the top switch's Map is the city), Compass (Atlas Compass, view life-strategy), Agents, Auto (Automations), Tasks, Intel, Grid and Settings;
+ * Where every page lives. The left sidebar shows, in this order, Projects (the list; the top switch's Map is the city), Compass (Atlas Compass, view life-strategy), Agents, Auto (Automations), Tasks, Library, Intel, Grid and Settings;
  * Map, Mission Control and Business are in the top switch (Business swapped places with Grid). A section with more than one page shows its
  * pages as tabs above the content. View ids are unchanged, so saved views and links keep working.
  */
@@ -23,6 +23,9 @@ export const SECTIONS: Section[] = [
   { id: "business", label: "Business", icon: "briefcase", tabs: [{ view: "business", label: "Business" }] },
   // Task Center, listed as Tasks in the left sidebar.
   { id: "tasks", label: "Tasks", icon: "tasks", tabs: [{ view: "tasks", label: "Tasks" }] },
+  // The Library (ATLAS-UX-004B, Khaneil picked design A on 2026-12-24): every report and deliverable,
+  // the same Library the map's toolbar opens, as a page of its own between Tasks and Intel.
+  { id: "library", label: "Library", icon: "book", tabs: [{ view: "library", label: "Library" }] },
   { id: "agents", label: "Agents", icon: "agents", tabs: [{ view: "agents", label: "Agents" }] },
   // Labelled Auto in the sidebar; the page itself is still Automations.
   { id: "automations", label: "Auto", icon: "network", tabs: [{ view: "automations", label: "Automations" }] },
@@ -31,7 +34,7 @@ export const SECTIONS: Section[] = [
 ];
 
 /** The sections the left sidebar lists; Mission Control and Business open from the top switch. */
-export const SIDEBAR_SECTIONS = ["projects", "life", "agents", "automations", "tasks", "intel", "grid", "settings"].map((id) => SECTIONS.find((s) => s.id === id)!);
+export const SIDEBAR_SECTIONS = ["projects", "life", "agents", "automations", "tasks", "library", "intel", "grid", "settings"].map((id) => SECTIONS.find((s) => s.id === id)!);
 
 /** Pages that open from inside another page and keep its section highlighted. */
 // "api-github" was its own tab; GitHub requests now share the Claude costs page.

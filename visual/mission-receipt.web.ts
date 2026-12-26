@@ -43,7 +43,7 @@ async function engineData() {
     adapter: { configured: true, dispatch: async () => ({ state: "accepted" as const }) } as unknown as Deps["adapter"],
   };
   const approve = () => db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
-  const dry = await createMission(d, { objective: "Research, design, validate and prepare to launch one Benjaire AI product.", template: "ATLAS-001" }, OWNER);
+  const dry = await createMission(d, { objective: "Research, design, validate and prepare to launch one Benjaire AI product.", template: "ATLAS-001", noGoalReason: "it is a sample mission for this check." }, OWNER);
   await approve();
   await advance(d, dry.id);
   await startMission(d, dry.id, OWNER);

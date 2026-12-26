@@ -2,7 +2,8 @@ import "../../styles/memory-center.css";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/Icon";
-import { askMemoryRemote, canReviewMemory, correctMemory, reviewMemory, useMemoryCenter, type MemoryCenterState } from "../../data/client";
+import { askMemoryRemote, canReviewMemory, correctMemory, reviewMemory, useLearningLedger, useMemoryCenter, type MemoryCenterState } from "../../data/client";
+import { BLOCKER_TEXT, LIFECYCLE, LIFECYCLE_LABEL, type LearningRecord } from "../../data/learningLedger";
 import {
   KNOWLEDGE_AREA_LABEL,
   KNOWLEDGE_AREAS,
@@ -33,7 +34,7 @@ import { formatDateTime, formatDay } from "../../lib/timezone";
 // steps, details folded. Every number comes from GET /api/data/memory/center; nothing is estimated.
 // Approve / Correct / Reject / Archive on the web page and in the Mac app (Touch ID), only for Khaneil.
 
-type Tab = "overview" | "review" | "all" | "ask";
+type Tab = "overview" | "review" | "learning" | "all" | "ask";
 /** Older than this, the page says the data may be stale and offers a refresh. */
 export const STALE_AFTER_MS = 10 * 60_000;
 
@@ -71,10 +72,11 @@ export default function MemoryCenter({ onClose, phone }: { onClose: () => void; 
   return createPortal(ui, document.body);
 }
 
-function Header({ tab, setTab, pending, readAt, onClose, refresh }: { tab: Tab; setTab: (t: Tab) => void; pending: number | null; readAt: number | null; onClose: () => void; refresh: () => void }) {
+function Header({ tab, setTab, pending, lessons, readAt, onClose, refresh }: { tab: Tab; setTab: (t: Tab) => void; pending: number | null; lessons: number | null; readAt: number | null; onClose: () => void; refresh: () => void }) {
   const tabs: [Tab, string, number | null][] = [
     ["overview", "Overview", null],
     ["review", "Review", pending],
+    ["learning", "Learning", lessons],
     ["all", "All memory", null],
     ["ask", "Ask Memory", null],
   ];
@@ -118,7 +120,7 @@ function Body({ data, refresh, tab, setTab, onClose }: { data: MemoryCenterState
   if (data.state !== "ready")
     return (
       <>
-        <Header tab={tab} setTab={setTab} pending={null} readAt={null} onClose={onClose} refresh={refresh} />
+        <Header tab={tab} setTab={setTab} pending={null} lessons={null} readAt={null} onClose={onClose} refresh={refresh} />
         <div className="mic-body">
           {data.state === "loading" ? (
             <div className="mic-state" aria-busy="true">
@@ -148,7 +150,7 @@ function Body({ data, refresh, tab, setTab, onClose }: { data: MemoryCenterState
   const pending = rows.filter((m) => m.verification === "unverified").length;
   return (
     <>
-      <Header tab={tab} setTab={setTab} pending={pending} readAt={data.readAt} onClose={onClose} refresh={refresh} />
+      <Header tab={tab} setTab={setTab} pending={pending} lessons={rows.filter((m) => m.kind === "lesson").length || null} readAt={data.readAt} onClose={onClose} refresh={refresh} />
       <div className="mic-body">
         {stale && (
           <div className="mic-banner warn" role="status">
@@ -170,6 +172,8 @@ function Body({ data, refresh, tab, setTab, onClose }: { data: MemoryCenterState
           <Overview rows={rows} issues={issues} now={now} center={center} refresh={refresh} setTab={setTab} />
         ) : tab === "review" ? (
           <Review rows={rows} issues={issues} now={now} refresh={refresh} />
+        ) : tab === "learning" ? (
+          <Learning rows={rows} issues={issues} now={now} refresh={refresh} />
         ) : tab === "all" ? (
           <Browse rows={rows} issues={issues} now={now} refresh={refresh} />
         ) : (
@@ -275,6 +279,167 @@ function Overview({ rows, issues, now, center, refresh, setTab }: { rows: Center
           Timeline · {o.total} live · {center.retired30d} archived in 30 days{center.lastSweep ? ` · last maintenance ${relative(center.lastSweep)}` : ""}
         </summary>
         <Timeline rows={rows} />
+      </details>
+    </div>
+  );
+}
+
+// ---- Learning (ATLAS-LEARN-001, Khaneil's pick A, 2026-12-24) --------------------------------------
+// Every lesson from mission to measured result, read from GET memory/learning (src/data/learningLedger.ts).
+// Journey layout: three answers, how far each lesson got, what needs you, the first cohort.
+
+const BLOCKER_CHIP: Record<string, [string, string]> = {
+  infrastructure: ["System error", "bad"],
+  duplicate: ["Copy", "warn"],
+  no_takeaway: ["No takeaway", "warn"],
+  no_evidence: ["No evidence", "bad"],
+  instruction_like: ["Reads like an instruction", "bad"],
+  self_modification: ["Changes its own rules", "bad"],
+  disputed: ["Rejected", "bad"],
+};
+
+/** What needs Khaneil first: lessons he can approve, then the ones to fix or archive, newest last. */
+export function needsYou(records: readonly LearningRecord[]): LearningRecord[] {
+  const rank = (r: LearningRecord) => (r.gate.ready ? 0 : r.gate.blockers.includes("infrastructure") ? 1 : 2);
+  return records.filter((r) => r.status === "unverified").sort((a, b) => rank(a) - rank(b) || b.performance.handedAsLead - a.performance.handedAsLead || a.id.localeCompare(b.id));
+}
+
+function Learning({ rows, issues, now, refresh }: { rows: CenterMemory[]; issues: MemoryIssue[]; now: number; refresh: () => void }) {
+  const { data, refresh: again } = useLearningLedger(true);
+  const [open, setOpen] = useState<string | null>(null);
+  if (data.state !== "ready")
+    return (
+      <div className="mic-state" aria-busy={data.state === "loading"}>
+        {data.state === "loading" ? <p className="muted">Reading every lesson…</p> : <p className={data.state === "error" ? "task-error" : "muted"} role={data.state === "error" ? "alert" : undefined}>{data.state === "error" ? `Couldn't read the learning ledger: ${data.message}` : data.message}</p>}
+        {data.state === "error" && (
+          <button type="button" className="btn small" onClick={again}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  const { records, measures: m, cohort } = data.value;
+  if (!records.length)
+    return (
+      <div className="mic-state">
+        <p>
+          <b>No lessons yet.</b>
+        </p>
+        <p className="muted small">Missions and agents file lessons here, always unverified. A lesson becomes trusted only when it has evidence and you approve it.</p>
+      </div>
+    );
+  const whole = records.filter((r) => r.reached === "measured").length;
+  const agentMistakes = records.filter((r) => r.cause === "agent").length;
+  const queue = needsYou(records);
+  const ready = queue.filter((r) => r.gate.ready).length;
+  const shown = open ? rows.find((x) => x.id === open) : undefined;
+  const both = () => (refresh(), again());
+  return (
+    <div className="card mic-card mic-learning">
+      <div className="mic-answers">
+        <div className={`card mic-answer${whole ? "" : " attention"}`}>
+          <div className="eyebrow">Are agents learning?</div>
+          <div className="num">{whole ? `${whole} of ${m.lessons} proven` : "Not yet"}</div>
+          <div className="sub">
+            {whole} of {m.lessons} lessons approved and used in a later mission, with the result measured
+          </div>
+        </div>
+        <div className="card mic-answer">
+          <div className="eyebrow">What went wrong</div>
+          <div className="num">
+            {m.infrastructure} system error{m.infrastructure === 1 ? "" : "s"}
+          </div>
+          <div className="sub">
+            {agentMistakes} mistake{agentMistakes === 1 ? "" : "s"} the agents caused{m.repeatedErrorRate != null ? ` · ${Math.round(m.repeatedErrorRate * 100)}% repeated` : ""}
+          </div>
+        </div>
+        <div className={`card mic-answer${queue.length ? " attention" : ""}`}>
+          <div className="eyebrow">What needs you</div>
+          <div className="num">{ready ? `${ready} ready to approve` : queue.length ? `${queue.length} to fix or archive` : "Nothing"}</div>
+          <div className="sub">
+            {m.blockers.infrastructure} system errors to archive · {m.duplicates} copies
+          </div>
+        </div>
+      </div>
+      <ol className="mic-steps">
+        <li>
+          <h3>How far each lesson got</h3>
+          <ol className="mic-lifecycle" aria-label="Lesson lifecycle">
+            {LIFECYCLE.map((s) => {
+              const n = m.passed[s];
+              return (
+                <li key={s} className={n === m.lessons ? "ok" : n === 0 ? "bad" : "warn"} title={`${n} of ${m.lessons} lessons`}>
+                  <b>{n}</b>
+                  {LIFECYCLE_LABEL[s]}
+                </li>
+              );
+            })}
+          </ol>
+        </li>
+        <li>
+          <h3>Clear what needs you</h3>
+          <div className="mic-split">
+            <ul className="mic-issues">
+              {queue.length ? (
+                queue.map((r) => {
+                  const chip = r.gate.ready ? (["Evidence OK", "ok"] as const) : (BLOCKER_CHIP[r.gate.blockers[0]] ?? ["Blocked", "warn"]);
+                  return (
+                    <li key={r.id} className={`mic-issue${open === r.id ? " on" : ""}`}>
+                      <span className={`chip ${chip[1]}`}>{chip[0]}</span>
+                      <div className="grow">
+                        <b>{r.lesson.title}</b>
+                        <div className="small muted">
+                          {r.agent.name}
+                          {r.mission.code ? ` · mission ${r.mission.code}` : ""}
+                          {r.performance.handedAsLead ? ` · handed to later missions ${r.performance.handedAsLead} time${r.performance.handedAsLead === 1 ? "" : "s"}` : ""}
+                          {r.cause === "infrastructure" ? " · not the agent's mistake" : ""}
+                        </div>
+                        {!r.gate.ready && <div className="small muted">{r.gate.blockers.map((b) => BLOCKER_TEXT[b]).join(" ")}</div>}
+                      </div>
+                      <button type="button" className="btn small" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
+                        {open === r.id ? "Close" : r.gate.ready ? "Review" : "Open"}
+                      </button>
+                    </li>
+                  );
+                })
+              ) : (
+                <li className="muted small">Nothing is waiting for you.</li>
+              )}
+            </ul>
+            <div>{shown ? <MemoryCard m={shown} rows={rows} issues={issues} now={now} refresh={both} /> : <p className="muted small">Open a lesson to approve, correct or archive it. Approve checks its evidence first.</p>}</div>
+          </div>
+        </li>
+        <li>
+          <h3>First cohort</h3>
+          <ul className="mic-cohort">
+            {cohort.map((c) => (
+              <li key={c.agentId}>
+                <b>{c.name}</b>
+                {c.role ? <span className="muted"> · {c.role}</span> : null}
+                <div className="small muted">
+                  {c.lessons} lesson{c.lessons === 1 ? "" : "s"} · {c.verified} verified · {c.agentMistakes} own mistakes · {c.infrastructureFailures} system errors · {c.trustedRetrieved} used once trusted
+                </div>
+              </li>
+            ))}
+          </ul>
+        </li>
+      </ol>
+      <details className="mic-fold">
+        <summary>How a lesson becomes trusted · the checks Approve runs</summary>
+        <ol className="mic-flow">
+          {LIFECYCLE.map((s) => (
+            <li key={s}>
+              <b>{LIFECYCLE_LABEL[s]}.</b> {m.passed[s]} of {m.lessons}
+            </li>
+          ))}
+        </ol>
+        <ul className="mic-flow">
+          {Object.entries(BLOCKER_TEXT).map(([k, t]) => (
+            <li key={k}>
+              <b>{BLOCKER_CHIP[k]?.[0] ?? k}:</b> {t} ({m.blockers[k as keyof typeof m.blockers]})
+            </li>
+          ))}
+        </ul>
       </details>
     </div>
   );

@@ -9,7 +9,12 @@
 // decision and review, opens its record instead.
 
 import { useEffect, useMemo, useState } from "react";
-import { needsYouList, needsYouCount, type NeedsItem, type NeedsList, type NeedsVerb } from "../../commandCenter/needsYouList";
+import { needsYouList, needsYouCount, needsYouLabel, type NeedsItem, type NeedsList, type NeedsVerb } from "../../commandCenter/needsYouList";
+import type { AttentionItem } from "../../lib/derive";
+import type { Watch } from "../../alerts/alerts";
+import { withStoredGoals } from "../../strategy/stored";
+import { LIFE_STRATEGY_SEEDS, type StrategySeed } from "../../strategy/seeds";
+import type { MissionView } from "../../missions/types";
 import { decide } from "../../data/client";
 import { missionAction } from "../../missions/client";
 import { relative } from "../../lib/time";
@@ -22,26 +27,34 @@ import { UnreadBanner } from "../../components/UnreadBanner";
 import { unreadSources } from "../../commandCenter/unread";
 import "../../styles/needs-you.css";
 
-const NO_ATTENTION: never[] = [];
-
 export interface NeedsYouState {
   list: NeedsList;
+  /** The one count every global indicator shows ("3", "0", or "–" when it can't be known). */
   count: string;
+  /** The same count in words. */
+  label: string;
   refresh: () => void;
+  /** For header search (ATLAS-UX-004B): Compass goals as Compass shows them, and the missions these lines were built from. */
+  records: { goals: readonly StrategySeed[]; missions: readonly MissionView[] };
 }
 
-/** Reads the Needs you list once for the whole app: the header button, the iPhone tab and the drawer share it. */
-export function useNeedsYou(): NeedsYouState {
-  const { inputs, refresh } = useTodayInputs(NO_ATTENTION);
+/**
+ * Reads the Needs you list once for the whole app: the header button, the Mission Control badge,
+ * the iPhone tabs and the drawer all show this one list. App passes the attention items and open
+ * alerts it reads, the same ones Mission Control's Today block gets.
+ */
+export function useNeedsYou(attention: readonly AttentionItem[], alerts: readonly Watch[]): NeedsYouState {
+  const { inputs, refresh } = useTodayInputs(attention, alerts);
   const list = useMemo(() => needsYouList(inputs), [inputs]);
-  return { list, count: needsYouCount(list), refresh };
+  const records = useMemo(() => ({ goals: inputs.goals.ok ? withStoredGoals(LIFE_STRATEGY_SEEDS, inputs.goals.rows) : LIFE_STRATEGY_SEEDS, missions: inputs.missions.ok ? inputs.missions.rows : [] }), [inputs.goals, inputs.missions]);
+  return { list, count: needsYouCount(list), label: needsYouLabel(list), refresh, records };
 }
 
 /** The gold header button. It counts what waits on Khaneil, nothing else. */
-export function NeedsYouButton({ count, onOpen }: { count: string; onOpen: () => void }) {
+export function NeedsYouButton({ count, label, onOpen }: { count: string; label: string; onOpen: () => void }) {
   const waiting = count !== "0" && count !== "–";
   return (
-    <button type="button" className={`needs-open${waiting ? " waiting" : ""}`} onClick={onOpen} title="Approvals, decisions and results that wait for you" aria-label={`Needs you: ${count === "–" ? "can't be read here" : `${count} waiting`}`} aria-haspopup="dialog">
+    <button type="button" className={`needs-open${waiting ? " waiting" : ""}`} onClick={onOpen} title={`Approvals, decisions, results and problems that wait for you: ${label}`} aria-label={`Needs you: ${label}`} aria-haspopup="dialog">
       <Icon name="check" size={13} className="needs-open-icon" /><span className="needs-open-label">Needs<span className="needs-open-long"> you</span></span>
       <span className="needs-count">{count}</span>
     </button>
@@ -53,6 +66,7 @@ const GROUPS: { verb: NeedsVerb; title: string }[] = [
   { verb: "Approve", title: "Approve" },
   { verb: "Decide", title: "Decide" },
   { verb: "Review", title: "Review" },
+  { verb: "Fix", title: "Fix" },
 ];
 
 export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState; phone: boolean; onClose: () => void }) {
@@ -72,7 +86,9 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
   const n = list.items.length;
   const shown = filter === "All" ? list.items : list.items.filter((i) => i.verb === filter);
   const unread = unreadSources(list.missing);
-  const headline = !list.readable ? "Not reached on this page" : n === 0 && unread.length ? "Nothing found in what Atlas could read" : n === 0 ? "Nothing waits for you" : `${n} ${n === 1 ? "thing waits" : "things wait"} for you`;
+  const headline = !list.readable && n === 0 ? "Not reached on this page" : n === 0 && !list.complete ? "Nothing found in what Atlas could read" : n === 0 ? "Nothing waits for you" : `${list.complete ? "" : "At least "}${n} ${n === 1 ? "thing waits" : "things wait"} for you`;
+  const info = list.kinds.information;
+  const retrying = list.kinds.recoverable;
   const goTo = (item: NeedsItem) => {
     open(item.open);
     onClose();
@@ -97,9 +113,9 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
           </div>
           <p className="needs-sub">Most urgent first. Approving here uses the same check as the record's own screen.</p>
           <div className="needs-filters" role="tablist" aria-label="Show">
-            {(["All", "Approve", "Decide", "Review"] as Filter[]).map((f) => (
+            {(["All", "Approve", "Decide", "Review", "Fix"] as Filter[]).filter((f) => f !== "Fix" || list.counts.Fix > 0 || filter === "Fix").map((f) => (
               <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? "on" : undefined} onClick={() => setFilter(f)}>
-                {f} <span>{f === "All" ? n : list.counts[f]}</span>
+                {f} <span>{f === "All" ? n : list.counts[f] || (list.complete ? 0 : "–")}</span>
               </button>
             ))}
           </div>
@@ -107,10 +123,10 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
 
         <div className="needs-body">
           <UnreadBanner sources={unread} onRetry={refresh} compact />
-          {list.readable && shown.length === 0 && (
+          {(list.readable || n > 0) && shown.length === 0 && (
             <div className="needs-empty">
               <Icon name="check" size={20} />
-              <p>{filter === "All" ? (unread.length ? "Nothing waits in the sources Atlas could read." : "Nothing waits for you. New approvals, decisions and results show up here.") : `Nothing to ${filter.toLowerCase()} right now.`}</p>
+              <p>{filter === "All" ? (!list.complete ? "Nothing waits in the sources Atlas could read." : "Nothing waits for you. New approvals, decisions, results and problems show up here.") : `Nothing to ${filter.toLowerCase()} right now.`}</p>
             </div>
           )}
           {GROUPS.filter((g) => filter === "All" || filter === g.verb).map((g) => {
@@ -123,10 +139,16 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
               </section>
             );
           })}
+          {filter === "All" && info + retrying > 0 && (
+            <p className="needs-notes muted small">
+              Not counted: {[info ? `${info} for your information` : "", retrying ? `${retrying} Atlas reads again on its own` : ""].filter(Boolean).join(" · ")}.{" "}
+              <button type="button" className="text-btn" onClick={() => { setView("overview"); onClose(); }}>See them on Mission Control</button>
+            </p>
+          )}
         </div>
 
         <footer className="needs-foot">
-          <small>{unread.length ? "Some sources not reached, see the note above" : "Read from approvals, decisions, missions and results"}</small>
+          <small>{unread.length ? "Some sources not reached, see the note above" : "Read from approvals, decisions, missions, results and alerts"}</small>
           <button type="button" className="needs-stop" onClick={emergencyStop} title="Open the emergency stop in Intel → Production">
             <span className="needs-stop-dot" aria-hidden />Emergency stop
           </button>
@@ -162,7 +184,7 @@ function NeedsCard({ item, onOpen, onDone }: { item: NeedsItem; onOpen: () => vo
   return (
     <article className={`needs-card${item.leavesAtlas ? " leaves" : ""}${item.urgent ? " urgent" : ""}`}>
       <div className="needs-card-top">
-        {item.agentId ? <Avatar agentId={item.agentId} /> : <span className="needs-avatar-blank" aria-hidden><Icon name={item.verb === "Review" ? "check" : item.verb === "Decide" ? "compass" : "lock"} size={16} /></span>}
+        {item.agentId ? <Avatar agentId={item.agentId} /> : <span className="needs-avatar-blank" aria-hidden><Icon name={item.verb === "Review" ? "check" : item.verb === "Decide" ? "compass" : item.verb === "Fix" ? "alert" : "lock"} size={16} /></span>}
         <div className="needs-card-text">
           <div className="needs-card-title">
             <b>{item.title}</b>

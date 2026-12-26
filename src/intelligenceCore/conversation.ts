@@ -472,7 +472,8 @@ export function applyReading(conv: Conversation, work: readonly string[], ctx: C
 }
 
 /** The exact body Mission Control posts to /api/missions/missions. The engine re-validates and re-plans it. */
-export function missionBody(d: MissionDraft, engineAutonomy: number) {
+/** The engine request for a draft. `link` is the goal Khaneil picked, or his reason for none (UX-003). */
+export function missionBody(d: MissionDraft, engineAutonomy: number, link: { goalCode: string } | { noGoalReason: string }) {
   return {
     objective: d.objective,
     title: d.title,
@@ -483,6 +484,7 @@ export function missionBody(d: MissionDraft, engineAutonomy: number) {
     ...(d.desiredOutcome ? { desiredOutcome: d.desiredOutcome } : {}),
     constraints: d.constraints,
     deliverables: d.deliverables,
+    ...link,
   };
 }
 

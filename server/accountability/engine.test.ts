@@ -198,3 +198,44 @@ describe("Mission Receipt reads the independent reviews (controlled fixtures)", 
     expect(receipt.reasons).toContain("1 independent review sent work back.");
   });
 });
+
+describe("workforce mission scorecard route (ATLAS-AUTO-002, controlled fixtures)", () => {
+  it("scores agents from mission records: completed work with an unverified deliverable stays at L1", async () => {
+    await submit(1);
+    await db.query(`INSERT INTO atlas.mission_events (mission_id, task_id, kind, actor, detail) VALUES ($1, $2, 'message.completion_report', $3, 'Done')`, [missionId, taskId, ANDRE]);
+    const res = await accountabilityRoute(db, "GET", ["accountability", "workforce"], {});
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { metrics: { liveMissionsFinished: number; verifiedMissions: number }; agents: { facts: { agentId: string; liveTasks: number; liveCompleted: number; deliverables: number; deliverablesVerified: number; reports: number }; autonomy: { level: number }; scores: Record<string, number | null> }[] };
+    // The mission is still running and nothing is verified: no finished or verified mission.
+    expect(body.metrics).toMatchObject({ liveMissionsFinished: 0, verifiedMissions: 0 });
+    // The 18 professional agents only: no skills, automations or retired entries.
+    expect(body.agents).toHaveLength(18);
+    const andre = body.agents.find((a) => a.facts.agentId === ANDRE)!;
+    expect(andre.facts).toMatchObject({ liveTasks: 1, liveCompleted: 1, deliverables: 1, deliverablesVerified: 0, reports: 1 });
+    expect(andre.autonomy.level).toBe(1);
+    expect(andre.scores.mission_execution).toBe(50);
+    // An agent with no records has nothing scored.
+    const marcus = body.agents.find((a) => a.facts.agentId === MARCUS)!;
+    expect(Object.values(marcus.scores).every((v) => v === null)).toBe(true);
+  });
+
+  it("credits owned automation runs, independently graded exams and measured outcomes to their agent", async () => {
+    await submit(1);
+    await db.query("INSERT INTO atlas.agent_runs (agent_id, idempotency_key, status, started_at) VALUES ('andre-daily-check', 'wf-run-1', 'succeeded', now()), ('andre-daily-check', 'wf-run-2', 'failed', now())");
+    await db.query(`INSERT INTO atlas.academy_assessments (agent_id, competency_id, competency_version, scenario_id, level, mode, answer, checks, score, pass, grader, idempotency_key) VALUES ($1, 'x-comp', '1.0.0', 'x-scn', 1, 'baseline', '{}', '[]', 0.8, true, 'rules', 'wf-acad-1')`, [ANDRE]);
+    await db.query(`INSERT INTO atlas.outcome_measurements (category, metric, value, value_status, source, period_start, period_end, method, confidence, attribution, measured_by, idempotency_key) VALUES ('operational', 'tasks_completed', 3, 'measured', 'atlas', now() - interval '1 day', now(), 'counted rows', 'high', $1, 'atlas', 'wf-out-1')`, [JSON.stringify({ [ANDRE]: 1 })]);
+    const roster = async () => [{ id: "andre-daily-check", name: "Daily check", status: "active", projectId: "benjaire", ownedBy: ANDRE }];
+    const res = await accountabilityRoute(db, "GET", ["accountability", "workforce"], {}, roster);
+    const body = (await res.json()) as { method: string; limitations: string[]; agents: { facts: { agentId: string }; scores: Record<string, number | null> }[] };
+    expect(body.method).toBe("atlas-auto002@2");
+    expect(body.limitations).toEqual([]);
+    const andre = body.agents.find((a) => a.facts.agentId === ANDRE)!;
+    // One of two owned runs succeeded; the exam was graded by rules, not by Andre.
+    expect(andre.scores.reliability).toBe(50);
+    expect(andre.scores.reasoning).toBe(80);
+    // Without the catalog, owned runs are not guessed, and the answer says so.
+    const blind = (await (await accountabilityRoute(db, "GET", ["accountability", "workforce"], {}, async () => { throw new Error("offline"); })).json()) as { limitations: string[]; agents: { facts: { agentId: string }; scores: Record<string, number | null> }[] };
+    expect(blind.limitations).toHaveLength(1);
+    expect(blind.agents.find((a) => a.facts.agentId === ANDRE)!.scores.reliability).not.toBe(50);
+  });
+});

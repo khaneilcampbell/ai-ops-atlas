@@ -12,9 +12,11 @@ import type { MissionView } from "../missions/types";
 import { MISSION_STATE_LABEL } from "../missions/types";
 import type { DecisionView } from "../decisions/types";
 import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
+import { missionLink } from "../strategy/goalLink";
 import type { PendingApprovalRow } from "../strategy/decisions";
 import type { Proposal } from "../approvals/proposals";
 import type { AttentionItem } from "../lib/derive";
+import type { Watch } from "../alerts/alerts";
 import { formatDay } from "../lib/timezone";
 
 /** One source as the screen read it: the rows, or why there are none. */
@@ -29,6 +31,8 @@ export interface TodayInputs {
   decisions: Source<DecisionView>;
   reruns: readonly Proposal[];
   attention: readonly AttentionItem[];
+  /** Open agent alerts (failing or silent), the same ones the header alert pill shows. */
+  alerts?: readonly Watch[];
 }
 
 /** Where a line opens. The screen turns this into a view, a fold or a selection. */
@@ -94,27 +98,53 @@ function byUrgency(a: TodayLine, b: TodayLine): number {
   return (a.since ?? "").localeCompare(b.since ?? "");
 }
 
-/** Everything that waits for Khaneil, from every source that owns an approval. */
+/**
+ * Everything that waits for Khaneil, from every source that owns an approval, plus the problems
+ * only Khaneil can fix. One thing is one line: an atlas.approvals row that belongs to a decision or
+ * a mission plan is shown once, on its owner (which approves it the owner's way), and a mission's
+ * "steps to approve" line gives way to the step approvals themselves when every one of them is
+ * listed. An agent with a failed run and an open alert is one Fix line.
+ */
 export function needsYou(i: TodayInputs): TodayLine[] {
   const out: TodayLine[] = [];
+  const listed = new Set(rows(i.approvals).map((a) => a.id));
+  const owned = new Set<string>();
   for (const d of rows(i.decisions)) {
     if (d.state !== "awaiting_approval") continue;
+    if (d.approvalId) owned.add(d.approvalId);
     out.push({ id: `decision:${d.id}`, verb: "Decide", urgent: false, title: `${d.code} · ${d.title}`, detail: `Decision · waiting ${waited(d.updatedAt ?? d.createdAt, i.now)}${d.goalId ? "" : " · no goal linked"}`, source: "Decisions", open: { to: "decisions" }, since: d.updatedAt ?? d.createdAt });
   }
   for (const m of rows(i.missions)) {
     const since = m.updatedAt;
-    if (m.state === "AWAITING_APPROVAL") out.push({ id: `mission:${m.id}`, verb: "Approve", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission plan · waiting ${waited(since, i.now)}`, source: "Missions", open: { to: "missions" }, since });
-    else if (m.state === "REVIEW") out.push({ id: `mission:${m.id}`, verb: "Review", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission · in review ${waited(since, i.now)}${m.goalId ? "" : " · no goal linked"}`, source: "Missions", open: { to: "missions" }, since });
-    else if (m.state === "RUNNING" && m.progress.awaitingApproval > 0) out.push({ id: `mission:${m.id}`, verb: "Approve", urgent: false, title: `${m.code} · ${plural(m.progress.awaitingApproval, "step")} to approve`, detail: `Mission · ${m.title}`, source: "Missions", open: { to: "missions" }, since });
+    if (m.state === "AWAITING_APPROVAL") {
+      if (m.approvalId) owned.add(m.approvalId);
+      out.push({ id: `mission:${m.id}`, verb: "Approve", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission plan · waiting ${waited(since, i.now)}`, source: "Missions", open: { to: "missions" }, since });
+    } else if (m.state === "REVIEW") out.push({ id: `mission:${m.id}`, verb: "Review", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission · in review ${waited(since, i.now)}${m.goalId ? "" : " · no goal linked"}`, source: "Missions", open: { to: "missions" }, since });
+    else if (m.state === "RUNNING" && m.progress.awaitingApproval > 0) {
+      const steps = (m.tasks ?? []).filter((t) => t.state === "awaiting_approval" && t.approvalId).map((t) => t.approvalId as string);
+      const allListed = steps.length >= m.progress.awaitingApproval && steps.every((id) => listed.has(id));
+      if (!allListed) out.push({ id: `mission:${m.id}`, verb: "Approve", urgent: false, title: `${m.code} · ${plural(m.progress.awaitingApproval, "step")} to approve`, detail: `Mission · ${m.title}`, source: "Missions", open: { to: "missions" }, since });
+    }
   }
   for (const a of rows(i.approvals)) {
+    if (owned.has(a.id)) continue;
     const soon = a.expires_at != null && Date.parse(a.expires_at) - i.now.getTime() < DAY;
     out.push({ id: `approval:${a.id}`, verb: "Approve", urgent: soon, title: a.proposed_action, detail: `Approval · asked by ${a.requested_by}${a.goal_code ? ` · ${a.goal_code}` : ""}${soon ? " · expires within a day" : ""}`, source: "Compass approvals", open: { to: "compass" }, since: a.created_at });
   }
   for (const p of i.reruns) out.push({ id: `rerun:${p.id}`, verb: "Approve", urgent: false, title: p.title, detail: `Re-run proposal · ${p.repo}`, source: "Awaiting your approval", open: { to: "approvals" }, since: p.at });
+  const fixed = new Set<string>();
+  // A failed CI run shows once: on the agent that runs it, not again as its repository's CI line.
+  const failedRuns = new Set(i.attention.flatMap((a) => (a.severity === "high" && a.repository ? [a.repository] : [])));
   for (const a of i.attention) {
     if (a.severity !== "high") continue;
+    if (a.id.endsWith(":ci") && a.target?.kind === "repo" && failedRuns.has(a.target.id)) continue;
+    if (a.target?.kind === "agent") fixed.add(a.target.id);
     out.push({ id: `attention:${a.id}`, verb: "Fix", urgent: true, title: a.title, detail: a.detail, source: "Mission focus", open: a.target ? { to: a.target.kind, id: a.target.id } : { to: "settings" }, since: null });
+  }
+  for (const w of i.alerts ?? []) {
+    if (fixed.has(w.agent.id)) continue;
+    fixed.add(w.agent.id);
+    out.push({ id: `alert:${w.agent.id}`, verb: "Fix", urgent: true, title: w.agent.name, detail: `${w.state === "failing" ? "Failed" : "Silent"} · ${w.detail}`, source: "Agent alerts", open: { to: "agent", id: w.agent.id }, since: w.since });
   }
   return out.sort(byUrgency);
 }
@@ -153,10 +183,14 @@ export function goalsWithWork(i: TodayInputs): TodayGoal[] | null {
     .sort((a, b) => b.work.length - a.work.length || a.code.localeCompare(b.code));
 }
 
-/** Open missions and decisions that point at no goal, so their results can't count anywhere. */
+/**
+ * Open missions and decisions that point at no goal, so their results can't count anywhere. A mission
+ * filed with a "No goal, because ..." reason (a standing program, a one-off Run) is standalone on
+ * purpose and isn't asked to be linked (UX-003A); only the unlinked ones are.
+ */
 export function withoutGoal(i: TodayInputs): TodayLine[] {
   return [
-    ...rows(i.missions).filter((m) => OPEN_MISSION.has(m.state) && !m.goalId).map((m): TodayLine => ({ id: `nogoal:${m.id}`, verb: "Link", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission · ${MISSION_STATE_LABEL[m.state]} · no goal`, source: "Missions", open: { to: "missions" }, since: m.updatedAt })),
+    ...rows(i.missions).filter((m) => OPEN_MISSION.has(m.state) && missionLink(m) === "unlinked").map((m): TodayLine => ({ id: `nogoal:${m.id}`, verb: "Link", urgent: false, title: `${m.code} · ${m.title}`, detail: `Mission · ${MISSION_STATE_LABEL[m.state]} · no goal`, source: "Missions", open: { to: "missions" }, since: m.updatedAt })),
     ...rows(i.decisions).filter((d) => OPEN_DECISION.has(d.state) && !d.goalId).map((d): TodayLine => ({ id: `nogoal:${d.id}`, verb: "Link", urgent: false, title: `${d.code} · ${d.title}`, detail: `Decision · ${d.stateLabel} · no goal`, source: "Decisions", open: { to: "decisions" }, since: d.updatedAt ?? d.createdAt })),
   ];
 }

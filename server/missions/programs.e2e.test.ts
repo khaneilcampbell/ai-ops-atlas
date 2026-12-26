@@ -124,7 +124,10 @@ describe("daily executive brief", () => {
     const live = await proposeProgramMission(deps(), ON, clock);
     const [m] = await db.query<{ id: string }>("SELECT id FROM atlas.missions");
     await db.query("UPDATE atlas.missions SET state = 'COMPLETED'");
-    await db.query("INSERT INTO atlas.mission_events (mission_id, kind, actor, detail) VALUES ($1, 'owner.accepted', 'khaneil', 'ok')", [m.id]);
+    // The kind the engine writes when Khaneil accepts (moveMission prefixes "mission."); the old
+    // "owner.accepted" here matched the old query, and production never wrote it.
+    await db.query("INSERT INTO atlas.mission_events (mission_id, kind, actor, detail) VALUES ($1, 'mission.owner.accepted', 'khaneil', 'ok')", [m.id]);
+    await db.query("INSERT INTO atlas.mission_events (mission_id, kind, actor, detail) VALUES ($1, 'owner.accepted', 'khaneil', 'never written')", [m.id]);
     await db.query(
       "INSERT INTO atlas.mission_deliverables (mission_id, deliverable_key, title, format, summary, verified, dry_run, created_by) VALUES ($1, 'operational-readiness', 'r', 'md', 's', true, false, 'x'), ($1, 'operational-readiness', 'rehearsal', 'md', 's', true, true, 'x')",
       [m.id],

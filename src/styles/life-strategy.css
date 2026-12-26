@@ -169,3 +169,21 @@
 .ls .cc-mission-tabs button { background: none; border: 0; color: var(--ink-2); border-radius: var(--radius-sm); padding: 6px 12px; font-weight: 400; }
 .ls .cc-mission-tabs button.on { background: var(--forest-700); color: var(--on-dark); }
 .ls-console .ls-src { color: var(--on-dark-2); }
+
+/* Compass goal card (UX-003A, design A): three answers, the goal's missions, Plan a mission. */
+.ls-goal-card { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-5); }
+.ls-goal-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.ls-goal-answers > div { display: flex; flex-direction: column; gap: var(--space-1); border: 1px solid var(--ivory-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); background: var(--ivory); }
+.ls-goal-answers b { color: var(--ink); font-size: var(--text-lg); }
+.ls-goal-answers .cc-meta { margin: 0; }
+.ls-goal-missions { list-style: none; margin: 0; padding: 0; }
+.ls-goal-missions li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 14rem); gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-top: 1px solid var(--ivory-line); font-size: var(--text-sm); color: var(--ink); }
+.ls-goal-missions .cc-meta { margin: 0; }
+.ls-goal-card .cc-pill.info { color: var(--ink-2); background: var(--ivory-2); }
+.ls-goal-plan { align-self: flex-start; }
+@media (max-width: 700px) {
+  .ls-goal-answers { grid-template-columns: minmax(0, 1fr); }
+  .ls-goal-missions li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ls-goal-missions li .cc-meta { grid-column: 1 / -1; }
+  .ls-goal-plan { align-self: stretch; }
+}

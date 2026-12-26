@@ -1,0 +1,2 @@
+- 2026-12-24 · Every new mission now names its goal or says why it has none, and Today only asks you to link missions that have neither (#833)
+- 2026-12-24 · Each Compass objective now shows its missions, what a receipt has proven and its progress, with a Plan a mission button that opens New mission with that goal already picked (#833)

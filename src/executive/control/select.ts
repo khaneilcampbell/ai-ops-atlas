@@ -15,6 +15,8 @@ export interface RosterAgent {
   projectId: string;
   /** Catalog trigger text, for the readiness status (src/missions/agentReadiness.ts). */
   trigger?: string;
+  /** The agent that owns this automation (catalog `owned_by`), for crediting its runs. */
+  ownedBy?: string;
 }
 
 export interface AgentStats {

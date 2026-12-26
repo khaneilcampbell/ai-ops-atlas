@@ -42,11 +42,11 @@ async function engineData() {
     adapter: { configured: true, dispatch: async () => ({ state: "accepted" as const }) } as unknown as Deps["adapter"],
   };
   const approve = () => db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
-  const dry = await createMission(d, { objective: "Research, design, validate and prepare to launch one Benjaire AI product.", template: "ATLAS-001" }, OWNER);
+  const dry = await createMission(d, { objective: "Research, design, validate and prepare to launch one Benjaire AI product.", template: "ATLAS-001", noGoalReason: "it is a sample mission for this check." }, OWNER);
   await approve();
   await advance(d, dry.id);
   await startMission(d, dry.id, OWNER);
-  await createMission(d, { title: "Competitor research", objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+  await createMission(d, { title: "Competitor research", objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1, noGoalReason: "it is a sample mission for this check." }, OWNER);
   const names = new Map(roster.map((a) => [a.id, a.name]));
   const o = await overview(d, names);
   const details: Record<string, unknown> = {};

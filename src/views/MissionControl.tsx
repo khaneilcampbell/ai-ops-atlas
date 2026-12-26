@@ -6,6 +6,7 @@ import { useProposals } from "../approvals/state";
 import type { AttentionItem } from "../lib/derive";
 import { useAtlas } from "../state";
 import { AgentAlerts } from "./AgentAlerts";
+import type { Watch } from "../alerts/alerts";
 import { MissionFocus } from "./MissionFocus";
 import { ExecutiveGoals } from "./executive/ExecutiveGoals";
 import { ExecutiveControl } from "./executive/ExecutiveControl";
@@ -20,7 +21,7 @@ import { missionsSummary } from "../commandCenter/productionLine";
 import { setFoldOpen, useFoldOpen, type OverviewFold } from "./missions/overviewFolds";
 
 /** The analytics layout: one click from the map, counted only from manifests and GitHub. */
-export function MissionControl({ attention }: { attention: AttentionItem[] }) {
+export function MissionControl({ attention, alerts }: { attention: AttentionItem[]; alerts?: Watch[] }) {
   const { setView } = useAtlas();
   const actionsAvailable = useActions().available;
   const pendingCount = useProposals().length;
@@ -44,7 +45,7 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
 
       <AskBox />
 
-      <TodayJourney attention={attention} />
+      <TodayJourney attention={attention} alerts={alerts} />
 
       <div className="mc-else-head">
         <h2>Everything else, by stage</h2>

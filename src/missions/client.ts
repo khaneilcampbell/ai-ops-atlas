@@ -3,7 +3,9 @@ import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
 import { actForApp, readForApp } from "../data/client";
 import { RECEIPT_VERSION, type MissionReceipt } from "./receipt";
+import type { AgentScorecard, WorkforceMetrics } from "../accountability/workforceScorecard";
 import { isHostedWeb, isTauri } from "../lib/env";
+import { parseSiteBrief, type SiteBrief } from "../commandCenter/briefing";
 import { workKind } from "./departments";
 import {
   TERMINAL_MISSION_STATES,
@@ -171,6 +173,61 @@ export async function fetchMissionReceipt(id: string, fetcher: typeof fetch = fe
   return { state: "ready", value: body as unknown as MissionReceipt };
 }
 
+/** The workforce scorecard's method tag (server/accountability/workforce.ts); another shape is refused. */
+export const WORKFORCE_METHOD = "atlas-auto002@2";
+export interface WorkforceReport {
+  method: typeof WORKFORCE_METHOD;
+  note: string;
+  limitations: string[];
+  metrics: WorkforceMetrics;
+  agents: AgentScorecard[];
+}
+export type WorkforceState = { state: "error"; message: string } | { state: "ready"; value: WorkforceReport };
+
+/**
+ * The workforce scorecard (ATLAS-AUTO-002), read only. The Mac app reads it with the website sync key
+ * (/api/hooks/app/missions/accountability/workforce, no Touch ID: it changes nothing); the web page through Access.
+ */
+export async function fetchWorkforceScorecard(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<WorkforceState> {
+  let body: { message?: string } & Record<string, unknown>;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>("missions/accountability/workforce", ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    const r = await fetcher("/api/missions/accountability/workforce", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    body = await answerOf(r);
+    if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  }
+  if (body.method !== WORKFORCE_METHOD || !Array.isArray(body.agents) || !body.metrics || typeof body.metrics !== "object")
+    return { state: "error", message: "The site's answer wasn't a workforce scorecard." };
+  return { state: "ready", value: { ...(body as unknown as WorkforceReport), limitations: Array.isArray(body.limitations) ? (body.limitations as string[]) : [] } };
+}
+
+export type SiteBriefState = { state: "ready"; value: SiteBrief } | { state: "error"; message: string };
+
+/**
+ * The site's daily executive brief (ATLAS-CONT-001, GET /api/missions/brief), read only, for Today's
+ * briefing (ATLAS-UX-005A). The Mac app reads it with the website sync key
+ * (/api/hooks/app/missions/brief, no Touch ID: it changes nothing); the web page through Access.
+ */
+export async function fetchSiteBrief(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<SiteBriefState> {
+  let body: unknown;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>("missions/brief", ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    if (!isHostedWeb()) return { state: "error", message: "The daily brief is on the hosted Atlas page and in the Mac app." };
+    const r = await fetcher("/api/missions/brief", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const a = await answerOf(r);
+    if (!r.ok) return { state: "error", message: a.message ?? `The site answered ${r.status}.` };
+    body = a;
+  }
+  const value = parseSiteBrief(body);
+  return value ? { state: "ready", value } : { state: "error", message: "The site's answer wasn't a daily brief." };
+}
+
 /** The Touch ID prompt's wording for one mission route (the Mac app); "advance" and "tick" don't ask. */
 export function missionReason(path: string): string {
   if (path === "missions") return "create an Atlas mission";
@@ -200,17 +257,21 @@ async function post(path: string, body: unknown, fetcher: typeof fetch, app = is
 /** Test hook: one mission POST as the Mac app sends it. */
 export const postForTest = (path: string, body: unknown, fetcher: typeof fetch, ask: (command: string, args?: Record<string, unknown>) => Promise<unknown>) => post(path, body, fetcher, true, ask);
 
-export interface NewMission {
+/**
+ * Every new mission names its goal or says why it has none (UX-003A). The type makes a caller pick one,
+ * so no screen can file a mission that silently counts toward nothing.
+ */
+export type MissionGoalLink =
+  | { /** The goal it works towards (LS-001, BJR-001...). The engine refuses one that isn't active. */ goalCode: string; noGoalReason?: never }
+  | { /** Why it serves no goal (8 to 300 characters), kept as its first constraint. */ noGoalReason: string; goalCode?: never };
+
+export type NewMission = {
   objective: string;
   title?: string;
   mode: MissionMode;
   budgetUsd?: number;
   template?: string;
-  /** The strategic objective it works towards (BJR-001...). The engine refuses one that isn't active. */
-  goalCode?: string;
-  /** Why it serves no goal, when no goal is picked. */
-  noGoalReason?: string;
-}
+} & MissionGoalLink;
 
 export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
   post(
@@ -422,6 +483,22 @@ export function useMissionDetail(id: string | null, version: unknown): DetailSta
     };
   }, [id, version]);
   return data;
+}
+
+/** The workforce scorecard, read once when shown; refresh() reads it again. */
+export function useWorkforceScorecard(): { data: WorkforceState | { state: "loading" }; refresh: () => void } {
+  const [data, setData] = useState<WorkforceState | { state: "loading" }>({ state: "loading" });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetchWorkforceScorecard()
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: failed(e, 15) }));
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+  return { data, refresh: () => setTick((t) => t + 1) };
 }
 
 /** A mission's receipt, read again whenever the mission changes (its updatedAt), so it never shows an old outcome. */

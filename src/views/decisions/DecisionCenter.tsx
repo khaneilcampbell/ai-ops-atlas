@@ -58,7 +58,7 @@ export function DecisionCenter() {
       {ready && answers && (
         <>
           <div className="dec-answers dec-pad">
-            <AnswerBox q="Needs you" a={answers.needs} attention={answers.needs.value !== "Nothing"} />
+            <AnswerBox q="Decisions that need you" a={answers.needs} attention={answers.needs.value !== "Nothing"} />
             <AnswerBox q="Running" a={answers.running} />
             <AnswerBox q="Checked on GitHub" a={answers.checked} />
           </div>

@@ -199,6 +199,7 @@ migration that reads the old one.
 | --- | --- | --- |
 | `atlas:studio` | `src/studio/store.ts` | Atlas Studio: the owner's sidebar order, labels, icons and hidden tabs as revisions over the repository defaults (`docs/studio/README.md`); presentation only, grants nothing |
 | `atlas:startHere` | `src/views/missions/StartHere.tsx` | Start here on Mission Control: only whether the tour was taken and whether the strip is hidden; the other steps are read from missions, never stored |
+| `atlas:briefingReviewed` | `src/views/missions/todayInputs.ts` `useLastReview` | When Khaneil last pressed Mark reviewed on Today's briefing (one ISO time); the briefing's lines are read from their records, never stored |
 | `atlas:tasks`, `atlas:tasks-probe` | `src/tasks/store.ts` | Task Center tasks made on this device (the probe checks storage works) |
 | `atlas:executive`, `atlas:executive-intel` | `src/executive/store.ts`, `src/intelligenceCore/executive.ts` | the local Executive file and its briefings (frozen; the server engine is the source for goals) |
 | `atlas:mission-control`, `atlas:mission-control-autonomy` | `src/intelligenceCore/` | Mission Control conversation and autonomy choice |
@@ -209,6 +210,7 @@ migration that reads the old one.
 | `atlas:review-cadence`, `atlas:review-last`, `atlas:backup-undo` | `src/views/core/LearningConsole.tsx`, `src/lib/backup.ts` | review reminders, undo for the last backup restore |
 | `atlas:city-life` | `src/lifestyle/citySettings.ts` | Living City settings (simulation, never proof) |
 | `atlas:etags`, `atlas:repoCache` | `src/lib/storage.ts` | GitHub read caches, safe to throw away |
+| `atlas:settings`, `atlas:mapMode`, `atlas:mapInside` | `src/state.tsx`, `src/views/Map.tsx`, `src/views/map3d/inside.ts` | app preferences (start page, refresh, owners), the map's 2D/3D choice and the building last entered; named here because the UX-004 navigation plan (`src/lib/navPlan.ts`) lists them as ids a navigation change must keep |
 | other keys (alerts dismissed, map prefs, routines, time zone) | their screens | screen preferences, not records |
 | `actions.json`, `runs.json`, `config.json`, `ecosystem.json`, `journal.json`, `snapshot.json`, `usage-sync.json`, `atlas-backup.json` | `src-tauri/src/` | Mac app: write actions, intel runs and settings, investment journal, usage sync, backups |
 

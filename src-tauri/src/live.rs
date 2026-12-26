@@ -398,11 +398,15 @@ pub fn app_read_path(kind: &str) -> Option<String> {
         return safe_query(query, keys).then(|| format!("{APP_READ_PATH}/{base}?{query}"));
     }
     match kind {
-        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
-        | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
+        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/learning"
+        | "memory/ask" | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
         | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
+        // The workforce scorecard (read only): the same derived record the web page reads.
+        "missions/accountability/workforce" => Some(format!("{APP_READ_PATH}/{kind}")),
+        // The daily executive brief (read only), for Today's briefing (ATLAS-UX-005A).
+        "missions/brief" => Some(format!("{APP_READ_PATH}/{kind}")),
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
         _ => {
             if let Some(agent) = kind.strip_prefix("memory/agents/") {
@@ -1062,6 +1066,18 @@ mod tests {
             Some(format!("/api/hooks/app/missions/{ID}/receipt").as_str())
         );
         assert_eq!(app_read_path("missions/nope/receipt"), None);
+        assert_eq!(
+            app_read_path("missions/accountability/workforce").as_deref(),
+            Some("/api/hooks/app/missions/accountability/workforce")
+        );
+        assert_eq!(app_read_path("missions/accountability/workforce/x"), None);
+        assert_eq!(app_read_path("missions/accountability"), None);
+        assert_eq!(
+            app_read_path("missions/brief").as_deref(),
+            Some("/api/hooks/app/missions/brief")
+        );
+        assert_eq!(app_read_path("missions/brief/x"), None);
+        assert_eq!(app_read_path("missions/brief?hours=48"), None);
         assert_eq!(app_read_path(&format!("missions/{ID}/receipt/x")), None);
         assert_eq!(app_read_path(&format!("missions/{ID}/events")), None);
     }
@@ -1090,6 +1106,7 @@ mod tests {
         );
         for kind in [
             "memory/center",
+            "memory/learning",
             "memory/ask",
             "revenue",
             "missions/learning",

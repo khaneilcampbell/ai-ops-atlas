@@ -1,0 +1,1 @@
+- 2026-12-25 · Mission Control now opens with one briefing: what needs you, what failed and what to do next on the left; what changed since you last looked, what was really finished and what is running on the right. Press Mark reviewed and the next briefing starts from there. Also fixed the daily brief, which never counted a mission you had accepted (#839)

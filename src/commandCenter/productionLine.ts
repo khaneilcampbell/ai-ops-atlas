@@ -4,7 +4,7 @@
 // missions and their steps) and says how much sits in each one, what is running now, and what
 // looks off. Nothing is stored or invented: a stage whose source can't be read here says so.
 
-import type { MissionTaskView, MissionView } from "../missions/types";
+import type { CardMission, MissionTaskView, MissionView } from "../missions/types";
 import { TERMINAL_MISSION_STATES, TERMINAL_TASK_STATES } from "../missions/types";
 import type { StoredGoalRow } from "../strategy/stored";
 import type { PendingApprovalRow } from "../strategy/decisions";
@@ -45,6 +45,8 @@ export interface RunningMission {
   projected: number;
   /** The next place Khaneil is needed, or null when the mission needs nothing from him. */
   nextForYou: { title: string; stepsAway: number } | null;
+  /** The mission as the truth words read it (UX-003): word and reason come from goalCard missionLine. */
+  card: CardMission;
 }
 
 export type WatchKind = "Cost" | "Budget" | "Stalled" | "Retrying" | "Blocked";
@@ -128,7 +130,7 @@ export function runningMission(m: MissionView): RunningMission {
             ? `${doing.map((t) => t.title).slice(0, 2).join(" · ")}${doing.length > 2 ? ` and ${doing.length - 2} more` : ""}`
             : "Waiting for the next heartbeat";
   return {
-    id: m.id,
+    card: { id: m.id, code: m.code, title: m.title, state: m.state, goalId: m.goalId, createdAt: m.createdAt, progress: m.progress, budgetUsd: m.budgetUsd, spentUsd: m.spentUsd, mode: m.mode },    id: m.id,
     code: m.code,
     title: m.title,
     state: m.state,
@@ -195,8 +197,15 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
   const proposed = goals?.filter((g) => g.status === "proposed").length ?? 0;
 
   const gates = ms ? ms.filter((m) => m.state === "AWAITING_APPROVAL").length + openTasks.filter((t) => t.state === "awaiting_approval").length : null;
-  const approvals = i.approvals.ok ? i.approvals.rows.length : 0;
-  const waitingDecisions = i.decisions.ok ? i.decisions.rows.filter((d) => d.state === "awaiting_approval").length : 0;
+  const waitingDecisionRows = i.decisions.ok ? i.decisions.rows.filter((d) => d.state === "awaiting_approval") : [];
+  // An approval row behind a mission gate or a decision is counted once, on its owner (ATLAS-UX-002).
+  const owned = new Set([
+    ...(ms ?? []).filter((m) => m.state === "AWAITING_APPROVAL").map((m) => m.approvalId),
+    ...openTasks.filter((t) => t.state === "awaiting_approval").map((t) => t.approvalId),
+    ...waitingDecisionRows.map((d) => d.approvalId),
+  ].filter((id): id is string => !!id));
+  const approvals = i.approvals.ok ? i.approvals.rows.filter((a) => !owned.has(a.id)).length : 0;
+  const waitingDecisions = waitingDecisionRows.length;
   const waiting = gates === null ? null : gates + approvals + waitingDecisions + i.reruns;
   const unreadApprovals = [i.approvals.ok ? "" : "Compass approvals", i.decisions.ok ? "" : "decisions"].filter(Boolean);
   const runningMs = ms?.filter((m) => m.state === "RUNNING" || m.state === "APPROVED" || m.state === "BLOCKED" || m.state === "PAUSED") ?? [];

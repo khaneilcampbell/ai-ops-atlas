@@ -445,6 +445,9 @@ export interface MissionView {
   completedAt: string | null;
 }
 
+/** The part of a mission the truth words read (UX-003, strategy/goalCard missionLine). */
+export type CardMission = Pick<MissionView, "id" | "code" | "title" | "state" | "goalId" | "createdAt" | "progress" | "budgetUsd" | "spentUsd" | "mode">;
+
 export interface MissionEventView {
   id: number;
   missionId: string;

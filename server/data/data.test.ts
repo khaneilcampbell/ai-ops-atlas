@@ -238,6 +238,7 @@ describe("the Mac app's read-only overview", () => {
     expect(appReadRoute("health")).toBe("health");
     expect(appReadRoute("memory")).toBe("memory/by-agent");
     expect(appReadRoute("memory/center")).toBe("memory/center");
+    expect(appReadRoute("memory/learning")).toBe("memory/learning");
     expect(appReadRoute("memory/ask")).toBe("memory/ask");
     expect(appReadRoute("memory/agents/atlas-health-monitor")).toBe("memory/agents/atlas-health-monitor");
     expect(appReadRoute("memory/search")).toBe("memory/search");

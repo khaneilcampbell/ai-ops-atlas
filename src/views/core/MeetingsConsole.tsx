@@ -3,14 +3,15 @@ import { SEED_MEMORY } from "../../intelligence/knowledge";
 import { useIntel } from "../../intelligence/app";
 import { fromDevice, searchTerms } from "../../intelligenceCore/knowledge";
 import { canRunMissions, createMission, type MissionsState } from "../../missions/client";
+import { STANDALONE_REASON } from "../../strategy/goalLink";
 import { workKind } from "../../missions/departments";
 import { meetingBudget, meetingMaxMinutes, MEETING_OUTPUTS, MEETINGS, strategyRoom, type MeetingType, type SeatStatus, type StrategyRoom } from "../../missions/meetings";
 import { TEMPLATES } from "../../missions/templates";
-import { EXECUTIVE_OWNER, MISSION_COORDINATOR, MISSION_STATE_LABEL } from "../../missions/types";
+import { EXECUTIVE_OWNER, MISSION_COORDINATOR } from "../../missions/types";
 import { useAtlas } from "../../state";
 import { taskService } from "../../tasks/store";
 import { KHANEIL } from "../../tasks/types";
-import { missionWord } from "../../commandCenter/statusWord";
+import { MissionTruth } from "../../components/MissionTruth";
 
 // Strategy meetings in the Intelligence Core: set one up, see exactly who takes part and what it may
 // cost, call it as a dry-run mission, and follow the Strategy Center's real state. The meeting runs
@@ -39,9 +40,8 @@ function Room({ room }: { room: StrategyRoom }) {
         <b className="selectable">
           {room.code} · {room.meeting.label}
         </b>
-        <span className="icore-exec-state" title={`Exact state: ${MISSION_STATE_LABEL[room.state]}`}>
-          {missionWord(room.state).label}
-          {room.dryRun ? " · Dry run" : ""}
+        <span className="icore-exec-state">
+          <MissionTruth m={room.card} />
         </span>
       </header>
       <p className="icore-exec-meta">
@@ -104,7 +104,7 @@ export function MeetingsConsole({ missions }: { missions: MissionsState }) {
 
   const call = async () => {
     setBusy(true);
-    const r = await createMission({ objective: def.objective, title: def.label, template: def.template, mode: "dry_run", budgetUsd: budget });
+    const r = await createMission({ objective: def.objective, title: def.label, template: def.template, mode: "dry_run", budgetUsd: budget, noGoalReason: STANDALONE_REASON.meeting(def.label) });
     setNote(r.ok ? `${def.label} created as a dry-run mission. Approve its plan in the Task Center to start it.` : r.message);
     setBusy(false);
   };
