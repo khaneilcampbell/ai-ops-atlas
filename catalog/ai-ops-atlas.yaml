@@ -2457,7 +2457,7 @@ agents:
         risk: low
         audit_log: n8n executions and the Output Library versions
       cost:
-        budget: One Claude step a week, capped at $0.01 a run on the $5-a-month benjaire-flow key
+        budget: One Claude step a week, capped at $0.01 a run on the $10-a-month benjaire-flow key
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
         last_review: 2026-12-04
