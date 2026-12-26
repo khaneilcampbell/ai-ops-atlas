@@ -78,6 +78,12 @@ describe("agent spec: every agent with a contract", () => {
     for (const g of s.gaps) expect(md).toContain(g.code);
   });
 
+  it("escapes backslashes and pipes in table cells", () => {
+    const s = spec("career-studio-lead");
+    const odd: AgentSpec = { ...s, parts: s.parts.map((p, i) => (i === 0 ? { ...p, summary: ["a|b \\| c"] } : p)) };
+    expect(specMarkdown(odd)).toContain("a\\|b \\\\\\| c");
+  });
+
   it("counts gaps by part", () => {
     const specs = ["career-studio-lead", "documentation-lead"].map(spec);
     const counts = gapsByPart(specs);

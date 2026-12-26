@@ -251,10 +251,13 @@ export function agentSpec(agent: Agent, skills: SkillRegistry, academy: AcademyR
   return { version: SPEC_VERSION, agentId: id, name, parts, gaps, execution: method };
 }
 
+/** A Markdown table cell: backslashes first, then pipes, so a value can't break the table. */
+const cell = (s: string) => s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
+
 /** The spec as Markdown, for `npm run agent:spec` and PR descriptions. */
 export function specMarkdown(spec: AgentSpec): string {
   const lines = [`# ${spec.name} (${spec.agentId}): agent spec ${spec.version}`, "", `Recommended execution: **${spec.execution.method}**. ${spec.execution.why}`, "", "| # | Part | State | Holds | Read from |", "| --- | --- | --- | --- | --- |"];
-  spec.parts.forEach((p, i) => lines.push(`| ${i + 1} | ${p.label} | ${p.state} | ${p.summary.join("<br>").replace(/\|/g, "\\|")} | ${p.sources.join("<br>")} |`));
+  spec.parts.forEach((p, i) => lines.push(`| ${i + 1} | ${p.label} | ${p.state} | ${cell(p.summary.join("<br>"))} | ${p.sources.join("<br>")} |`));
   lines.push("", `## Gaps (${spec.gaps.length})`, "");
   if (!spec.gaps.length) lines.push("None.");
   for (const g of spec.gaps) lines.push(`- **${g.part}** \`${g.code}\`: ${g.message}`);
