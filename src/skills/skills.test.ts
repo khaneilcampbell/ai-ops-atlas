@@ -151,9 +151,17 @@ describe("authorization (deterministic)", () => {
 describe("pilot assignments in the catalog", () => {
   const pilots = ["atlas-executive", "market-research", "career-studio-lead", "development-hub-lead", "atlas-release-manager", "documentation-lead"];
 
-  it("are valid and limited to the six pilot agents plus Andre (Business Operations, Khaneil 2026-12-11)", () => {
+  it("are valid and limited to the six pilot agents plus Andre (Business Operations, Khaneil 2026-12-11), Leila and Connor (ATLAS-FACTORY-001, 2026-12-26)", () => {
     expect(assignmentProblems(catalog.agents)).toEqual([]);
-    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor"].sort());
+    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor", "benjaire-product-lab", "soc-detection-lead"].sort());
+  });
+
+  it("gives Leila and Connor only skills whose tools they already hold (ATLAS-FACTORY-001, 2026-12-26)", () => {
+    for (const id of ["benjaire-product-lab", "soc-detection-lead"]) {
+      const ids = assignedIds(catalog.agents.find((x) => x.id === id)!.registry?.skills);
+      expect(ids, id).toContain("risk-security-awareness");
+      for (const s of ids) expect(authorizeSkill({ agentId: id, skillId: s, assigned: ids, provider: "anthropic" }).ok, `${id} ${s}`).toBe(true);
+    }
   });
 
   it("lets Andre run only his rules skills without a provider, and his model skills only with one", () => {
@@ -200,6 +208,7 @@ describe("pilot assignments in the catalog", () => {
     const nadia = assignedIds(catalog.agents.find((x) => x.id === "market-research")!.registry?.skills);
     expect(authorizeSkill({ agentId: "market-research", skillId: "deep-research", assigned: nadia, provider: "anthropic" }).ok).toBe(true);
     expect(authorizeSkill({ agentId: "market-research", skillId: "report-generation", assigned: nadia, provider: "anthropic" }).ok).toBe(false);
-    expect(authorizeSkill({ agentId: "career-studio-lead", skillId: "deep-research", assigned: ["deep-research"], provider: "anthropic" }).ok).toBe(false);
+    // Grace holds deep research's tools since ATLAS-FACTORY-001 F-2 (Khaneil, 2026-12-26, "close the agents gaps").
+    expect(authorizeSkill({ agentId: "career-studio-lead", skillId: "deep-research", assigned: ["deep-research"], provider: "anthropic" }).ok).toBe(true);
   });
 });

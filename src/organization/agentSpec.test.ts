@@ -92,36 +92,25 @@ describe("agent spec: every agent with a contract", () => {
 });
 
 describe("agent spec: the five pilot agents today (2026-12-26)", () => {
-  it("Grace Mwangi: skills and career work need tools she isn't granted, and no adapter runs career research", () => {
+  it("Grace Mwangi: tools granted (F-2, 2026-12-26); planned career skills and the career research adapter remain", () => {
     const s = spec("career-studio-lead");
     expect(codes(s)).toEqual([
       "hand_written:ops/eval/eval002/n8n/01-gather.js",
       "hand_written:ops/feeds/compass-mission.workflow.js",
       "hand_written:ops/feeds/evidence-chain.workflow.js",
       "hand_written:ops/feeds/grace-job-feed.workflow.js",
-      "skill_tool_not_granted:deep-research:research.web_search",
-      "skill_tool_not_granted:deep-research:model.advanced",
-      "skill_tool_not_granted:deep-research:handoff.report",
-      "skill_tool_not_granted:report-generation:model.light",
-      "skill_tool_not_granted:report-generation:handoff.report",
-      "skill_tool_not_granted:self-evaluation:model.light",
-      "skill_tool_not_granted:self-evaluation:improvement.propose",
       "skill_planned:career-opportunity-discovery",
       "skill_planned:job-qualification-analysis",
       "skill_planned:resume-optimization",
       "no_academy",
       "no_adapter:career.research",
-      "work_tool_not_granted:career.research:research.web_search",
-      "work_tool_not_granted:career.research:model.light",
-      "work_tool_not_granted:career.research:model.advanced",
-      "work_tool_not_granted:career.research:handoff.report",
       "exam_blueprint",
     ]);
     expect(s.execution.method).toBe("single_agent");
   });
 
-  it("Leila Haddad: no skills, Academy, role framework or practical mission", () => {
-    expect(codes(spec("benjaire-product-lab"))).toEqual(["hand_written:ops/feeds/problem-validation.workflow.js", "no_skills", "no_academy", "no_framework", "no_practical"]);
+  it("Leila Haddad: skills and role framework added (F-2, 2026-12-26); Academy and a practical mission remain", () => {
+    expect(codes(spec("benjaire-product-lab"))).toEqual(["hand_written:ops/feeds/problem-validation.workflow.js", "no_academy", "no_practical"]);
   });
 
   it("Andre Thompson: the most complete spec; instructions hand-written in seven places", () => {
@@ -137,35 +126,27 @@ describe("agent spec: the five pilot agents today (2026-12-26)", () => {
     ]);
   });
 
-  it("Connor Walsh: no skills, no adapter for access reviews", () => {
+  it("Connor Walsh: skills and access review tools added (F-2, 2026-12-26); no adapter for access reviews yet", () => {
     expect(codes(spec("soc-detection-lead"))).toEqual([
       "hand_written:ops/claude-steps/engine.cjs",
-      "no_skills",
       "no_academy",
       "no_adapter:review.access",
-      "work_tool_not_granted:review.access:status.read",
-      "work_tool_not_granted:review.access:decision.record",
       "exam_blueprint",
       "no_practical",
     ]);
   });
 
-  it("Eleanor Park: providers allot more than her $0 contract cap", () => {
+  it("Eleanor Park: kept at $0 with the paid parts dropped (Khaneil's card, 2026-12-26)", () => {
     const s = spec("documentation-lead");
     expect(codes(s)).toEqual([
       "hand_written:ops/eval/eval002/n8n/01-gather.js",
       "hand_written:ops/eval/eval002/n8n/02-round2.js",
       "hand_written:src/certification/eval003/audit.ts",
-      "skill_tool_not_granted:report-generation:model.light",
-      "skill_tool_not_granted:report-generation:handoff.report",
-      "skill_tool_not_granted:self-evaluation:model.light",
-      "skill_tool_not_granted:self-evaluation:improvement.propose",
       "skill_planned:technical-documentation",
       "skill_planned:memory-enrichment",
       "skill_planned:knowledge-conflict-resolution",
       "no_academy",
       "exam_blueprint",
-      "budget_mismatch",
     ]);
   });
 });

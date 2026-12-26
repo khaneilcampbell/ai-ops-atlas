@@ -77,16 +77,24 @@ picks **deterministic** (n8n or GitHub steps with no model). The Mission Engine 
 
 ## Pilot gaps on 2026-12-26
 
-From `ATLAS_AGENT=all npm run agent:spec` and the test (the test also counts hand-written prompts):
+From `ATLAS_AGENT=all npm run agent:spec` and the test (the test also counts hand-written prompts).
+First count is F-1, second is after F-2 (same day):
 
-- **Grace** (17 + 4 hand-written): her assigned skills need `research.web_search`, `model.*` and
-  `handoff.report`, which she isn't granted. Her career skills are planned. No live adapter runs
-  `career.research`. She isn't enrolled in the Academy.
-- **Leila** (4 + 1): no skills, Academy enrollment, role framework or practical mission.
-- **Andre** (1 + 7): only the exam blueprint is open, but his instructions are hand-written in 7 files.
-- **Connor** (7 + 1): no skills, no adapter for `review.access`.
-- **Eleanor** (10 + 3): providers allot $0.25 a month against a $0 contract cap.
+- **Grace** 21 → 10: granted `research.web_search`, `model.light`, `model.advanced`, `handoff.report`
+  and `improvement.propose`, so her assigned skills and `career.research` have their tools. Left: 4
+  hand-written prompts, 3 planned career skills, no Academy, no live `career.research` adapter (thread
+  37), exam blueprint.
+- **Leila** 5 → 3: assigned 7 approved skills (all tools already held) and a role framework. Left: 1
+  hand-written prompt, no Academy, no practical mission.
+- **Andre** 8: unchanged (7 hand-written prompts, exam blueprint).
+- **Connor** 8 → 5: assigned evidence-validation, risk-security-awareness, root-cause-analysis;
+  granted `status.read` and `decision.record` for `review.access`. Left: 1 hand-written prompt, no
+  Academy, no `review.access` adapter, exam blueprint, no practical mission.
+- **Eleanor** 13 → 8: Khaneil kept her at $0 (card, 2026-12-26): she left the paid gateway pilot (an
+  unused $0.25 OpenAI share and its review modes) and the report-generation and self-evaluation skills.
+  Left: 3 hand-written prompts, 3 planned docs skills, no Academy, exam blueprint.
 
-Next steps: F-2 closes these gaps at their sources (grant changes need Khaneil's approval). F-3 runs
-the Grace pilot on this pattern (thread 37). F-4 has every runner take its instructions from
-`professionalBrief`.
+What stays open needs other work: hand-written prompts (F-4, after the EVAL pilot ends Dec 27),
+planned skills (SKILL.md text and Khaneil's review), Academy enrollment (career and docs competencies),
+live adapters, exam blueprints (the Academy answer format has no tool field) and practical missions
+(the EVAL thread).

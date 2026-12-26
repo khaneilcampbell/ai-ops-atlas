@@ -125,17 +125,24 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // Khaneil's sites on the Oracle cloud worker.
   "atlas-health-monitor": [...ENGINEERING_READ, ...ITOPS_STEP, "browser.verify"],
   "atlas-release-manager": [...ENGINEERING_READ, ...GATEWAY_REVIEW, ...ITOPS_STEP],
-  "documentation-lead": [...ENGINEERING_READ, ...GATEWAY_REVIEW, "intelligence.gemini_free"],
+  // ATLAS-FACTORY-001 F-2 (Khaneil's card 2026-12-26, "Keep $0, drop the paid parts"): out of the paid gateway
+  // pilot, so its review modes go too. Free Gemini only, matching her $0 contract cap.
+  "documentation-lead": [...ENGINEERING_READ, "intelligence.gemini_free"],
   // Skills Engine (Khaneil, 2026-12-09, "Claude only"): Nadia gets the deep-research skill's tools
   // (memory.retrieve, memory.write_working, research.web_search, model.advanced, handoff.report), plus her
   // gateway pilot grants (operational memory proposals, a recommendation, and her gateway modes).
   "market-research": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
   // Gateway pilot agents that had no grants before: memory, a recommendation, and their gateway modes.
-  "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate", "intelligence.gemini_free"],
+  // ATLAS-FACTORY-001 F-2 (Khaneil, 2026-12-26, "close the agents gaps"): the tools her assigned skills
+  // (deep-research, report-generation, self-evaluation) and her career.research work need. Public job pages only;
+  // she still never applies or messages anyone.
+  "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate", "intelligence.gemini_free", "research.web_search", "model.light", "model.advanced", "handoff.report", "improvement.propose"],
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL, ...ITOPS_STEP],
   // Connor Walsh: the OPS-001 security cause assessment (synthetic evidence only). Moved out of MEMORY_GRANTS.
   // intelligence.gemini_free: the Andre + Connor CrewAI crew, counts and statuses only (Khaneil's card 2026-12-19).
-  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP, "intelligence.gemini_free"],
+  // ATLAS-FACTORY-001 F-2 (Khaneil, 2026-12-26): status.read and decision.record for his review.access work and
+  // the root-cause-analysis skill. Read and recommend only; still no web or write tools.
+  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP, "intelligence.gemini_free", "status.read", "decision.record"],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
