@@ -1,0 +1,1 @@
+- 2026-12-27 · Listing dry run: Atlas now plans the exact Etsy draft steps without sending them, reuses the Tower Lights draft and refuses duplicates or the wrong brand (#PR)
