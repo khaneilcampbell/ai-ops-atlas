@@ -64,3 +64,18 @@ in code and tests, not by the scope.
 - The creator classification and the seller's own unedited photo are Khaneil's choices in the editor.
 - Which four photos are on draft 4649457509 is reported, not checked; the ZIP is not attached yet.
 - Nothing is saved to the database yet; the package lives in code and tests in this step.
+
+## Dry run (P02)
+`src/commerce/listingDryRun.ts` `planDraftWrite` takes a package, what the marketplace holds for that
+account (listing id, SKU, state, title, price, tag, image and file counts; never buyer data), the brands
+each account may list, and the Etsy fields the package lacks (taxonomy, who made, when made). It returns
+the exact Etsy calls a draft writer would make, with `sent: false`, and sends nothing.
+- Same SKU, account and revision give the same key and the same plan.
+- An existing draft is reused: only changed fields are patched and only missing files are uploaded.
+  Tower Lights plans one call, uploading `AD-MD-001.zip` to draft 4649457509.
+- Refused, with the reason: a second marketplace listing for the SKU, a listing id that does not match,
+  a listing not found in the record, a live listing, a title another product already uses, another
+  brand on the shop, an unknown account, a package past the draft stage, or a package that fails
+  validation. A new draft also needs the three Etsy fields recorded.
+- Images whose state is unknown are left alone until a person checks the draft.
+- `assertNeverPublishes` throws if any planned call would set `state`.
