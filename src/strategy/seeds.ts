@@ -234,6 +234,9 @@ export const LIFE_STRATEGY_SEEDS: readonly StrategySeed[] = [vision, ...domainRo
 
 export const seedByCode = (code: string) => LIFE_STRATEGY_SEEDS.find((s) => s.code === code);
 
+/** Objective codes that were removed and must never be given out again. */
+export const RETIRED_OBJECTIVE_CODES: readonly string[] = ["LS-011"];
+
 /**
  * The atlas.goals values a draft becomes when Khaneil confirms it (Phase 3 writes them through the
  * data API). Parent and dependencies are codes here; the writer resolves them to ids.

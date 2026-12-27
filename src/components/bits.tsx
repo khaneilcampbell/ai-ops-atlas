@@ -3,6 +3,7 @@ import type { Status } from "../catalog/types";
 import { copyText } from "../lib/clipboard";
 import { Icon } from "./Icon";
 import type { Health, HealthIndicator } from "../lib/derive";
+import { catalogWord, type Worded } from "../commandCenter/statusWord";
 
 const STATUS_LABEL: Record<Status, string> = {
   active: "Active",
@@ -12,8 +13,23 @@ const STATUS_LABEL: Record<Status, string> = {
   retired: "Retired",
 };
 
+/** A catalog status in one of the five plain words; the exact status stays in the tooltip. */
 export function StatusPill({ status }: { status: Status }) {
-  return <span className={`status ${status}`}>{STATUS_LABEL[status]}</span>;
+  const w = catalogWord(status);
+  return (
+    <span className={`status ${status} sw-${w.word}`} title={`Exact status: ${w.exact}`}>
+      {w.label}
+    </span>
+  );
+}
+
+/** One of the five status words for any record (mission, department), exact state in the tooltip. */
+export function StatusWordChip({ w, className = "status" }: { w: Worded; className?: string }) {
+  return (
+    <span className={`${className} sw-${w.word}`} title={`Exact state: ${w.exact}`}>
+      {w.label}
+    </span>
+  );
 }
 
 export function statusLabel(s: Status) {

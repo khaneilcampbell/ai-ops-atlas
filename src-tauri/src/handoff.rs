@@ -17,6 +17,13 @@
 //! If the new copy never says `ready` (it crashed, hung or was refused), the old copy stops it
 //! and restarts through LaunchServices instead, so Atlas always reopens after an update. That
 //! fallback is a cold start and asks for Touch ID once.
+//!
+//! Since Khaneil's rule of 2026-12-21 the Update button quits Atlas and nothing reopens it, so
+//! the button uses `update_quit`: the same exchange with `reown_only` set. The new copy only
+//! saves the vault as its own Keychain item and exits before any window or Dock icon exists.
+//! Without it, the first launch after every update met a Keychain item owned by the old build
+//! and macOS asked for the login password before Touch ID (Khaneil, 2026-12-22: "make it where I
+//! only need my fingerprint once the app updates").
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
@@ -46,6 +53,9 @@ struct Payload {
     /// The web view's own note of what was on screen, returned once by `take_resume`.
     resume: Option<String>,
     window: Option<Bounds>,
+    /// Set by `update_quit`: take over the vault item, then exit without opening a window.
+    #[serde(default)]
+    reown_only: bool,
 }
 
 fn read_line(r: &mut impl BufRead) -> Option<String> {
@@ -151,6 +161,18 @@ pub fn receive() {
         let Some(payload) = take(&mut r, &mut w) else {
             return;
         };
+        if payload.reown_only {
+            // Atlas stays closed after an update: save the vault as this build's item and stop
+            // here, before Tauri starts, so no window or Dock icon ever appears.
+            finish(
+                &mut r,
+                &mut w,
+                payload.secrets.as_ref(),
+                secrets::add_vault,
+                || {},
+            );
+            std::process::exit(0);
+        }
         *RESUME.lock().unwrap_or_else(|e| e.into_inner()) = payload.resume;
         *BOUNDS.lock().unwrap_or_else(|e| e.into_inner()) = payload.window;
         if let Some(s) = &payload.secrets {
@@ -203,6 +225,19 @@ pub async fn update_relaunch(
         if !platform::start_new_copy(resume, bounds) {
             app.restart();
         }
+        app.exit(0);
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Quits after an installed update (Khaneil's rule, 2026-12-21: Atlas stays closed). First it
+/// lets the new build take over the unlocked vault without opening, so the next launch asks for
+/// Touch ID only, not the login password too. Quits whatever that step answers.
+#[tauri::command]
+pub async fn update_quit(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = platform::pass_vault();
         app.exit(0);
     })
     .await
@@ -286,10 +321,23 @@ mod platform {
     }
 
     pub fn start_new_copy(resume: Option<String>, window: Option<Bounds>) -> bool {
+        hand_over(resume, window, false)
+    }
+
+    /// Only the vault, to a new copy that exits at once. Nothing to pass (locked vault, or a
+    /// bundle signed by someone else): nothing is started.
+    pub fn pass_vault() -> bool {
+        hand_over(None, None, true)
+    }
+
+    fn hand_over(resume: Option<String>, window: Option<Bounds>, reown_only: bool) -> bool {
         let (Some(bundle), Ok(exe)) = (bundle(), std::env::current_exe()) else {
             return false;
         };
         let secrets = secrets::snapshot().filter(|_| same_identity(&bundle));
+        if reown_only && secrets.is_none() {
+            return false;
+        }
         let Ok((mine, theirs)) = UnixStream::pair() else {
             return false;
         };
@@ -322,6 +370,7 @@ mod platform {
             secrets,
             resume,
             window,
+            reown_only,
         };
         let held = payload.secrets.clone();
         let ready = give(&mut r, &mut w, &payload, secrets::release_vault, || {
@@ -338,6 +387,10 @@ mod platform {
     pub fn remember_identity() {}
 
     pub fn start_new_copy(_resume: Option<String>, _window: Option<Bounds>) -> bool {
+        false
+    }
+
+    pub fn pass_vault() -> bool {
         false
     }
 }
@@ -364,6 +417,7 @@ mod tests {
                 width: 1200,
                 height: 800,
             }),
+            reown_only: false,
         }
     }
 
@@ -398,6 +452,25 @@ mod tests {
             restored.get(),
             ready,
         )
+    }
+
+    #[test]
+    fn quitting_after_an_update_asks_only_for_the_vault() {
+        // update_quit's payload carries the flag; one from an older copy without it means a
+        // normal takeover with a window.
+        let quit = Payload {
+            secrets: Some(secrets()),
+            reown_only: true,
+            ..Payload::default()
+        };
+        let json = serde_json::to_string(&quit).unwrap();
+        assert_eq!(serde_json::from_str::<Payload>(&json).unwrap(), quit);
+        let older: Payload =
+            serde_json::from_str(r#"{"secrets":null,"resume":null,"window":null}"#).unwrap();
+        assert!(!older.reown_only);
+        // The new copy saves the vault and says ready without waiting for any window.
+        let (sent, released, restored, ready) = old_side(&quit, "ok\nsaved\nready\n", true);
+        assert!(sent.lines().any(|l| l == "reown") && released && !restored && ready);
     }
 
     #[test]
@@ -447,7 +520,7 @@ mod tests {
         let (sent, released, _, ready) = old_side(&payload(false), "ok\nready\n", true);
         assert!(sent.ends_with("\nkeep\n") && !released && ready);
         let (sent, released, _, ready) = old_side(&payload(true), "", true);
-        assert!(!sent.contains("reown") && !released && !ready);
+        assert!(!sent.lines().any(|l| l == "reown") && !released && !ready);
     }
 
     /// The old copy only quits on its own when the new window is up; anything short of an

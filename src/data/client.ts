@@ -5,6 +5,7 @@ import type { LedgerState } from "../commerce/journey";
 import type { PaymentTotals } from "../commerce/payments";
 import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
+import type { LearningLedger } from "./learningLedger";
 import type { AskAnswer, MemoryByAgent, MemoryCenter } from "./memoryIntel";
 import type { DataOverview } from "./records";
 
@@ -176,11 +177,42 @@ export async function fetchMemoryCenter(fetcher: typeof fetch = fetch, app = isT
   return { state: "ready", value: body as unknown as MemoryCenter, readAt: Date.now() };
 }
 
+export type LearningLedgerState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: LearningLedger; readAt: number };
+
+/** The learning ledger (GET /api/data/memory/learning, Khaneil only): every lesson from mission to measured result. The Mac app reads it with its sync key. */
+export async function fetchLearningLedger(fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<LearningLedgerState> {
+  if (app) {
+    const r = await readForApp<LearningLedger>("memory/learning", ask);
+    return r.state === "ready" ? { state: "ready", value: r.value, readAt: Date.now() } : r;
+  }
+  if (!isHostedWeb()) return { state: "off", message: "The learning ledger shows on the hosted Atlas page and in the Mac app." };
+  const r = await fetcher("/api/data/memory/learning", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", value: body as unknown as LearningLedger, readAt: Date.now() };
+}
+
 /** Reads the center when `open` turns true, and again on refresh. */
 export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refresh: () => void } {
   const [data, setData] = useState<MemoryCenterState>({ state: "loading" });
   const refresh = useCallback(() => {
     fetchMemoryCenter()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
+  }, []);
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
+  useRefreshOnChange(["memory"], refresh, open);
+  return { data, refresh };
+}
+
+/** Reads the learning ledger when `open` turns true, after any memory change, and on refresh. */
+export function useLearningLedger(open: boolean): { data: LearningLedgerState; refresh: () => void } {
+  const [data, setData] = useState<LearningLedgerState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchLearningLedger()
       .then(setData)
       .catch((e: unknown) => setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
   }, []);
@@ -233,6 +265,7 @@ export type AppRead =
   | "health"
   | "memory"
   | "memory/center"
+  | "memory/learning"
   | "memory/intake"
   | `memory/agents/${string}`
   | `memory/ask?${string}`

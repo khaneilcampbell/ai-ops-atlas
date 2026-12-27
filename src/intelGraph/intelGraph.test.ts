@@ -4,7 +4,7 @@ import { catalog } from "../catalog";
 import { isAiAgent } from "../catalog/roles";
 import { ownership } from "../catalog/ownership";
 import { n8nWorkflowIds } from "../n8n/links";
-import type { N8nState } from "../n8n/runs";
+import { unlistedWorkflows, workflowOwners, type N8nState } from "../n8n/runs";
 import type { N8nWorkflowRuns } from "../n8n/types";
 import { buildIntelGraph, detectGaps, filterNodes, highlight, indexGraph, inspect, nodeForCatalogId, safeUrl, workflowTruth } from ".";
 
@@ -102,6 +102,23 @@ describe("live evidence", () => {
     const used = new Set([...n8nWorkflowIds(linked), ...n8nWorkflowIds(failing)]);
     const other = live.find((a) => !isAiAgent(a) && n8nWorkflowIds(a).length && !n8nWorkflowIds(a).some((w) => used.has(w)))!;
     expect(nodeForCatalogId(ix, other.id)?.truth).toBe("unknown");
+  });
+
+  it("a workflow an AI agent links is in Atlas, matching the Workflow Automation Plant", () => {
+    // ATLAS-ARCH-002: the 7 "Not in Atlas yet" gaps of Dec 24 were all linked from AI agent entries.
+    const agentLinked = live.filter((a) => isAiAgent(a) && n8nWorkflowIds(a).length).flatMap(n8nWorkflowIds);
+    const retiredOnly = catalog.agents.filter((a) => a.status === "retired").flatMap(n8nWorkflowIds).filter((w) => !live.some((a) => n8nWorkflowIds(a).includes(w)));
+    const ids = [...new Set([...agentLinked, "unlisted1", ...retiredOnly.slice(0, 1)])];
+    const g = buildIntelGraph({ catalog, now: NOW, n8n: n8n(ids.map((id) => wf(id))) });
+    const flagged = detectGaps(g).filter((x) => x.kind === "not-in-catalog").map((x) => x.nodeId);
+    expect(agentLinked.length).toBeGreaterThan(0);
+    for (const w of agentLinked) expect(flagged).not.toContain(`n8n-workflow:n8n-${w}`);
+    expect(flagged).toContain("n8n-workflow:n8n-unlisted1");
+    // Only a retired agent linking a switched-on workflow is still drift, so it stays flagged.
+    for (const w of retiredOnly.slice(0, 1)) expect(flagged).toContain(`n8n-workflow:n8n-${w}`);
+    // The Explorer and the Plant (workflowOwners + unlistedWorkflows) agree on live-agent links.
+    const plant = new Set(unlistedWorkflows(ids.map((id) => ({ id, active: true })), workflowOwners(live)));
+    expect(new Set(flagged.map((f) => f.replace("n8n-workflow:n8n-", "")))).toEqual(plant);
   });
 
   it("an n8n error is shown as failed, not hidden", () => {

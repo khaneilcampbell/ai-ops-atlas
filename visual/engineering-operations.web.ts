@@ -15,7 +15,7 @@ import type { GithubReader } from "../server/engineering/github";
 import type { RunFacts } from "../src/engineering/classify";
 import type { DispatchEnvelope, ResultBody } from "../src/executive/control/contracts";
 
-// Mission Control > Engineering Operations as the hosted page shows it. The overview is not
+// Intel → Production > Engineering Operations as the hosted page shows it (on Mission Control until 2026-12-22). The overview is not
 // hand-written: the real engine and intake run on an in-memory PostgreSQL with fake GitHub and n8n,
 // and every run is a labelled LOCAL FIXTURE. Screenshots go to visual/out/engineering-operations/.
 const OUT = process.env.ENG_OPS_SHOTS ?? join(import.meta.dirname, "out", "engineering-operations");
@@ -84,7 +84,7 @@ async function open(page: Page, body: unknown, status = 200) {
     return route.fulfill({ status: 404, json: { message: "Not in this check." } });
   });
   await openAtlas(page);
-  await goTo(page, "Mission");
+  await goTo(page, "Production");
   const card = page.locator('section[aria-label="Engineering Operations"]');
   await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
   await settle(page, 1);
@@ -122,7 +122,7 @@ for (const width of [1512, 390]) {
     mkdirSync(OUT, { recursive: true });
     await page.setViewportSize({ width, height: 1100 });
     await openMacAtlas(page, { engineering: await data() });
-    await goTo(page, "Mission");
+    await goTo(page, "Production");
     const card = page.locator('section[aria-label="Engineering Operations"]');
     await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
     await settle(page, 1);

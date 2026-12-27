@@ -109,11 +109,12 @@ export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
   // fallback and the independent second opinion in validation runs. Set the "Atlas agents" project hard
   // limit to $5 on OpenAI's console; Atlas stops at $4.
   openai: { platformLimitUsd: 5, atlasStopUsd: 4, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
-  // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $5 a month), which
+  // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $25 a month, read from the
+  // Claude Console on 2026-12-26; Atlas had $5 on record), which
   // also pays for Flow intake and the four Claude steps. Khaneil, 2026-12-09 (Claude only for paid agent work): the gateway keeps
   // its Claude calls to $2.50 of it.
-  // That key expires 2026-12-28.
-  anthropic: { platformLimitUsd: 5, atlasStopUsd: 2.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
+  // Khaneil replaced that key on 2026-12-26 (the old one expired 2026-12-28).
+  anthropic: { platformLimitUsd: 25, atlasStopUsd: 2.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
   // INTEL-001 (Khaneil, 2026-12-18): $0. Free-tier Google AI Studio project only, no billing account.
   // The site holds the key and calls Gemini itself (server/intelligence/gemini.ts); n8n never does.
   gemini: { platformLimitUsd: 0, atlasStopUsd: 0, where: { label: "Google AI Studio rate limits", url: "https://aistudio.google.com/rate-limit" }, enableVar: "INTELLIGENCE_GEMINI" },
@@ -154,6 +155,7 @@ export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
   // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
+  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request); plans nothing himself." },
   "repo-intelligence": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 2, frontier: false, note: "Samuel: repository health from GitHub facts, on the Oracle Cloud worker; never changes a repository." },
 };
 
@@ -214,7 +216,7 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   "benjaire-ops-monitor": {
     slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 10, maxContextTokens: 24_000,
     missionTypes: ["market_research", "product_opportunity", "competitor_analysis", "mission_planning", "operations_review"],
-    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_ops_review", "crew_action_plan"],
+    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_agent_step", "crew_ops_review", "crew_action_plan"],
     review: "Independent review (another agent or Khaneil) before any finding becomes knowledge; Khaneil approves any spend, listing or message.",
     note: "Andre Thompson, Business Operations: public market and product research for Benjaire's first revenue.",
   },
@@ -230,19 +232,20 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   // ATLAS-INTEL-001 (Khaneil, 2026-12-19 card "Yes, Gemini free tier for Leila"): her CrewAI pilot. Each run is
   // three calls through /api/hooks/runtime/infer, so six a day is two runs.
   "benjaire-product-lab": {
-    // 12 a day: one six-specialist crew run (six calls) plus one retry. Still the free tier only.
+    // 22 a day: one crew run (up to 11 calls: the scout and the analyst search and answer in up to 3 and 4
+    // steps, then four specialists, Khaneil 2026-12-22) plus one retry. Still the free tier only.
     // aggregate: the shop sales tool's counts (Khaneil's card 2026-12-19, "New read-only shop sales tool"),
     // computed by Atlas and kept to numbers and state tokens; product names never go to Gemini.
-    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 12, maxContextTokens: 24_000,
+    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 22, maxContextTokens: 24_000,
     missionTypes: ["market_research", "product_opportunity", "competitor_analysis"],
-    schemas: ["crew_niche_scout", "crew_market_analysis", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
+    schemas: ["crew_niche_scout", "crew_market_analysis", "crew_niche_scout_step", "crew_market_analysis_step", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
     review: "Khaneil reviews every research report and launch plan; nothing is published, priced, bought or sent without his approval.",
     note: "Leila Haddad, Product Innovation Lead: six-specialist CrewAI product research crew from public pages (ATLAS-INTEL-001).",
   },
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,
     missionTypes: ["documentation_review", "knowledge_classification", "quality_review"],
-    schemas: ["business_findings", "quality_review", "exam_answer"],
+    schemas: ["business_findings", "quality_review", "exam_answer", "doc_audit"],
     review: "Review only: Eleanor never edits; Khaneil or the owning agent decides.",
     note: "Eleanor Park, Documentation: summaries and gap checks of public documentation.",
   },

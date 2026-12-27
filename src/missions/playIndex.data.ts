@@ -44,6 +44,7 @@ export const PLAY_INDEX: Readonly<Record<string, PlayAttribution>> = {
   "bruteforce-detection": { agentId: "soc-detection-lead", play: "detection-lab", kind: "strategic", goal: "LS-008" },
   "budget-credit-watch": { agentId: "atlas-health-monitor", play: "health-check", kind: "maintenance", goal: null },
   "business-counts": { agentId: "atlas-health-monitor", play: "health-check", kind: "maintenance", goal: null },
+  "career-assessment": { agentId: "career-studio-lead", play: "role-qualification", kind: "strategic", goal: "LS-001" },
   "career-execution": { agentId: "career-studio-lead", play: "application-prep", kind: "strategic", goal: "LS-001" },
   "career-job-feed": { agentId: "career-studio-lead", play: "role-qualification", kind: "strategic", goal: "LS-001" },
   "career-opportunity-studio": { agentId: "career-studio-lead", play: "role-qualification", kind: "strategic", goal: "LS-001" },

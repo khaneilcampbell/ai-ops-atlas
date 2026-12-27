@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { openAtlas, selectBuilding, settle } from "./atlas";
+import { goTo, openAtlas, selectBuilding, settle } from "./atlas";
 import { NOW } from "./github";
 import { sampleGithub, sampleSite } from "./propertiesFixtures";
 
-// The website dashboards in Mission Control's Website management section, as the hosted page shows them.
+// The website dashboards in Intel → Production's Website management section, as the hosted page shows them.
 // The sample answers are in propertiesFixtures.ts. Screenshots go to visual/out/properties-*.png.
 // Run with: npx playwright test -c visual/properties.config.ts
 const OUT = join(import.meta.dirname, "out");
@@ -27,21 +27,21 @@ async function open(page: Page) {
   await settle(page, 4);
 }
 
-const toMission = async (page: Page) => {
-  // The header's view switch on a desktop; the bottom navigation on a phone.
-  await page.locator(".view-switch button[aria-label='Mission Control']:visible, .nav-item:visible:has-text('Mission')").first().click();
+// Website management moved from Mission Control to Intel → Production (2026-12-22).
+const toProduction = async (page: Page) => {
+  await goTo(page, "Production");
   await settle(page);
 };
 const section = (page: Page) => page.locator("#website-management");
 const site = (page: Page, domain: string) => section(page).getByRole("region", { name: `${domain} live dashboard` });
 
-test("Mission Control's Website management shows a failed deploy as an incident, with links to act", async ({ page }) => {
+test("Intel → Production's Website management shows a failed deploy as an incident, with links to act", async ({ page }) => {
   await open(page);
   // No website pill in the header any more: the header keeps its width.
   await expect(page.locator(".property-pill")).toHaveCount(0);
   mkdirSync(OUT, { recursive: true });
   await page.locator(".header").screenshot({ path: join(OUT, "properties-1-header.png") });
-  await toMission(page);
+  await toProduction(page);
   await expect(section(page).locator(".card-head .chip")).toHaveText(/2 open/);
   const dash = site(page, "benjaire.com");
   await expect(dash.locator(".property-incident")).toHaveCount(2);
@@ -60,7 +60,7 @@ test("a healthy site shows every signal, and the building panel is back to its o
   await open(page);
   await selectBuilding(page, "Portfolio Web Studio");
   await expect(page.locator(".property")).toHaveCount(0);
-  await toMission(page);
+  await toProduction(page);
   const dash = site(page, "khaneilcampbell.com");
   await expect(dash.locator(".property-chip")).toHaveText("No incidents");
   await expect(dash.locator(".property-tile", { hasText: "Deploys" })).toContainText("Live");
@@ -71,7 +71,7 @@ test.describe("on iPhone", () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   test("Website management fits the phone", async ({ page }) => {
     await open(page);
-    await toMission(page);
+    await toProduction(page);
     await expect(section(page)).toBeVisible();
     await section(page).scrollIntoViewIfNeeded();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

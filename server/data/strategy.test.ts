@@ -179,8 +179,58 @@ describe("Life Strategy routes", () => {
     await pg.exec(MIG("0010_decision_journal.sql"));
   });
 
+  it("create an objective in Compass with the next free code, under its area, owned by no agent", async () => {
+    expect(await agent("POST", "strategy/objectives", { domain: "career", title: "x", progressMethod: "milestones" })).toBe(403);
+    const approvals = async () => (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.approvals"))[0].n;
+    const before = await approvals();
+    const r = await owner("POST", "strategy/objectives", { domain: "career", title: "Publish three case studies", description: "Proof of work", priority: "high", progressMethod: "verified_measurement", metricUnit: "count", targetValue: 3, baselineValue: 0, targetDate: "2027-03-31", budgetUsd: 25 });
+    expect(r.status).toBe(201);
+    // LS-001..010 are drafts and LS-011 is retired, so the first new one is LS-012.
+    expect(r.json).toMatchObject({ result: "created", code: "LS-012" });
+    expect(r.json.goal).toMatchObject({ code: "LS-012", title: "Publish three case studies", status: "active", level: "annual", domain: "career", priority: "high", metric_unit: "count", progress_method: "verified_measurement", sensitivity: "standard", target_value: "3.00", baseline_value: "0.00", budget_limit_usd: "25.00", target_date: "2027-03-31" });
+    expect(r.json.goal.owner_confirmed_at).toBeTruthy();
+    const [g] = await db.query<{ parent: string; area: string; owner_agent_id: string | null; origin: string }>("SELECT p.code AS parent, g.area, g.owner_agent_id, g.origin FROM atlas.goals g JOIN atlas.goals p ON p.id = g.parent_id WHERE g.code = 'LS-012'");
+    expect(g).toEqual({ parent: "LSD-001", area: "career", owner_agent_id: null, origin: "owner" });
+    // A second one takes the next code; a health goal starts private, out of agents' reach.
+    const h = await owner("POST", "strategy/objectives", { domain: "wellbeing", title: "Sleep before midnight", progressMethod: "owner_confirmation" });
+    expect(h.json.code).toBe("LS-013");
+    expect(h.json.goal.sensitivity).not.toBe("standard");
+    expect(await agent("GET", `records/goals/${h.json.goal.id}`)).toBe(404);
+    // Nothing else appeared as a side effect: no dependency and no approval.
+    const [deps] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.goal_dependencies g JOIN atlas.goals x ON x.id = g.goal_id WHERE x.code IN ('LS-012','LS-013')");
+    expect(deps.n).toBe(0);
+    expect(await approvals()).toBe(before);
+  });
+
+  it("refuse a new objective without an area, a done-when, a target for a measured one, or with extra fields", async () => {
+    const base = { domain: "business", title: "Open a second shop", progressMethod: "milestones" };
+    expect((await owner("POST", "strategy/objectives", { ...base, domain: "health" })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, title: " " })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, progressMethod: undefined })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, progressMethod: "verified_measurement", metricUnit: "usd" })).json.message).toMatch(/needs a target/);
+    expect((await owner("POST", "strategy/objectives", { ...base, targetValue: 5 })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, code: "LS-050" })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, ownerAgentId: "agent-operations-lead" })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, sensitivity: "standard" })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, budgetUsd: 20_000 })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...base, targetDate: "2020-01-01" })).status).toBe(400);
+  });
+
+  it("let a created objective be read, reworded, measured, paused and archived like any other", async () => {
+    const s = await owner("GET", "strategy");
+    expect(s.json.goals.find((g: J) => g.code === "LS-012")).toMatchObject({ level: "annual", domain: "career" });
+    expect((await owner("POST", "strategy/LS-012/wording", { title: "Publish four case studies", description: null })).json.goal.title).toBe("Publish four case studies");
+    expect((await owner("POST", "strategy/LS-012/measurements", { value: 1, measuredAt: "2026-12-20T12:00:00Z", source: "Portfolio site" })).status).toBe(201);
+    expect((await owner("POST", "strategy/LS-013/measurements", { value: 1, measuredAt: "2026-12-20T12:00:00Z", source: "Not measured" })).status).toBe(409);
+    expect((await owner("POST", "strategy/LS-012/status", { status: "paused" })).json.goal.status).toBe("paused");
+    expect((await owner("POST", "strategy/LS-013/status", { status: "archived" })).json.goal.archived_at).toBeTruthy();
+    expect((await owner("POST", "strategy/LS-099/status", { status: "paused" })).status).toBe(404);
+    // An archived code is never given out again.
+    expect((await owner("POST", "strategy/objectives", { domain: "career", title: "Another one", progressMethod: "milestones" })).json.code).toBe("LS-014");
+  });
+
   it("hardening: every route refuses agent keys, and a retried request never writes twice", async () => {
-    for (const [m, path] of [["GET", "strategy"], ["POST", "strategy/LS-002/confirm"], ["POST", "strategy/LS-002/status"], ["POST", "strategy/LS-002/measurements"], ["POST", "strategy/decisions"], ["POST", "strategy/decisions/x/outcome"]] as const)
+    for (const [m, path] of [["GET", "strategy"], ["POST", "strategy/LS-002/confirm"], ["POST", "strategy/LS-002/status"], ["POST", "strategy/LS-002/measurements"], ["POST", "strategy/decisions"], ["POST", "strategy/objectives"], ["POST", "strategy/decisions/x/outcome"]] as const)
       expect(await agent(m, path, m === "GET" ? undefined : {})).toBe(403);
     const send = async () => {
       const req = new Request(`${BASE}/api/data/strategy/LS-002/measurements`, { method: "POST", headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "khaneil@example.com", "idempotency-key": "strategy-retry-1" }, body: JSON.stringify({ value: 3, measuredAt: "2026-12-02T12:00:00Z", source: "Stripe dashboard" }) });

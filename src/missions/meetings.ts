@@ -1,5 +1,5 @@
 import { department, workKind } from "./departments";
-import { EXECUTIVE_OWNER, MISSION_COORDINATOR, MISSION_LIMITS, type DepartmentId, type MissionPlan, type MissionTaskPlan, type MissionTaskView, type MissionView } from "./types";
+import { EXECUTIVE_OWNER, MISSION_COORDINATOR, MISSION_LIMITS, type DepartmentId, type MissionPlan, type MissionTaskPlan, type MissionTaskView, type MissionView, type CardMission } from "./types";
 
 // Strategy meetings (Intelligent Command Center, Phase 6). A meeting is a mission template with a
 // fixed shape, so it runs through the same orchestrator, approvals, budgets and audit as any mission:
@@ -252,6 +252,8 @@ export interface StrategyRoom {
   pendingApprovals: number;
   spentUsd: number;
   budgetUsd: number;
+  /** The mission as the truth words read it (UX-003). */
+  card: CardMission;
 }
 
 const SEAT_STATUS: Record<MissionTaskView["state"], SeatStatus> = {
@@ -293,5 +295,6 @@ export function strategyRoom(m: MissionView): StrategyRoom | null {
     pendingApprovals: m.progress.awaitingApproval + (m.state === "AWAITING_APPROVAL" ? 1 : 0),
     spentUsd: m.spentUsd,
     budgetUsd: m.budgetUsd,
+    card: { id: m.id, code: m.code, title: m.title, state: m.state, goalId: m.goalId, createdAt: m.createdAt, progress: m.progress, budgetUsd: m.budgetUsd, spentUsd: m.spentUsd, mode: m.mode },
   };
 }

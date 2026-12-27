@@ -12,7 +12,8 @@ export async function openMacAtlas(page: Page, reads: Record<string, unknown>) {
   await page.addInitScript(
     ({ reads }) => {
       let id = 1;
-      const answers: Record<string, unknown> = { vault_status: { state: "unlocked" }, vault_unlock: { state: "unlocked" } };
+      // actions_audit returns a list in Rust (Vec<AuditRecord>), never null: Intel → Activity reads it.
+      const answers: Record<string, unknown> = { vault_status: { state: "unlocked" }, vault_unlock: { state: "unlocked" }, actions_audit: [] };
       (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
         transformCallback: () => id++,
@@ -33,7 +34,7 @@ export async function openMacAtlas(page: Page, reads: Record<string, unknown>) {
   );
   await page.addInitScript(() => {
     localStorage.clear();
-    for (const [k, v] of Object.entries({ mapMode: "2d", installHintDismissed: true, timeZone: "UTC" })) localStorage.setItem(`atlas:${k}`, JSON.stringify(v));
+    for (const [k, v] of Object.entries({ mapMode: "2d", installHintDismissed: true, timeZone: "UTC", settings: { startOn: "map" } })) localStorage.setItem(`atlas:${k}`, JSON.stringify(v));
   });
   // The Mac app waits a moment before asking for Touch ID (VaultGate), so let that timer run.
   await page.clock.install({ time: NOW });

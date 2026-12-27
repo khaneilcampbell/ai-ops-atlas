@@ -3,6 +3,7 @@ import { canRunMissions } from "../missions/client";
 import type { MissionView } from "../missions/types";
 import { EXEC_KEY, followMission, loadRequests, newRequest, saveRequests, transition, type ExecutiveRequest } from "./executive";
 import type { OperationalState } from "./types";
+import { STANDALONE_REASON } from "../strategy/goalLink";
 
 // Executive Intelligence requests on this device, newest first, with their audit trail. A mission
 // sent from here is also recorded by the missions engine in PostgreSQL with its own history, which
@@ -70,7 +71,7 @@ export async function sendToMissions(r: ExecutiveRequest, fetcher: typeof fetch 
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ objective: r.plan.mission.objective, title: r.plan.mission.title, mode: "dry_run", budgetUsd: r.plan.mission.budgetUsd }),
+      body: JSON.stringify({ objective: r.plan.mission.objective, title: r.plan.mission.title, mode: "dry_run", budgetUsd: r.plan.mission.budgetUsd, noGoalReason: STANDALONE_REASON.executive }),
       signal: AbortSignal.timeout(30_000),
     });
     const body = ((await res.json().catch(() => null)) ?? {}) as { mission?: MissionView; message?: string };

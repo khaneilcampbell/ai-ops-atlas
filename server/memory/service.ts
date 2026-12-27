@@ -43,6 +43,7 @@ import {
   parseMemoryWrite,
   parsePrepare,
 } from "../../src/data/memory";
+import { BLOCKER_TEXT, verificationGate, type GateInput } from "../../src/data/learningLedger";
 import { isUuid } from "../../src/data/records";
 import type { Db } from "../data/db";
 import { AGENT_POLICIES, areasOf, canReadMemory, canWriteMemory, documentCategoriesOf, inArea, type Actor } from "../data/policy";
@@ -548,6 +549,14 @@ export async function reviewMemory({ db, actor, parts, body }: MemoryCtx): Promi
   if (!m) return no(404, "No such memory.");
   if (m.retired_at) return no(409, "This memory is already retired.");
   const by = actor.name;
+  // A lesson becomes trusted only with evidence behind it (ATLAS-LEARN-001). The check only refuses;
+  // Khaneil can still revise a lesson into his own words, which is verified as he writes it.
+  if (r.action === "verify" && m.kind === "lesson") {
+    const others = await db.query<Record<string, unknown>>(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE m.kind = 'lesson' AND m.retired_at IS NULL AND m.id <> $1 AND coalesce(m.agent_id, '') = coalesce($2, '')`, [m.id, m.agent_id]);
+    // Khaneil may change his mind about a lesson he disputed, so that one blocker is his to overrule.
+    const blockers = verificationGate(rowOf(m) as GateInput, others.map((o) => rowOf(o) as GateInput)).blockers.filter((b) => b !== "disputed");
+    if (blockers.length) return { status: 422, body: { message: `Not verified: ${blockers.map((b) => BLOCKER_TEXT[b]).join(" ")}`, blockers } };
+  }
   if (r.action === "verify" || r.action === "dispute") {
     const review = REVIEW_DAYS[m.category as MemoryCategory];
     await db.query(

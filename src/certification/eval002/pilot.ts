@@ -24,7 +24,7 @@ export interface PilotConfig {
   /** Daily run, New York time. After Gemini's daily reset (midnight Pacific = 3 AM New York). */
   runAtNewYork: string;
   missions: readonly string[];
-  /** Gateway retries per call on 429/503 (the gateway itself retries once more inside). */
+  /** Runner retries per call when Google is overloaded (503 after the gateway's own 3 quick attempts): 2 minutes later (Khaneil, 2026-12-22). */
   retriesPerCall: number;
   /** A run that hasn't reported within this many minutes is failed and not retried that day. */
   runTimeoutMinutes: number;

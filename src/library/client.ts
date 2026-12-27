@@ -203,6 +203,22 @@ export function openLibrary(filter: { agent?: string; id?: string } = {}) {
   emit();
 }
 
+/**
+ * Asks for one exact document without opening the drawer: the Library page (sidebar → Library,
+ * ATLAS-UX-004B) and header search use it, then show the page, which opens that document.
+ */
+export function requestLibraryDocument(id: string) {
+  if (!OUTPUT_ID.test(id)) return;
+  requestedDoc = id;
+  docRequests++;
+  docSubs.forEach((f) => f());
+}
+
+/** Forgets a request the Library page already showed, so the map's drawer doesn't reopen it later. */
+export function clearLibraryRequest() {
+  if (!open) requestedDoc = "";
+}
+
 /** Close and hand focus back to whatever opened it (the toolbar button or the building's entry). */
 export function closeLibrary() {
   if (!open) return;

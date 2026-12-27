@@ -1,4 +1,4 @@
-import { isAiAgent, worksThroughAutomations } from "./roles";
+import { isAiAgent, residentsLabel, worksThroughAutomations } from "./roles";
 import type { Agent } from "./types";
 import type { Operational } from "../registry/types";
 
@@ -91,6 +91,17 @@ export function workforceCounts(items: Classified[]): WorkforceCounts {
     automations: n("automation"),
     retired: n("retired"),
   };
+}
+
+/**
+ * The one "agents and automations" figure every count tile shows (ATLAS-UX-002): current
+ * professional AI agents plus current automations, from workforceCounts. Skills (they run inside an
+ * agent) and retired entries are named in the label but never added to the total.
+ */
+export function workforceSummary(items: Classified[]): { total: number; label: string } {
+  const w = workforceCounts(items);
+  const extra = [w.skills ? `${w.skills} ${w.skills === 1 ? "skill" : "skills"} inside agents` : "", w.retired ? `${w.retired} retired not counted` : ""].filter(Boolean);
+  return { total: w.professionalAgents.total + w.automations, label: [residentsLabel(w.professionalAgents.total, w.automations), ...extra].join(" · ") };
 }
 
 /** Role id for each catalog entry; entries with no role (archived ones included) are absent. */

@@ -24,7 +24,7 @@
 .today-nums > div { background: var(--white); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 10px 12px; min-width: 0; }
 .today-next-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius-sm); padding: 9px 12px; }
 .today-next-box .d { flex: 1; min-width: 160px; }
-.today-missing { padding: 0 20px; margin: 10px 0 0; }
+.today .unread-banner { margin: 0 20px 14px; }
 
 .mc-else-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
 .mc-else-head h2 { margin: 0; }
@@ -38,12 +38,33 @@
 
 @media (max-width: 720px) {
   .today-answers, .today-nums { grid-template-columns: 1fr; }
-  .today-answers, .today-steps, .today-missing { padding: 0 14px; }
+  .today-answers, .today-steps { padding: 0 14px; }
+  .today .unread-banner { margin: 0 14px 12px; }
   .today-steps > li { padding-left: 30px; }
   .today-goal { flex-wrap: wrap; }
   .today-result { align-items: flex-start; text-align: left; }
   .mc-fold-head { flex-wrap: wrap; }
   .mc-fold-head .r { flex-basis: 100%; margin-left: 0; }
+}
+
+/* Executive briefing, design B (ATLAS-UX-005A, Dec 25): Act and Read columns. Existing tokens only. */
+.brief-top { padding: 0 20px 12px; }
+.brief-headline { font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.brief-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 0 20px; }
+.brief-col { min-width: 0; }
+.brief-eyebrow { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-3); font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--sage-200); }
+.brief-sec { padding: 10px 0 4px; }
+.brief-sec h3 { font-family: var(--serif); font-size: var(--text-lg); font-weight: 400; margin: 0 0 6px; }
+.brief-sec .today-list + .today-list { margin-top: 6px; }
+.brief-sec .pl-runs { margin-top: 6px; }
+.brief-truth { flex: none; min-width: 74px; text-align: center; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--sage-100); color: var(--ink-2); }
+.brief-truth.verified { background: var(--white); color: var(--good); border: 1px solid var(--good); }
+.brief-truth.incomplete { background: var(--gold-soft); color: var(--gold-deep); }
+.brief-truth.suggested { background: var(--white); color: var(--ink-2); border: 1px dashed var(--ink-3); }
+.brief-more { padding: 6px 20px 0; }
+@media (max-width: 720px) {
+  .brief-cols { grid-template-columns: 1fr; padding: 0 14px; gap: 6px; }
+  .brief-top, .brief-more { padding-left: 14px; padding-right: 14px; }
 }
 
 /* Related strip (cohesion P0 step 4, mockup D): what a mission or decision connects to. */

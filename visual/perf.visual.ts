@@ -87,7 +87,7 @@ async function open(browser: Browser, baseURL: string, vp: { width: number; heig
       wrap("drawElementsInstanced", (self, a) => draw(self, a[0] === TRI ? ((a[1] as number) / 3) * (a[4] as number) : 0));
       wrap("drawArraysInstanced", (self, a) => draw(self, a[0] === TRI ? ((a[2] as number) / 3) * (a[3] as number) : 0));
     }
-  }, { mapMode: "3d", mapTraffic: true, ...storage });
+  }, { mapMode: "3d", mapTraffic: true, settings: { startOn: "map" }, ...storage });
   await page.route("https://api.github.com/**", async (route) => {
     const u = new URL(route.request().url());
     const body = answer(u.pathname + u.search);

@@ -263,9 +263,12 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
     const reason = ev ? `agent telemetry: ${ev.state}` : coverage && coverage.runs > 0 ? `${coverage.runs} recorded runs in the window` : planned ? "planned agent (classification F)" : "in the catalog; no recorded run read";
     b.node({ id: nodeId("agent", a.id), kind: "agent", label: idn.kind === "skill" && idn.via ? `${idn.name} · ${idn.via}` : idn.name, purpose: a.registry?.contract?.purpose ?? a.purpose, domain: "agents", truth, truthReason: reason, provenance: [code(fileOf(a, catalog.projects), "catalog")], ref: a.id, target: { kind: "agent", id: a.id }, owner: idn.kind === "skill" && idn.personaId !== a.id ? nodeId("agent", idn.personaId) : null, lastEvidenceAt: ev?.at ?? coverage?.lastRunAt ?? null, ...(idn.portrait ? { portrait: idn.portrait } : {}) });
   }
-  // n8n Agents and agents with their own n8n workflow run there themselves.
+  // n8n Agents and agents with their own n8n workflow run there themselves. A workflow an agent
+  // links is in the catalog (as the Workflow Automation Plant counts it), so it is not "Not in Atlas yet".
+  const listed = new Set<string>();
   for (const a of ai) {
     const wf = n8nWorkflowIds(a);
+    wf.forEach((w) => listed.add(w));
     if (!wf.length && !/n8n/i.test(a.runtime ?? "")) continue;
     const rec = wf.map((w) => live.get(w)).find((w) => !!w);
     b.edge(nodeId("agent", a.id), "depends-on", N8N_CLOUD, code(fileOf(a, catalog.projects), "catalog"), rec ? { truth: "verified", reason: "its workflow is in the n8n list", at: n8nOk!.fetchedAt } : {});
@@ -286,7 +289,6 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   }
 
   // --- Automations, n8n workflows, GitHub Actions, repositories --------------------------------
-  const listed = new Set<string>();
   for (const a of automations) {
     const kind = automationKind(a);
     const id = nodeId(kind, a.id);

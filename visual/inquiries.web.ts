@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { goTo, openAtlas } from "./atlas";
 import { answer, NOW } from "./github";
 
-// Client inquiries (Inquiry to Client) in Mission Control, as the hosted page shows them: one new
+// Client inquiries (Inquiry to Client) in Business → Leads & customers, as the hosted page shows them: one new
 // inquiry needing a reply, one replied with its first follow-up due, one closed. Screenshots go to
 // visual/out/inquiries-*.png. Run with: npx playwright test -c visual/inquiries.config.ts
 const OUT = join(import.meta.dirname, "out");
@@ -36,8 +36,9 @@ async function open(page: Page, canSend = false) {
     }
     return route.fulfill({ status: 404, json: { message: "Not in this check." } });
   });
-  await openAtlas(page, { storage: { "mission-tab": "overview", inquiryProgress: progress } });
-  await goTo(page, "Mission");
+  await openAtlas(page, { storage: { businessTab: "pipeline", inquiryProgress: progress } });
+  // Client inquiries moved to Business → Leads & customers (2026-12-22).
+  await goTo(page, "Business");
   const card = page.locator("#client-inquiries");
   await card.scrollIntoViewIfNeeded();
   return card;

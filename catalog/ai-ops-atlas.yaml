@@ -1570,9 +1570,9 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
+    trigger: 'Published n8n workflow: daily at 9pm New York (every agent reports), or run by hand, or Run now in Atlas (signed start), or by itself after a push to main that changes an agent (Library agent refresh)'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-12-10T22:28:51Z
+    last_run: 2026-12-21T02:00:31Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
@@ -1590,9 +1590,13 @@ agents:
         event: 'From about 07:00 UTC Atlas refused every run batch that named a goal (HTTP 400, a goal lookup sent its codes in a format the live database driver could not read). The workflow stayed green, so runs stopped reaching the Agents and Operational Intelligence views. Incident: docs/operations/incidents/2026-12-07-run-recorder.md'
       - at: 2026-12-10
         event: 'Fixed and backfilled (PR #687). Hand run 2915 recorded 930 missed runs from Dec 7 to Dec 10 in 11 batches, none refused, no duplicates. Khaneil approved adding Stop If Atlas Refused after Append Run Log, so a refused batch now fails the run and the error workflow alerts; published n8n version 0f2bfd81'
+      - at: 2026-12-21
+        event: 'Checked in n8n: since Dec 15 it runs once a day at 9pm New York (runs 3379 to 3611, all succeeded), so the trigger now says so. Library agent refresh added at Khaneil''s request: a push to main that changes an agent starts this workflow through its signed Atlas Start, so the agents'' Library files are rebuilt right away (docs/agent-work-report-standard.md §4). It reuses the mission heartbeat key ATLAS_MISSION_TICK_TOKEN at Khaneil''s ask, so no new secret; not proven live until the first merge that changes an agent'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn
+      - label: 'GitHub workflow: Library agent refresh (after a push to main that changes an agent, asks Atlas to start this workflow now)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/library-agent-refresh.yml
       - label: Self-reports sheet
         url: https://docs.google.com/spreadsheets/d/1IJPNjdqPJ2OLhHZ_HI-pgai2dtPplq9oCx1Qw3DlR4s/edit
     permissions:
@@ -2455,7 +2459,7 @@ agents:
         risk: low
         audit_log: n8n executions and the Output Library versions
       cost:
-        budget: One Claude step a week, capped at $0.01 a run on the $5-a-month benjaire-flow key
+        budget: One Claude step a week, capped at $0.01 a run on the $25-a-month benjaire-flow key
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
         last_review: 2026-12-04
@@ -2964,6 +2968,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Governance and QA role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-18
         event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the triage step (itops.triage, Security & Infrastructure): orders the alerts by time and impact, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
+      - at: 2026-12-18
+        event: 'Real-world execution (ATLAS-EXEC-001, on draft PR #766, not live): may run read-only browser checks of benjaire.com and khaneilcampbell.com on the Oracle cloud worker (browser.verify), sandbox on, switched off until the worker is set up. Test run in GitHub Actions 50300980796 passed 9 of 10 checks'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

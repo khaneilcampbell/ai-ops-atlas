@@ -82,6 +82,8 @@ async function open(page: Page, e: Awaited<ReturnType<typeof engine>>) {
         if (req.method() === "POST") ceiling = { ...ceiling, ...req.postDataJSON() };
         return route.fulfill({ status: 200, json: { settings: ceiling, at: null, by: null } });
       }
+      // Ask Atlas's AI fallback: a stand-in for Claude's reading (the real call goes through the gateway).
+      if (p === "/api/missions/understand") return route.fulfill({ status: 200, json: /acting weird/i.test(req.postDataJSON()?.text ?? "") ? { state: "read", work: ["monitor.health"], rationale: "", costUsd: 0.001 } : { state: "unread", reason: "Not in this check." } });
       if (p === "/api/missions/overview") return route.fulfill({ status: 200, json: await overview(e.d, e.names) });
       if (p === "/api/missions/missions" && req.method() === "POST") return route.fulfill({ status: 200, json: { mission: await createMission(e.d, req.postDataJSON(), OWNER) } });
       const dec = p.match(/^\/api\/data\/approvals\/([^/]+)\/decision$/);
@@ -133,6 +135,8 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await settle(page, 3);
     const mc = page.getByRole("dialog", { name: "Atlas Mission Control" });
     await expect(mc).toBeVisible();
+    // One simple box first; the modes, autonomy and limits sit behind More options (Dec 21).
+    await mc.getByRole("button", { name: /More options/ }).click();
     await mc.getByRole("tab", { name: "Research" }).click();
     await shot("1-open");
 
@@ -153,6 +157,24 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await expect(mc).toContainText("Which part should agents work on?");
     await shot("2-clarify");
 
+    // Everyday wording is understood without naming a department (Dec 22, Khaneil's example).
+    await mc.getByRole("button", { name: "New" }).click();
+    await mc.getByRole("tab", { name: "Execute" }).click();
+    await box.fill("Test all agents connectivity");
+    await box.press("Enter");
+    await settle(page, 3);
+    if (!process.env.ASK_BEFORE) await expect(mc).toContainText("I read that as a system health check");
+    await shot("2b-everyday-words");
+
+    // Words the rules can't read go to Claude (stand-in here), which names the work.
+    await mc.getByRole("button", { name: "New" }).click();
+    await mc.getByRole("tab", { name: "Execute" }).click();
+    await box.fill("My agents are acting weird lately");
+    await box.press("Enter");
+    await settle(page, 3);
+    await expect(mc).toContainText("Claude read that as system health check");
+    await shot("2c-ai-reading");
+
     // A real objective in Research mode: plan, agents, live in n8n, cost.
     await mc.getByRole("button", { name: "New" }).click();
     await mc.getByRole("tab", { name: "Research" }).click();
@@ -162,8 +184,17 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await expect(mc.getByLabel("Execution graph").last()).toContainText("Live in n8n");
     await shot("3-plan");
 
+    // Send stays off until Khaneil picks the goal it serves, or says why none (UX-003 picker, design A).
+    const send = mc.getByRole("button", { name: /Send live mission/ });
+    await expect(send).toBeDisabled();
+    await expect(mc).toContainText("Pick the goal it serves, or say why it serves none, to send it.");
+    await mc.getByRole("combobox", { name: "Goal it serves" }).selectOption("none");
+    await mc.getByRole("textbox", { name: "No goal, because" }).fill("it is a market check for a product idea, not yet a goal");
+    await expect(send).toBeEnabled();
+    await shot("3b-goal-picker");
+
     // Follow-up in the same conversation, then send.
-    await mc.getByRole("button", { name: /Send live mission/ }).click();
+    await send.click();
     await settle(page, 3);
     await expect(mc).toContainText("Approve the mission (live, up to $1.50)");
     await shot("4-sent-awaiting-approval");

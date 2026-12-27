@@ -42,6 +42,7 @@ pub fn run() {
             secrets::vault_status,
             secrets::vault_unlock,
             handoff::update_relaunch,
+            handoff::update_quit,
             handoff::take_resume,
             secrets::github_token_status,
             secrets::github_token_set,

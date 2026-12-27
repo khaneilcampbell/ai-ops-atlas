@@ -8,6 +8,7 @@ import { filterEvents, workspaceEvents, type AtlasEvent, type EventKind, type Ev
 import { load, save } from "../lib/storage";
 import { relative } from "../lib/time";
 import { useAtlas } from "../state";
+import { WorkspaceNumbers } from "./WorkspaceNumbers";
 import { useIntel } from "../intel/state";
 import { useActions } from "../actions/state";
 import { dayKey, formatDateTime, formatDay, formatTime, useTimeZone } from "../lib/timezone";
@@ -85,6 +86,9 @@ export function ActivityView() {
           <p className="lede">Commits and CI results read from GitHub, runs of the workflows your agents report through, repository intelligence runs, approval-required actions, and history written in manifests.</p>
         </div>
       </div>
+
+      {/* The workspace numbers, moved here from Mission Control's Numbers fold (2026-12-22). */}
+      <WorkspaceNumbers />
 
       <div className="filters" role="search">
         <label className="field">

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { canRunMissions } from "../missions/client";
 import type { MissionView } from "../missions/types";
 import { currentAutonomy, AUTONOMY } from "./autonomy";
-import { markSent, missionBody, newConversation, respond, type Context, type Conversation } from "./conversation";
+import { applyReading, markSent, missionBody, needsReading, newConversation, respond, type Context, type Conversation } from "./conversation";
 import type { Mode } from "./intent";
 
 // Mission Control conversations on this device, newest first. The missions engine keeps the
@@ -67,6 +67,22 @@ export function say(text: string, mode: Mode, ctx: Context): Conversation {
   return next;
 }
 
+/**
+ * Khaneil's words, then, when the word rules matched no department work, Atlas's AI reading of them
+ * (Claude through the site, hosted web page only). The question stays if the reading fails.
+ */
+export async function sayAndRead(text: string, mode: Mode, ctx: Context, read: (objective: string) => Promise<string[] | null>): Promise<Conversation> {
+  const said = say(text, mode, ctx);
+  if (!needsReading(said)) return said;
+  const work = await read(said.slots.objective).catch(() => null);
+  const cur = convs.find((c) => c.id === said.id);
+  // Only if nothing else was said meanwhile.
+  if (!work?.length || !cur || cur.turns.length !== said.turns.length) return cur ?? said;
+  const next = applyReading(cur, work, { ...ctx, now: Date.now() });
+  if (next !== cur) put(next);
+  return next;
+}
+
 /** For tests. */
 export function resetConversations() {
   convs = [];
@@ -79,7 +95,7 @@ export function resetConversations() {
  * planner, refuses anything outside its own rules, and files the mission approval. Atlas never
  * approves on Khaneil's behalf.
  */
-export async function sendDraft(c: Conversation, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; mission?: MissionView }> {
+export async function sendDraft(c: Conversation, link: { goalCode: string } | { noGoalReason: string } | null, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; mission?: MissionView }> {
   const d = c.draft;
   if (!d) return { ok: false, message: "There's no plan to send." };
   if (c.missionId) return { ok: false, message: "This conversation already sent its mission." };
@@ -88,12 +104,13 @@ export async function sendDraft(c: Conversation, fetcher: typeof fetch = fetch):
   const level = AUTONOMY[currentAutonomy().level];
   if (!level.canSend || (d.mode === "live" && !level.canLive)) return { ok: false, message: `Autonomy is ${level.label}; raise it to send this.` };
   if (!d.check.ok) return { ok: false, message: d.check.reasons.join(" ") };
+  if (!link) return { ok: false, message: "Pick the goal this mission serves, or say why it serves none." };
   try {
     const res = await fetcher("/api/missions/missions", {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(missionBody(d, level.engine)),
+      body: JSON.stringify(missionBody(d, level.engine, link)),
       signal: AbortSignal.timeout(30_000),
     });
     const body = ((await res.json().catch(() => null)) ?? {}) as { mission?: MissionView; message?: string };

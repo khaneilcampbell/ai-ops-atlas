@@ -1,0 +1,41 @@
+/* Start here strip and glossary (design v2, 2026-12-21). Tokens only. */
+.start-here {
+  display: flex; align-items: center; gap: var(--space-8); margin: var(--space-12) 0 0; padding: var(--space-8) var(--space-10);
+  background: var(--white); border: 1px solid var(--sage-200); border-radius: var(--radius); flex-wrap: wrap;
+}
+.start-tag { font-size: var(--text-2xs); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--gold-deep); }
+.start-steps { flex: 1; display: flex; align-items: center; gap: var(--space-4); list-style: none; margin: 0; padding: 0; min-width: 0; }
+.start-step button {
+  display: inline-flex; align-items: center; gap: var(--space-4); border: 0; background: none; padding: 4px; font: inherit;
+  font-size: var(--text-lg); color: var(--ink-2); cursor: pointer; white-space: nowrap;
+}
+.start-step.next button { color: var(--ink); font-weight: 600; }
+.start-dot {
+  width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--text-sm);
+  border: 1.5px solid var(--sage-300); color: var(--ink-2);
+}
+.start-step.done .start-dot { background: var(--forest-700); border-color: var(--forest-700); color: var(--on-dark); }
+.start-step.next .start-dot { border-color: var(--gold); color: var(--gold-deep); background: var(--gold-soft); }
+.start-line { flex: 1; height: 2px; min-width: 16px; background: var(--sage-200); border-radius: 1px; }
+.start-line.done { background: var(--forest-700); }
+.start-link { border: 0; background: none; padding: 0; font: inherit; font-size: var(--text-md); color: var(--ink-3); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.start-link:hover { color: var(--gold-deep); }
+.start-words-only { margin: var(--space-10) 0 0; color: var(--ink-3); font-size: var(--text-md); }
+
+.glossary-scrim { z-index: 39; }
+.glossary {
+  position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, 94vw); max-height: 80vh; overflow-y: auto;
+  background: var(--sage-50); color: var(--ink); border-radius: var(--radius); box-shadow: 0 16px 48px rgba(22, 33, 26, 0.3); padding: var(--space-12) var(--space-14);
+}
+.glossary-head { display: flex; justify-content: space-between; align-items: center; }
+.glossary-head h2 { font-family: var(--serif); font-weight: 500; font-size: var(--text-5xl); margin: 0; }
+.glossary dl { margin: var(--space-8) 0 0; }
+.glossary dl > div { padding: var(--space-5) 0; border-top: 1px solid var(--sage-200); display: grid; grid-template-columns: 130px 1fr; gap: var(--space-8); }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 0; color: var(--ink-2); line-height: 1.45; }
+
+@media (max-width: 640px) {
+  .start-steps { flex-direction: column; align-items: flex-start; flex-basis: 100%; }
+  .start-line { display: none; }
+  .glossary dl > div { grid-template-columns: 1fr; gap: 2px; }
+}

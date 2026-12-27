@@ -8,11 +8,26 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { review } from "./jobs/operations-review.mjs";
+import { browserVerify } from "./jobs/browser-verify.mjs";
+import { publicExtract } from "./jobs/public-extract.mjs";
 import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { repoHealth } from "./jobs/repo-health.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
+
+/**
+ * The version this worker reports in every heartbeat: VERSION plus the commit and UTC time the image was built
+ * from, e.g. "atlas-runtime-worker/1+59a01fe2c1d4.20261224T0243Z". The VM's service passes both into the image
+ * build (host/atlas-runtime.service, compose.yaml build args). A worker built any other way reports "+unknown",
+ * so Atlas never shows a build it cannot prove (ATLAS-RUNTIME-001).
+ */
+export function buildVersion(env) {
+  const commit = String(env.ATLAS_BUILD_COMMIT ?? "").trim().toLowerCase();
+  const time = String(env.ATLAS_BUILD_TIME ?? "").trim();
+  if (!/^[0-9a-f]{7,40}$/.test(commit)) return `${VERSION}+unknown`;
+  return /^\d{8}T\d{4}Z$/.test(time) ? `${VERSION}+${commit.slice(0, 12)}.${time}` : `${VERSION}+${commit.slice(0, 12)}`;
+}
 export const HEARTBEAT_MS = 5 * 60_000;
 export const POLL_MS = 60_000;
 export const MAX_JOB_MS = 10 * 60_000;
@@ -24,6 +39,9 @@ export const JOBS = {
     const host = await sample();
     return review(ctx, host, { ...meta, missionCode: job.envelope.mission_code, finishedAt: new Date().toISOString() });
   },
+  // ATLAS-EXEC-001. Firecrawl runs on the site during "context"; this only files the result.
+  "research.public_extract": async ({ job, api, meta }) => publicExtract(await api("context", { job_id: job.job_id }, { attempts: 1 }), { ...meta, missionCode: job.envelope.mission_code }),
+  "qa.browser_verify": async ({ job, api, meta }) => browserVerify(await api("context", { job_id: job.job_id }), { ...meta, missionCode: job.envelope.mission_code }),
   // ATLAS-INTEL-001: Leila's CrewAI crew. Needs the crew image and ATLAS_CREW_RUNTIME=on here and on the
   // site; otherwise the job fails with the reason and nothing is spent.
   "research.product_intelligence": async ({ job, api, meta }) => {
@@ -40,6 +58,11 @@ export const JOBS = {
   "engineering.repo_health": repoHealth,
 };
 
+/** Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on). */
+export function worksFor(env, jobs = JOBS) {
+  return Object.keys(jobs).filter((w) => w !== "qa.browser_verify" || String(env.ATLAS_WORKER_BROWSER ?? "").trim() === "on");
+}
+
 export function config(env) {
   const token = (env.ATLAS_RUNTIME_TOKEN ?? "").trim();
   const site = (env.ATLAS_SITE_URL ?? "").replace(/\/+$/, "");
@@ -50,7 +73,7 @@ export function config(env) {
   if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(workerId)) throw new Error("ATLAS_WORKER_ID must be a lowercase id.");
   // Reported in each heartbeat (metric crew_runtime) so Atlas only proposes crew work this host can run.
   const crew = (env.ATLAS_CREW_RUNTIME ?? "").trim().toLowerCase() === "on" && existsSync(env.ATLAS_CREW_PYTHON || CREW_PYTHON);
-  return { token, site, workerId, concurrency, crew };
+  return { token, site, workerId, concurrency, crew, version: buildVersion(env) };
 }
 
 export function client(cfg, fetcher = fetch) {
@@ -60,7 +83,7 @@ export function client(cfg, fetcher = fetch) {
       try {
         const res = await fetcher(`${cfg.site}/api/hooks/runtime/${path}`, {
           method: "POST",
-          headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json", "user-agent": VERSION },
+          headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json", "user-agent": cfg.version ?? VERSION },
           body: JSON.stringify({ worker_id: cfg.workerId, ...body }),
           signal: AbortSignal.timeout(30_000),
         });
@@ -80,7 +103,7 @@ export function client(cfg, fetcher = fetch) {
 
 const log = (event, detail = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...detail }));
 
-export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => Date.now() } = {}) {
+export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => Date.now(), works = worksFor(process.env, jobs) } = {}) {
   const active = new Map();
   const counts = { completed_jobs: 0, failed_jobs: 0 };
   let state = "running";
@@ -88,7 +111,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
 
   async function beat() {
     const metrics = await sample({ active_jobs: active.size, ...counts }).catch(() => ({ active_jobs: active.size, ...counts }));
-    const r = await api("heartbeat", { state, version: VERSION, concurrency: cfg.concurrency, metrics: { ...metrics, crew_runtime: cfg.crew ? 1 : 0 } });
+    const r = await api("heartbeat", { state, version: cfg.version ?? VERSION, concurrency: cfg.concurrency, metrics: { ...metrics, crew_runtime: cfg.crew ? 1 : 0 } });
     stop = r.stop ?? null;
     return r;
   }
@@ -112,7 +135,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     const after = await sample().catch(() => ({}));
     const body = result.error
       ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
-      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0 };
+      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0, ...(result.screenshot ? { screenshot_base64: result.screenshot.base64, screenshot_sha256: result.screenshot.sha256 } : {}) };
     const r = await api("report", body);
     if (result.error || !r.accepted) counts.failed_jobs++;
     else counts.completed_jobs++;
@@ -123,7 +146,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     if (state !== "running" || stop) return 0;
     const free = cfg.concurrency - active.size;
     if (free <= 0) return 0;
-    const r = await api("claim", { max: free });
+    const r = await api("claim", { max: free, works });
     stop = r.stop ?? null;
     for (const job of r.jobs ?? []) {
       log("job.claimed", { job: job.job_id, work: job.work, agent: job.agent_id });
@@ -164,7 +187,7 @@ async function main() {
   };
   process.on("SIGTERM", () => void quit("SIGTERM"));
   process.on("SIGINT", () => void quit("SIGINT"));
-  log("worker.started", { workerId: cfg.workerId, site: cfg.site, concurrency: cfg.concurrency, version: VERSION });
+  log("worker.started", { workerId: cfg.workerId, site: cfg.site, concurrency: cfg.concurrency, version: cfg.version });
   let nextBeat = 0;
   for (;;) {
     if (quitting) return;

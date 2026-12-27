@@ -194,6 +194,17 @@ const CREW_OPS_REVIEW: JsonSchema = {
     unknowns: strs(6, "Something the records don't show."), confidence: level,
   },
 };
+/** One step of Andre's investigation (server/runtime/opsTools.ts): read a tool, or give the review. */
+export const OPS_STEP_ACTIONS = ["site_health", "database_health", "mission_board", "cloud_worker", "recent_failures", "final"];
+const CREW_AGENT_STEP: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["thought", "action"],
+  properties: {
+    thought: s("One or two sentences: what the counts so far show and why this next step."),
+    action: { type: "string", enum: OPS_STEP_ACTIONS, description: "A tool to read next, or final." },
+    final: { ...CREW_OPS_REVIEW, description: "Only with action final: the review." },
+  },
+};
 const CREW_SECURITY_REVIEW: JsonSchema = {
   type: "object", additionalProperties: false,
   required: ["risks", "no_risk_found", "confidence"],
@@ -218,8 +229,47 @@ const CREW_ACTION_PLAN: JsonSchema = {
   },
 };
 
+/** One step of a research specialist that can search (server/runtime/webSearch.ts): search, or answer. */
+const researchStep = (final: JsonSchema): JsonSchema => ({
+  type: "object", additionalProperties: false,
+  required: ["thought", "action"],
+  properties: {
+    thought: s("One or two sentences: what the evidence so far shows and why this next step."),
+    action: { type: "string", enum: ["web_search", "final"], description: "web_search to search Google next, or final." },
+    query: s("Only with web_search: the Google search, under 200 characters."),
+    final: { ...final, description: "Only with action final: the answer." },
+  },
+});
+
+// ATLAS-EVAL-003 §3 (Khaneil's card 2026-12-24): Eleanor's structured documentation audit. One entry per
+// numbered claim; quotes are checked word for word by src/certification/eval003/audit.ts, not here.
+const DOC_AUDIT: JsonSchema = {
+  type: "object", additionalProperties: false, required: ["entries"],
+  properties: {
+    entries: {
+      type: "array", minItems: 1, maxItems: 40,
+      items: {
+        type: "object", additionalProperties: false, required: ["requirement", "doc_quote", "status"],
+        properties: {
+          requirement: s("The claim number from block C1, such as R3."),
+          doc_quote: s("The claim's words copied exactly from block C1."),
+          status: { type: "string", enum: ["consistent", "confirmed_defect", "suspected_defect", "unverifiable"] },
+          source_id: s("The block that settles it, such as C2. Leave out when unverifiable."),
+          source_quote: s("Words copied exactly from that block. Required for consistent and confirmed_defect."),
+          correction: s("For confirmed_defect: text that could replace the claim as written."),
+          note: s("Short reason, especially for suspected_defect and unverifiable."),
+        },
+      },
+    },
+  },
+};
+
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
+  doc_audit: DOC_AUDIT,
+  crew_niche_scout_step: researchStep(CREW_NICHE_SCOUT),
+  crew_market_analysis_step: researchStep(CREW_MARKET_ANALYSIS),
   crew_action_plan: CREW_ACTION_PLAN,
+  crew_agent_step: CREW_AGENT_STEP,
   crew_ops_review: CREW_OPS_REVIEW,
   crew_security_review: CREW_SECURITY_REVIEW,
   crew_niche_scout: CREW_NICHE_SCOUT,

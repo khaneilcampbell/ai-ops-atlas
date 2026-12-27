@@ -50,6 +50,18 @@ describe("Today", () => {
     expect(t.next?.title).toContain("DEC-001");
   });
 
+  it("asks to link only unlinked missions, not standalone ones that say why they have no goal (UX-003A)", () => {
+    const t = buildToday(
+      base({
+        missions: ok([
+          mission({ id: "p", code: "ATLAS-016", state: "RUNNING", constraints: ["No goal, because it is a standing Operations & Governance program mission (ATLAS-CONT-001)."] }),
+          mission({ id: "u", code: "ATLAS-017", state: "RUNNING", constraints: [] }),
+        ]),
+      }),
+    );
+    expect(t.noGoal.map((l) => l.title)).toEqual(["ATLAS-017 · Mission"]);
+  });
+
   it("puts urgent items first: high attention and approvals about to expire", () => {
     const attention: AttentionItem[] = [{ id: "a", severity: "high", title: "CI failing", detail: "main", target: { kind: "repo", id: "o/r" } }, { id: "b", severity: "low", title: "Minor", detail: "" }];
     const approvals: PendingApprovalRow[] = [{ id: "p", kind: "spend", proposed_action: "Raise cap", context: null, area: "finance", requested_by: "andre", goal_code: null, created_at: "2026-12-14T00:00:00Z", expires_at: "2026-12-14T18:00:00Z" }];
@@ -86,8 +98,14 @@ describe("Today", () => {
     const t = buildToday(base({ goals: off, measurements: off, missions: off, decisions: off, approvals: off }));
     expect(t.goals).toBeNull();
     expect(t.results).toBeNull();
-    expect(t.answers.matters).toBe("Goals can't be read here");
-    expect(t.answers.happened).toBe("Results can't be read here");
+    // A dash, with the source named; the page's banner says why (Dec 21).
+    expect(t.answers.matters).toBe("—");
+    expect(t.answers.mattersNote).toBe("Goals not reached");
+    expect(t.answers.happened).toBe("—");
+    expect(t.answers.happenedNote).toBe("Results not reached");
+    // Never "Nothing waits for you" when the sources weren't read.
+    expect(t.answers.needs).toBe("—");
+    expect(t.answers.needsNote).toBe("Not every source was reached");
     expect(t.missing).toHaveLength(4);
   });
 

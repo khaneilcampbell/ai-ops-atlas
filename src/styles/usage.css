@@ -35,7 +35,7 @@
 .usage .legend-inline { margin-right: 6px; }
 .usage-tip {
   position: absolute; top: 74px; transform: translateX(-50%); pointer-events: none; z-index: 5;
-  background: var(--forest-800); color: var(--on-dark-2); border-radius: 8px; padding: 8px 10px; font-size: 11.5px;
+  background: var(--forest-800); color: var(--on-dark-2); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 11.5px;
   box-shadow: 0 6px 20px rgba(22, 33, 26, 0.25); white-space: nowrap; min-width: 128px;
 }
 .usage-tip .tip-when { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 4px; }
@@ -100,13 +100,13 @@
 .usage-wf .wf-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--ink-3); }
 .usage-wf .wf-stats strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .usage-wf .wf-models { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 7px; }
-.usage-wf .chip { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--sage-100); color: var(--ink-2); }
+.usage-wf .chip { font-size: 10.5px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--sage-100); color: var(--ink-2); }
 .usage-findings { list-style: none; margin: 0; padding: 0 20px 14px; }
 .usage-findings li { padding: 12px 0; }
 .usage-findings li + li { border-top: 1px solid var(--sage-100); }
 .usage-findings .title { font-weight: 500; margin-top: 6px; }
 .usage-findings p { margin: 4px 0 0; line-height: 1.5; }
-.usage-findings .impact { display: inline-block; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--sage-300); color: var(--ink-3); }
+.usage-findings .impact { display: inline-block; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 7px; border-radius: var(--radius-pill); border: 1px solid var(--sage-300); color: var(--ink-3); }
 .usage-findings .impact.high { border-color: var(--bad); color: var(--bad); }
 .usage-findings .impact.medium { border-color: var(--m-est); color: var(--m-est); }
 .usage-providers .title.mono { font-size: 12px; }

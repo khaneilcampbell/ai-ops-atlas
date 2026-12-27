@@ -35,7 +35,7 @@ describe("pilot budgets", () => {
     expect(PROVIDER_BUDGETS.openai.platformLimitUsd).toBe(5);
     // Minimal OpenAI usage (Khaneil, 2026-12-15): Claude first wherever an agent has a Claude share.
     for (const a of Object.values(AGENT_INTELLIGENCE)) if (a.monthlyUsd.anthropic) expect(a.providers[0]).toBe("anthropic");
-    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research", "repo-intelligence"]);
+    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["agent-operations-lead", "atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research", "repo-intelligence"]);
   });
 });
 

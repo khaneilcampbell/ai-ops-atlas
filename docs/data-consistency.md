@@ -29,7 +29,7 @@ One source of truth per kind (see also [ARCHITECTURE.md](ARCHITECTURE.md) §3). 
 | Approval decision | approval id | Postgres `atlas.approvals`; executive approvals in `src/executive/control` | requested → approved, rejected or expired | Khaneil only, enforced in code |
 | Revenue (payment) | Stripe payment id | Postgres `atlas.commerce_payments` (0018), filled only from the restricted Stripe sales feed | paid, refunded | the server from Stripe; never typed |
 | Business counts (applications, products, orders, inquiries) | source + run | n8n data tables; numbers mirrored to Postgres `atlas.business_counts` (0013), append-only | counted | the daily n8n count with the `business-counts` key |
-| Cloud runtime job, worker | job id, worker id | Postgres `atlas.runtime_jobs`, `atlas.runtime_workers` (0023) | job: per `runtime_jobs.state`; worker: heartbeat | the server queue; the worker reports only its own jobs |
+| Cloud runtime job, worker | job id, worker id | Postgres `atlas.runtime_jobs`, `atlas.runtime_workers` (0023), `atlas.runtime_heartbeats` (0026) | job: per `runtime_jobs.state`; worker: heartbeat; history: 8 days, oldest dropped on each heartbeat | the server queue; the worker reports only its own jobs |
 | Agent certification | agent id + framework version | computed in `src/certification/` from assessments and exams; lifecycle from append-only events | per `lifecycle.ts` | Khaneil reviews and revokes; never grants a capability |
 | CrewAI execution role | none (lives for one job) | built per job from `professionalProfile` (`src/organization/`), never stored | one job | not an agent: never added to `catalog/*.yaml` |
 | Configuration switch | variable name | Pages variables (`ATLAS_*`), D1 `ops_control` (emergency stop), D1 `autonomy_ceiling` | on or off | Khaneil |
@@ -154,6 +154,7 @@ read by any browser). Writes add a change notice where noted.
 | `outcome_measurements` | measured outcomes with evidence source, period, method, confidence and attribution shares (0022) | read on open |
 | `accountability_events`, `accountability_deliveries` | event outbox for n8n and its delivery attempts, dead letters included (0022) | none until the n8n sender is approved |
 | `runtime_jobs`, `runtime_workers` | delivery queue for the Oracle Cloud worker: one job per mission step with its claim and lease (`mission_tasks` stays the record of the step) and the worker's own heartbeat and host metrics (migration 0023) | runtime routes (`/api/hooks/runtime/*`, worker key only); mission routing reads worker state |
+| `runtime_heartbeats` | every heartbeat of the Oracle Cloud worker for 8 days (its own host metrics), for the Intel → Cloud tab's 24-hour chart and Oracle's 7-day idle test; `runtime_workers` stays the latest beat (migration 0026) | heartbeat route only (`/api/hooks/runtime/heartbeat`); read by `GET /api/data/runtime` (Khaneil only) |
 | `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |
@@ -170,6 +171,7 @@ read by any browser). Writes add a change notice where noted.
 | `agent_usage` | `server/agentUsage.ts` | model spend per agent |
 | `n8n_dispatch`, `n8n_reports` | `server/n8nBridge.ts` | mission steps sent to n8n and their reports |
 | `n8n_starts` | `server/n8nStart.ts` | workflows Khaneil started from Atlas |
+| `library_agent_changes` | `server/libraryRefresh.ts` | agent changes on main that asked for a Library rebuild (one row per commit, 90 days) |
 | `registry_sheet` | `server/registrySheet.ts` | the copy of the agents sheet |
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
@@ -179,6 +181,8 @@ read by any browser). Writes add a change notice where noted.
 | `autonomy_ceiling`, `autonomy_ceiling_log` | `server/opsControl.ts` | the mission autonomy ceiling (level, budget, task and deadline limits) and its log |
 | `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
 | `gemini_state` | `server/intelligence/gemini.ts` | Gemini free-tier evidence (Google's FreeTier quota ids), last success, last health check |
+| `execution_log` | `server/realWorld/firecrawl.ts` | Real-World Execution Engine (ATLAS-EXEC-001): one row per Firecrawl page (reserved credit, final URL, status, sha256, credits); refusals logged too |
+| `execution_state` | `server/realWorld/firecrawl.ts` | Firecrawl free-plan state (credits used up until next month) |
 | `telemetry_export` | `server/observability/exportGuard.ts` | Langfuse copy counters, one row a day: spans sent, failed, sampled out, dropped by the daily cap or the circuit breaker; breaker state. Counts only, no payloads |
 
 **Cloudflare R2** (binding `OUTPUTS`): the Output Library files; `library_versions` holds each file's key
@@ -194,6 +198,8 @@ migration that reads the old one.
 | Keys or files | Owner | Holds |
 | --- | --- | --- |
 | `atlas:studio` | `src/studio/store.ts` | Atlas Studio: the owner's sidebar order, labels, icons and hidden tabs as revisions over the repository defaults (`docs/studio/README.md`); presentation only, grants nothing |
+| `atlas:startHere` | `src/views/missions/StartHere.tsx` | Start here on Mission Control: only whether the tour was taken and whether the strip is hidden; the other steps are read from missions, never stored |
+| `atlas:briefingReviewed` | `src/views/missions/todayInputs.ts` `useLastReview` | When Khaneil last pressed Mark reviewed on Today's briefing (one ISO time); the briefing's lines are read from their records, never stored |
 | `atlas:tasks`, `atlas:tasks-probe` | `src/tasks/store.ts` | Task Center tasks made on this device (the probe checks storage works) |
 | `atlas:executive`, `atlas:executive-intel` | `src/executive/store.ts`, `src/intelligenceCore/executive.ts` | the local Executive file and its briefings (frozen; the server engine is the source for goals) |
 | `atlas:mission-control`, `atlas:mission-control-autonomy` | `src/intelligenceCore/` | Mission Control conversation and autonomy choice |
@@ -204,6 +210,7 @@ migration that reads the old one.
 | `atlas:review-cadence`, `atlas:review-last`, `atlas:backup-undo` | `src/views/core/LearningConsole.tsx`, `src/lib/backup.ts` | review reminders, undo for the last backup restore |
 | `atlas:city-life` | `src/lifestyle/citySettings.ts` | Living City settings (simulation, never proof) |
 | `atlas:etags`, `atlas:repoCache` | `src/lib/storage.ts` | GitHub read caches, safe to throw away |
+| `atlas:settings`, `atlas:mapMode`, `atlas:mapInside` | `src/state.tsx`, `src/views/Map.tsx`, `src/views/map3d/inside.ts` | app preferences (start page, refresh, owners), the map's 2D/3D choice and the building last entered; named here because the UX-004 navigation plan (`src/lib/navPlan.ts`) lists them as ids a navigation change must keep |
 | other keys (alerts dismissed, map prefs, routines, time zone) | their screens | screen preferences, not records |
 | `actions.json`, `runs.json`, `config.json`, `ecosystem.json`, `journal.json`, `snapshot.json`, `usage-sync.json`, `atlas-backup.json` | `src-tauri/src/` | Mac app: write actions, intel runs and settings, investment journal, usage sync, backups |
 

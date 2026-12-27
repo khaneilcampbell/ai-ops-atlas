@@ -41,6 +41,8 @@
 //   GET  memory/center                the Memory Intelligence Center: every live memory with links,
 //                                     timeline and reuse (Khaneil only; server/memory/center.ts)
 //   GET  memory/by-agent              live memory counts per agent, no memory text (Khaneil only)
+//   GET  memory/learning              every lesson as a learning record: evidence, approvals, use and
+//                                     results after use, the verification check (Khaneil only)
 //   POST memory/intake                knowledge intake: screened passages from an export (Khaneil only, 0020)
 //   GET  memory/intake                the knowledge review queue (Khaneil only)
 //   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
@@ -92,7 +94,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { academySync } from "../memory/academyKnowledge";
-import { ask, memoryByAgent, memoryCenter } from "../memory/center";
+import { ask, learning, memoryByAgent, memoryCenter } from "../memory/center";
 import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
@@ -100,7 +102,7 @@ import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, review
 import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
 import { readFoundation, saveCharterWording, saveRegistry } from "./foundation";
-import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
+import { confirmGoal, createGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
 import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
@@ -112,6 +114,8 @@ import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import { runtimeStatus, type RuntimeEnv } from "../runtime/queue";
+import { runtimeDetail } from "../runtime/detail";
+import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import type { OutputsEnv } from "../outputs";
 
 export interface DataEnv extends DbEnv, SalesEnv, RuntimeEnv {
@@ -245,7 +249,7 @@ const INTAKE_WRITES = new Set(["decide", "access", "revoke"]);
 /**
  * The owner data changes the Mac app may send, each mapped to its owner POST route, or null:
  * review one memory, remember an output, send passages for knowledge review and decide, re-scope or
- * revoke one, journal a decision or its outcome, confirm, reword, re-status or
+ * revoke one, journal a decision or its outcome, create an objective, confirm, reword, re-status or
  * measure one strategic goal, and activate one business objective.
  */
 export function appWriteRoute(path: string): string | null {
@@ -255,7 +259,7 @@ export function appWriteRoute(path: string): string | null {
   if (path === "memory/intake") return path;
   if (p.length === 4 && p[0] === "memory" && p[1] === "intake" && isUuid(p[2]) && INTAKE_WRITES.has(p[3])) return `memory/intake/${p[2].toLowerCase()}/${p[3]}`;
   if (p.length === 3 && p[0] === "strategy" && GOAL_CODE.test(p[1]) && STRATEGY_WRITES.has(p[2])) return path;
-  if (path === "strategy/decisions") return path;
+  if (path === "strategy/decisions" || path === "strategy/objectives") return path;
   if (p.length === 4 && p[0] === "strategy" && p[1] === "decisions" && isUuid(p[2]) && p[3] === "outcome") return `strategy/decisions/${p[2].toLowerCase()}/outcome`;
   if (p.length === 3 && p[0] === "objectives" && GOAL_CODE.test(p[1]) && p[2] === "activate") return path;
   return null;
@@ -272,6 +276,7 @@ const APP_READS: Record<string, string> = {
   health: "health",
   memory: "memory/by-agent",
   "memory/center": "memory/center",
+  "memory/learning": "memory/learning",
   "memory/ask": "memory/ask",
   "memory/search": "memory/search",
   "memory/intake": "memory/intake",
@@ -457,8 +462,18 @@ function routeOf(method: string, p: string[]): Route | null {
   const [a, b, c, d] = p;
   if (method === "GET" && a === "status" && !b) return { name: "status", run: async ({ db, env }) => ok(await statusOf(env, db)) };
   if (method === "GET" && a === "overview" && !b) return { name: "overview", ownerOnly: true, run: overview };
-  // The Oracle Cloud worker's heartbeats and job counts for the Cloud worker card (server/runtime/queue.ts).
-  if (method === "GET" && a === "runtime" && !b) return { name: "runtime", ownerOnly: true, run: async ({ db, env }) => ok(await runtimeStatus(db, env, Date.now())) };
+  // The Oracle Cloud worker's heartbeats and job counts for the Cloud worker card (server/runtime/queue.ts),
+  // with the Intel → Cloud tab's detail: heartbeat history, recent jobs, agents, AI spend, the stop.
+  if (method === "GET" && a === "runtime" && !b)
+    return {
+      name: "runtime",
+      ownerOnly: true,
+      run: async ({ db, env }) => {
+        const now = Date.now();
+        const [status, detail] = await Promise.all([runtimeStatus(db, env, now), runtimeDetail(db, env.LIVE, CLOUD_AGENT_IDS, now)]);
+        return ok({ ...status, detail });
+      },
+    };
   if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {
@@ -475,6 +490,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "learning" && !c) return mem("memory.learning", learning, { ownerOnly: true });
     if (method === "GET" && b === "by-agent" && !c) return mem("memory.by_agent", memoryByAgent, { ownerOnly: true });
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
     if (method === "POST" && b === "academy" && c === "sync" && !d) return mem("memory.academy.sync", academySync, { ownerOnly: true, idempotent: true });
@@ -512,6 +528,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && b === "foundation" && !c) return { name: "strategy.foundation", ownerOnly: true, run: ({ db }) => readFoundation(db) };
     if (method === "POST" && b === "charter" && !c) return { name: "strategy.charter", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveCharterWording(db, body) };
     if (method === "POST" && b && c === "registry" && !d) return { name: "strategy.registry", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveRegistry(db, b, body) };
+    if (method === "POST" && b === "objectives" && !c) return { name: "strategy.create", ownerOnly: true, idempotent: true, run: ({ db, body }) => createGoal(db, body) };
     if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
     if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
     if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };

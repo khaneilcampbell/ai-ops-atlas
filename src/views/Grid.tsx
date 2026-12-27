@@ -1,4 +1,4 @@
-import { isAiAgent, residentsLabel } from "../catalog/roles";
+import { workforceSummary } from "../catalog/essentialRoles";
 import { useMemo, useState } from "react";
 import { Icon } from "../components/Icon";
 import { StatusPill } from "../components/bits";
@@ -94,12 +94,12 @@ export function GridView() {
                 </div>
                 <div className="gt-name">{r.project?.name ?? r.name.split("/")[1]}</div>
                 <div className="mono muted gt-repo">{r.name}</div>
-                <div className="gt-agents" aria-label={residentsLabel(r.agents.filter(isAiAgent).length, r.agents.filter(a => !isAiAgent(a)).length)}>
+                <div className="gt-agents" aria-label={workforceSummary(r.agents).label}>
                   {r.agents.slice(0, 14).map((a) => (
                     <i key={a.id} title={`${a.name} · ${a.framework}`} style={{ background: a.status === "attention" ? "var(--gold)" : frameworkColor(a.framework) }} />
                   ))}
                   <span className="muted small">
-                    {residentsLabel(r.agents.filter(isAiAgent).length, r.agents.filter(a => !isAiAgent(a)).length)}
+                    {workforceSummary(r.agents).label}
                   </span>
                 </div>
                 <div className="gt-foot muted small">

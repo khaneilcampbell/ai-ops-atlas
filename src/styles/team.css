@@ -19,7 +19,7 @@
 .team-owner div span { display: block; font-size: 11px; color: var(--on-dark-2); }
 .team-owner-mark { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--forest-900); font-family: var(--serif); }
 .team-vline { width: 2px; height: 18px; background: var(--sage-300); }
-.team-coord { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; border: 1.5px solid var(--gold); background: #fffaf0; border-radius: 14px; padding: 12px 18px; width: min(640px, 100%); }
+.team-coord { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; border: 1.5px solid var(--gold); background: #fffaf0; border-radius: var(--radius); padding: 12px 18px; width: min(640px, 100%); }
 .team-coord-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
 .team-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; width: 100%; padding-top: 14px; border-top: 2px solid var(--sage-300); }
 .team-role { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--white, #fff); }
@@ -32,7 +32,7 @@
 .team-face:focus-visible, .team-name:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .team-members { display: flex; align-items: center; gap: 4px; min-height: 30px; flex-wrap: wrap; }
 .team-purpose { margin: 0; }
-.team-health { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--sage-200); border-radius: 999px; padding: 2px 9px; font-size: 11px; color: var(--ink-2); white-space: nowrap; background: var(--sage-50); }
+.team-health { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--sage-200); border-radius: var(--radius-pill); padding: 2px 9px; font-size: 11px; color: var(--ink-2); white-space: nowrap; background: var(--sage-50); }
 .team-health i { width: 7px; height: 7px; border-radius: 50%; background: var(--unknown); }
 .team-health.good i { background: var(--good); }
 .team-health.bad i { background: var(--bad); }
@@ -61,4 +61,4 @@
   .team-life > div:first-child { border-top: 0; }
 }
 /* A lead's own steps (Leila's Product Lab) are one quiet chip, not a row of copies of her face. */
-.team-steps { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--sage-400); font-size: 12px; color: var(--ink-3); }
+.team-steps { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: var(--radius-pill); border: 1px dashed var(--sage-400); font-size: 12px; color: var(--ink-3); }

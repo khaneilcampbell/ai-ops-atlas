@@ -3,6 +3,9 @@
 .ob-card { border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 10px 12px; margin: 8px 0 12px; background: var(--white); }
 .ob-title { font-family: var(--serif); font-weight: 500; font-size: var(--text-xl); margin: 2px 0 8px; }
 .ob-answers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
+/* Three answers side by side where the card is wide (Agents › Goals & performance › Proven by work). */
+@media (min-width: 700px) { .ob-answers.wide { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 699px) { .ob-table .wide-only { display: none; } }
 .ob-answer { background: var(--sage-100); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; }
 .ob-answer .q { color: var(--ink-3); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
 .ob-answer .num { font-family: var(--serif); font-size: var(--text-xl); font-weight: 600; margin: 1px 0; }

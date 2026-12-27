@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openAtlas, settle } from "./atlas";
 import { answer, NOW } from "./github";
+import { learningLedger } from "../src/data/learningLedger";
+import type { CenterMemory } from "../src/data/memoryIntel";
 
 // The Memory Intelligence Center (Journey layout) over the Task Center, with /api/data answered from
 // the nine memories in the live database on 2026-12-07 (mission ATLAS-002, text shortened, dates moved
@@ -45,6 +47,8 @@ async function stub(page: Page, failCenter = false) {
       if (failCenter) return route.fulfill({ status: 500, json: { message: "The data API hit an unexpected error." } });
       return route.fulfill({ status: 200, json: { generatedAt: new Date(NOW).toISOString(), memories: MEMORIES.filter((m) => !archived.has(m.id as string)), truncated: 0, retired30d: archived.size, retrievals30d: 0, lastSweep: at(30) } });
     }
+    if (u.pathname === "/api/data/memory/learning")
+      return route.fulfill({ status: 200, json: learningLedger(MEMORIES.filter((m) => !archived.has(m.id as string)) as unknown as CenterMemory[], NOW) });
     if (u.pathname === "/api/data/memory/ask")
       return route.fulfill({ status: 200, json: { question: u.searchParams.get("q"), verified: [], unverified: [{ id: MEMORIES[1].id, title: "Swydo prices per data source: $62 a month annual with 10 sources included", excerpt: "Swydo prices per data source: $62 a month annual with 10 sources included [S1], or $69 a month in another review [S5].", verification: "unverified", confidence: 0.5, source: "https://example.com/source", score: 6 }], answer: "No verified memory answers this. 1 unverified lead might; check before relying on it." } });
     if (u.pathname.startsWith("/api/data/"))
@@ -113,6 +117,32 @@ for (const width of [1512, 390]) {
     await expect(mic).toContainText("No verified memory answers this.");
     await expect(mic).toContainText("Unverified leads");
     await page.screenshot({ path: join(OUT, `ask-${width}.png`) });
+    expect(await noHorizontalScroll(page)).toBe(true);
+  });
+}
+
+// The Learning pill (ATLAS-LEARN-001, Khaneil's pick A): how far each lesson got and what needs Khaneil.
+for (const width of [1512, 390]) {
+  test(`Memory Intelligence Center learning ${width}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    mkdirSync(OUT, { recursive: true });
+    const mic = await openCenter(page, width);
+    await mic.getByRole("tab", { name: /^Learning/ }).click();
+    const learn = mic.locator(".mic-learning");
+    await expect(learn).toContainText("Are agents learning?");
+    await expect(learn).toContainText("Not yet");
+    await expect(learn).toContainText("4 system errors");
+    await expect(learn).toContainText("0 mistakes the agents caused");
+    await expect(learn.locator(".mic-lifecycle li")).toHaveCount(9);
+    await expect(learn.locator(".mic-issue")).toHaveCount(4);
+    await expect(learn.locator(".mic-issue .chip", { hasText: "System error" }).first()).toBeVisible();
+    await expect(learn).toContainText("Andre");
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `learning-${width}.png`), fullPage: true });
+    expect(await noHorizontalScroll(page)).toBe(true);
+    await learn.locator(".mic-issue").first().getByRole("button").click();
+    await expect(learn.locator(".mic-mem")).toHaveCount(1);
+    await page.screenshot({ path: join(OUT, `learning-open-${width}.png`), fullPage: true });
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 }

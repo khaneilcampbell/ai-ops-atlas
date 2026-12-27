@@ -27,7 +27,7 @@
 .studio-preview .eyebrow { margin-bottom: 8px; }
 .studio-mini { display: flex; flex-direction: column; gap: 4px; background: var(--forest-700); border-radius: var(--radius-sm); padding: 10px 6px; }
 .studio-mini-item { display: flex; align-items: center; gap: 8px; color: var(--on-dark); font-size: 12px; padding: 5px 8px; border-radius: 6px; }
-.studio-mini-item:last-child { margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 9px; }
+.studio-mini-item:last-child { margin-top: 10px; border-top: 1px solid color-mix(in srgb, var(--white) 12%, transparent); padding-top: 9px; }
 .studio-revs { list-style: none; margin: 0; padding: 0; }
 .studio-revs > li { border-bottom: 1px solid var(--sage-200); padding: 8px 0; }
 .studio-rev { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

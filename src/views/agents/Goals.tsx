@@ -3,6 +3,7 @@ import type { Kpi } from "../../registry/types";
 import type { RegistryEntry } from "../../registry/registry";
 import { meetsTarget, observeKpi, successTrend } from "../../registry/telemetry";
 import { ClassBadge, NA } from "./parts";
+import { ProvenByWork } from "./ProvenByWork";
 
 /** Goals & Performance: each KPI's target next to what was actually observed. */
 export function Goals({ entries, open }: { entries: RegistryEntry[]; open: (id: string) => void }) {
@@ -15,6 +16,7 @@ export function Goals({ entries, open }: { entries: RegistryEntry[]; open: (id: 
 
   return (
     <>
+      <ProvenByWork />
       <p className="muted small" style={{ marginTop: 0 }}>
         Targets are written by people in each manifest; observed values come only from connected telemetry (GitHub Actions runs and the app's own run log). {measured} of {entries.length}{" "}
         items currently have an observed KPI value. Trends need at least six completed runs.

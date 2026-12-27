@@ -16,7 +16,7 @@ for(const width of [1512,1100,390]) for(const mode of ['missing','incidents']) t
   if(u.pathname.startsWith('/api/github')){const body=sampleGithub(u.pathname.slice('/api/github'.length)+u.search,NOW);return route.fulfill({status:body==null?404:200,json:body??{message:'Not Found'}});}
   return route.fulfill({status:404,json:{message:'Not available in fixture'}});
  });
- await openAtlas(page,{storage:{mapMode:'2d'}});await goTo(page,'Mission');await settle(page,4);
+ await openAtlas(page,{storage:{mapMode:'2d'}});await goTo(page,'Production');await settle(page,4);
  const section=page.locator('#website-management');await section.scrollIntoViewIfNeeded();
  await expect(section.locator('.property-tile')).toHaveCount(18);
  const key=`${width}-${mode}`,dir='artifacts/website-compact';mkdirSync(dir,{recursive:true});

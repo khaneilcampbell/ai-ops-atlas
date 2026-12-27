@@ -21,7 +21,7 @@ import { KHANEIL } from "../../tasks/types";
 import { focusWorkflowRun } from "../../workflows/selection";
 import "../../styles/operations.css";
 
-// Mission Control > Autonomous operations (Phase 9). What Atlas detected, grouped and did about it,
+// Intel → Production > Autonomous operations (Phase 9; on Mission Control until 2026-12-22). What Atlas detected, grouped and did about it,
 // under Khaneil's autonomy level and policies, with the emergency stop. Everything shown is read
 // from this device's operations records and the Task Center; nothing here calls a model.
 
@@ -96,7 +96,7 @@ export function AutonomousOperations() {
       setReason("");
       return setMsg("Resumed. Atlas follows your autonomy level and policies again.");
     }
-    const why = reason.trim() || "Stopped from Mission Control";
+    const why = reason.trim() || "Stopped from Atlas";
     const err = store.setStop(KHANEIL, true, why);
     if (err) return setMsg(err);
     const s = await siteStop.set(true, why);
@@ -129,7 +129,7 @@ export function AutonomousOperations() {
   };
 
   return (
-    <section className="card ops" aria-label="Autonomous operations">
+    <section className="card ops" id="autonomous-operations" aria-label="Autonomous operations">
       <div className="card-head ops-head">
         <h2 className="grow">Autonomous operations</h2>
         <span className="chip">{AUTONOMY_INFO[level].name}</span>

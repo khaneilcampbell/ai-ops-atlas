@@ -45,6 +45,11 @@ Device-only Agent Intelligence memory (`src/intelligence/`, localStorage) is sep
 
 Generated text never becomes trusted: only Khaneil's Approve or Correct makes a row verified.
 
+Lessons (ATLAS-LEARN-001, [learning/learn-001.md](learning/learn-001.md)): Approve on a lesson first runs
+`verificationGate` (src/data/learningLedger.ts) and refuses one with no trace to the work, instruction-like
+or self-serving text, no takeaway, a copy, or an infrastructure failure. `GET memory/learning` reads every
+lesson as a learning record from mission to measured result.
+
 ## API
 
 - `GET /api/data/memory/center` (Khaneil only): every live memory (newest 500, `truncated` says how

@@ -21,7 +21,7 @@ export const LOCKED_IDS: readonly string[] = ["settings"];
 export const APPROVED_ICONS = [
   "overview", "agents", "repos", "map", "settings", "search", "clock", "compass", "compass-rose", "grid",
   "network", "usage", "spark", "tasks", "briefcase", "flow", "people", "layers", "pulse", "labels",
-  "key", "lock", "heart", "pin", "tag",
+  "key", "lock", "heart", "pin", "tag", "book",
 ] as const satisfies readonly IconName[];
 
 export const MAX_LABEL = 24;

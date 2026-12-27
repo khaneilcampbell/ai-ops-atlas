@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../../styles/command-center.css";
 import "../../styles/life-strategy.css";
 import { Icon } from "../../components/Icon";
@@ -9,7 +9,11 @@ import { canEditStrategy, type StoredStrategyState } from "../../strategy/client
 import { STRATEGY_PAGES, type StrategyPage } from "../../strategy/commands";
 import { decisionQueue } from "../../strategy/decisions";
 import { overviewSummary } from "../../strategy/overview";
-import { takeRequestedPage } from "./openPage";
+import { peekRequestedPage, takeNewObjective, takeRequestedPage, useStrategyRequests } from "./openPage";
+import { NewObjectiveForm } from "./NewObjective";
+import { requestGoalMission } from "../../missions/readyMadeRequest";
+import { reveal } from "../missions/overviewFolds";
+import type { LifeDomainId } from "../../strategy/types";
 import { useStrategyInput } from "./useStrategyInput";
 import { loadSettings, saveSettings, type StrategySettings } from "../../strategy/settings";
 import type { EditContext } from "./GoalEditor";
@@ -254,7 +258,38 @@ export function LifeStrategyView() {
   const { input, stored, refresh } = useStrategyInput();
   const edit: EditContext = { canEdit: canEditStrategy() && stored.state === "ready", onSaved: refresh };
   const drafts = input.seeds.filter((s) => s.level === "annual" && s.status === "proposed").length;
-  const [tab, setTab] = useState<StrategyTab>(() => takeRequestedPage() ?? "Overview");
+  const [tab, setTab] = useState<StrategyTab>(() => peekRequestedPage() ?? "Overview");
+  // Taken once the page has opened (a second run of the initializer still sees it), and again
+  // whenever another screen asks for a page while Compass is already open.
+  const requests = useStrategyRequests();
+  const [creating, setCreating] = useState<LifeDomainId | null>(null);
+  const [areaPicked, setAreaPicked] = useState(false);
+  const [created, setCreated] = useState<string | null>(null);
+  useEffect(() => {
+    const page = takeRequestedPage();
+    if (page) setTab(page);
+    const area = takeNewObjective();
+    if (area) {
+      setCreating(area);
+      setAreaPicked(true);
+    }
+  }, [requests]);
+  const { setView } = useAtlas();
+  const openNew = () => {
+    setCreated(null);
+    setCreating("career");
+    setAreaPicked(false);
+    setTab("Objectives");
+  };
+  const onCreated = (code: string, plan: boolean) => {
+    setCreating(null);
+    setCreated(code || null);
+    if (plan && code) {
+      requestGoalMission(code);
+      setView("overview");
+      reveal("mc-missions");
+    }
+  };
   const [settings, setSettings] = useState<StrategySettings>(loadSettings);
   const update = (s: StrategySettings) => {
     setSettings(s);
@@ -269,7 +304,10 @@ export function LifeStrategyView() {
           <h1>Atlas Compass</h1>
           <p className="lede">Intelligent direction. Deliberate action. Meaningful progress.</p>
         </div>
-        {drafts ? <span className="status attention">{drafts} draft{drafts === 1 ? "" : "s"} to confirm</span> : <span className="status active">All objectives confirmed</span>}
+        <div className="ls-head-actions">
+          {drafts ? <span className="status attention">{drafts} draft{drafts === 1 ? "" : "s"} to confirm</span> : <span className="status active">All objectives confirmed</span>}
+          <button type="button" className="ls-btn" onClick={openNew}>+ New objective</button>
+        </div>
       </div>
       <div className="seg ls-tabs" role="tablist" aria-label="Atlas Compass pages">
         {STRATEGY_TABS.map((t) => (
@@ -281,7 +319,19 @@ export function LifeStrategyView() {
       <SourceState stored={stored} />
       {tab === "Overview" && <Overview input={input} settings={settings} go={setTab} />}
       {tab === "Life Vision" && <LifeVisionTab input={input} edit={edit} />}
-      {tab === "Objectives" && <ObjectivesTab input={input} edit={edit} />}
+      {tab === "Objectives" && (
+        <ObjectivesTab
+          input={input}
+          edit={edit}
+          top={
+            creating ? (
+              <NewObjectiveForm key={creating} seeds={input.seeds} edit={edit} domain={creating} areaPicked={areaPicked} onClose={() => setCreating(null)} onCreated={onCreated} />
+            ) : created ? (
+              <p className="ls-note ok" role="status">Created {created}. It's active, listed under its area below, and ready for a mission.</p>
+            ) : null
+          }
+        />
+      )}
       {tab === "Intelligence" && <IntelligenceTab input={input} />}
       {tab === "Decisions" && <DecisionsTab input={input} settings={settings} edit={edit} />}
       {tab === "Agent Operations" && <AgentOperationsTab input={input} />}

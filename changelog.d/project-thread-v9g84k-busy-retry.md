@@ -1,0 +1,1 @@
+- 2026-12-22 · When Google is too busy to answer during the practice run, the agent now tries once more 2 minutes later instead of skipping its mission for the day (#816)

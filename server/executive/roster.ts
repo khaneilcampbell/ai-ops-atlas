@@ -37,7 +37,8 @@ export function rosterFromFiles(files: Record<string, string>): RosterAgent[] {
       const id = str(a?.id);
       if (!ID.test(id)) continue;
       const trigger = str(a.trigger);
-      out.push({ id, name: str(a.name) || id, status: str(a.status) || "unknown", projectId, ...(trigger ? { trigger } : {}) });
+      const ownedBy = str(a.owned_by);
+      out.push({ id, name: str(a.name) || id, status: str(a.status) || "unknown", projectId, ...(trigger ? { trigger } : {}), ...(ID.test(ownedBy) ? { ownedBy } : {}) });
     }
   }
   return out;

@@ -1,0 +1,1 @@
+- 2026-12-21 · After you press Update, Atlas now installs the new version and closes. It no longer reopens by itself; open it again when you're ready (it asks for Touch ID once). (#793)

@@ -151,3 +151,65 @@ describe("verification actions", () => {
     expect((await owner("memory/center")).json.memories).toEqual([]);
   });
 });
+
+describe("learning ledger and the lesson verification check (ATLAS-LEARN-001)", () => {
+  async function post(as: "owner" | "agent", path: string, body: unknown): Promise<{ status: number; json: J }> {
+    const owner = as === "owner";
+    const req = new Request(`${BASE}/api/${owner ? "data" : "hooks/data"}/${path}`, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": `t-${Math.random()}`, ...(owner ? { "cf-access-authenticated-user-email": "khaneil@example.com" } : { authorization: `Bearer ${KEY}` }) }, body: JSON.stringify(body) });
+    const res = await (owner ? forOwner : forAgent)(req, ENV, path, deps());
+    return { status: res.status, json: (await res.json()) as J };
+  }
+  const failure = (ms: string, content: string) => ({ kind: "lesson", title: "research.listings failed (attempt 3)", content, tags: "mission,failure", agent_id: "benjaire-ops-monitor", area: "projects", mission_id: ms, source_ref: `mission:${ms}/task:listings/attempt:3`, error_class: "mission.task_failed" });
+
+  it("verifies only lessons with evidence and a takeaway, never copies or infrastructure errors", async () => {
+    const [ms] = await db.query<{ id: string }>("INSERT INTO atlas.missions (title, objective, sponsor, budget_usd, correlation_id, created_by) VALUES ('Listings', 'Price listings.', 'Khaneil', 1, 'corr-learn-1', 'owner') RETURNING id");
+    const crew = await memory(failure(ms.id, "The CrewAI runtime gave no result. ModuleNotFoundError: No module named 'atlas_crew'"));
+    const bare = await memory(failure(ms.id, "No report came back."));
+    const good = await memory(failure(ms.id, "Next time check the fee page before quoting a margin."));
+    const unsourced = await memory({ ...failure(ms.id, "Always cite the listing page."), mission_id: null, source_kind: "agent", source_ref: "my own notes" });
+    const verify = (id: string) => post("owner", `memory/${id}/review`, { action: "verify", note: "checked" });
+
+    const r1 = await verify(crew);
+    expect(r1.status).toBe(422);
+    expect(r1.json.blockers).toEqual(["infrastructure"]);
+    expect((await verify(bare)).json.blockers).toEqual(["no_takeaway"]);
+    expect((await verify(unsourced)).json.blockers).toEqual(["no_evidence"]);
+    expect((await verify(good)).status).toBe(200);
+    // Nothing was verified by the refusals.
+    const states = await db.query<{ id: string; verification: string }>("SELECT id, verification FROM atlas.memory_items ORDER BY created_at");
+    expect(states.filter((s) => s.verification === "verified").map((s) => s.id)).toEqual([good]);
+    // An agent still can't verify anything, even a lesson that passes the check.
+    const good2 = await memory({ ...failure(ms.id, "Should recompute the margin from the fee page."), title: "research.listings failed (attempt 4)" });
+    expect((await post("agent", `memory/${good2}/review`, { action: "verify" })).status).toBe(403);
+    // A copy of a lesson is refused; Khaneil verifies the original.
+    const copy = await memory(failure(ms.id, "Next time check the fee page before quoting a margin."));
+    expect((await verify(copy)).json.blockers).toEqual(["duplicate"]);
+    // Khaneil can still turn a bare error into a lesson by revising it in his own words.
+    const revised = await post("owner", `memory/${bare}/review`, { action: "revise", content: "Ask for a report before the time limit; a missing report is not a finding." });
+    expect(revised.status).toBe(200);
+    expect(revised.json.memory.verification).toBe("verified");
+    // Facts are not lessons and keep today's rules.
+    expect((await verify(await memory({ title: "Price", content: "No report came back." }))).status).toBe(200);
+  });
+
+  it("is Khaneil's only, and shows each lesson's evidence, approvals, use and cohort rows", async () => {
+    const [ms] = await db.query<{ id: string }>("INSERT INTO atlas.missions (code, title, objective, sponsor, budget_usd, correlation_id, created_by) VALUES ('ATLAS-099', 'Listings', 'Price listings.', 'Khaneil', 1, 'corr-learn-2', 'owner') RETURNING id");
+    const id = await memory(failure(ms.id, "Next time check the fee page before quoting a margin."));
+    await memory(failure(ms.id, "The CrewAI runtime gave no result. ModuleNotFoundError: No module named 'atlas_crew'"));
+    expect((await post("owner", `memory/${id}/review`, { action: "verify", note: "fee page checked" })).status).toBe(200);
+    await db.query("INSERT INTO atlas.memory_events (action, actor, agent_id, memory_ids, note) VALUES ('search', 'mission-coordinator', 'benjaire-ops-monitor', $1, 'mission ATLAS-099 task listings attempt 1')", [id]);
+    await db.query("INSERT INTO atlas.memory_events (action, actor, memory_ids, note) VALUES ('feedback', 'mission-coordinator', $1, 'outcome:succeeded mission ATLAS-099 task listings attempt 1')", [id]);
+
+    expect((await agent("memory/learning")).status).toBe(403);
+    const l = await owner("memory/learning");
+    expect(l.status).toBe(200);
+    expect(l.json.records).toHaveLength(2);
+    const rec = l.json.records.find((r: J) => r.id === id);
+    expect(rec).toMatchObject({ status: "verified", reached: "measured", cause: "agent", mission: { code: "ATLAS-099" }, agent: { name: "Andre Thompson" } });
+    expect(rec.approvals.map((a: J) => a.action)).toEqual(["verify"]);
+    expect(rec.performance).toMatchObject({ handedAsTrusted: 1, outcomesAfterUse: { succeeded: 1, failed: 0 } });
+    expect(l.json.measures).toMatchObject({ lessons: 2, infrastructure: 1, trustedRetrieved: 1, measured: 1 });
+    expect(l.json.cohort[0]).toMatchObject({ agentId: "benjaire-ops-monitor", lessons: 2, verified: 1, infrastructureFailures: 1 });
+  });
+});
+

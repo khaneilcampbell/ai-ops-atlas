@@ -4,6 +4,7 @@ import { isAiAgent } from "../catalog/roles";
 import type { Agent } from "../catalog/types";
 import { missionFor, previewRun, runnableTasks, type RunMode, type RunTask } from "../missions/onDemand";
 import { canRunMissions, createMission } from "../missions/client";
+import { STANDALONE_REASON } from "../strategy/goalLink";
 import { startN8n } from "../n8n/startClient";
 import { startableByKey, type StartAnswer, type StartInput } from "../n8n/startable";
 import { isTauri } from "../lib/env";
@@ -75,7 +76,7 @@ export function RunSheet({ agent, onClose }: { agent: Agent; onClose: () => void
     setBusy(true);
     const m = missionFor(agent, first, t, text);
     try {
-      const r = await createMission({ ...m, mode: "live", template: undefined });
+      const r = await createMission({ ...m, mode: "live", template: undefined, noGoalReason: STANDALONE_REASON.runSheet(first) });
       setView({ kind: "sent", task: t, sent: { kind: "mission", ...r } });
     } catch (e) {
       setView({ kind: "sent", task: t, sent: { kind: "mission", ok: false, message: e instanceof Error ? e.message : String(e) } });

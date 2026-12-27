@@ -1,0 +1,38 @@
+/* The Atlas tutorial (2026-12-21). Tokens only. Sits under the Showcase (400), over every page and drawer. */
+.tutorial { position: fixed; inset: 0; z-index: 300; }
+.tutorial-dim { position: absolute; inset: 0; background: rgba(22, 33, 26, 0.55); }
+.tutorial-spot {
+  position: fixed; border-radius: var(--radius); pointer-events: none;
+  box-shadow: 0 0 0 2px var(--gold), 0 0 0 9999px rgba(22, 33, 26, 0.55);
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+.tutorial-card {
+  position: fixed; background: var(--sage-50); color: var(--ink); border-radius: var(--radius);
+  box-shadow: 0 16px 48px rgba(22, 33, 26, 0.35); padding: 16px 18px 14px; width: 360px;
+}
+.tutorial-card.centred { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, 92vw); }
+.tutorial-head { display: flex; justify-content: space-between; align-items: center; }
+.tutorial-tag { font-size: var(--text-2xs); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--gold-deep); }
+.tutorial-card h2 { font-family: var(--serif); font-weight: 500; font-size: var(--text-4xl); margin: 6px 0 0; line-height: 1.2; }
+.tutorial-card p { margin: 8px 0 0; color: var(--ink-2); line-height: 1.5; font-size: var(--text-lg); }
+.tutorial-dots { display: flex; gap: 5px; margin-top: 14px; }
+.tutorial-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--sage-200); }
+.tutorial-dots span.done { background: var(--forest-700); }
+.tutorial-dots span.on { width: 18px; border-radius: 3px; background: var(--gold); }
+.tutorial-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.tutorial-skip, .tutorial-back { border: 0; background: none; padding: 6px 0; font: inherit; color: var(--ink-3); cursor: pointer; }
+.tutorial-skip:hover, .tutorial-back:hover { color: var(--gold-deep); }
+.tutorial-next {
+  border: 0; border-radius: var(--radius-pill); background: var(--forest-800); color: var(--on-dark);
+  padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.tutorial-next:hover { background: var(--forest-700); }
+.tutorial-next:focus-visible, .tutorial-back:focus-visible, .tutorial-skip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .tutorial-card:not(.centred) { left: 12px; right: 12px; width: auto; max-height: 52vh; overflow-y: auto; }
+  .tutorial-card.centred { max-height: 80vh; overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-spot { transition: none; }
+}

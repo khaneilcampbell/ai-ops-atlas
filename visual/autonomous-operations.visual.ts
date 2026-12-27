@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { goTo, openAtlas, settle } from "./atlas";
 import { NOW } from "./github";
 
-// Phase 9 autonomous operations in Mission Control, with two seeded Task Center records (a failed
+// Phase 9 autonomous operations in Intel → Production (moved from Mission Control 2026-12-22), with two seeded Task Center records (a failed
 // n8n step and one past its timeout) that the real derivation turns into incidents. Then the
 // emergency stop, and the incident as a workflow in Workflow Intelligence with its Output Studio
 // cards. Screenshots go to visual/out/autonomous-operations/ (not baselines). Nothing outside runs.
@@ -51,7 +51,7 @@ for (const width of [1512, 390])
     mkdirSync(out, { recursive: true });
     await page.setViewportSize({ width, height: 1000 });
     await openAtlas(page, { storage: { tasks } });
-    await goTo(page, "Mission");
+    await goTo(page, "Production");
     const ops = page.locator(".ops");
     await expect(ops).toContainText("Autonomous operations");
     await expect(ops).toContainText("Stalled: Competitor pricing check");

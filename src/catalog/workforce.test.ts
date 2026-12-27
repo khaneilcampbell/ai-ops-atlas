@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalog } from "./index";
-import { isIdle, isSkill, professionalAgents, roleDirectory, workforceClass, workforceCounts } from "./essentialRoles";
+import { isIdle, isSkill, professionalAgents, roleDirectory, workforceClass, workforceCounts, workforceSummary } from "./essentialRoles";
 import { directoryItems } from "./roles";
 import type { Agent } from "./types";
 import { operation } from "../guide/guide";
@@ -62,6 +62,21 @@ describe("every view counts the same agents", () => {
     expect(dir.counts.automations).toBe(w.automations);
     expect(dir.counts.archived).toBe(w.retired);
     expect(operation(catalog.agents).agents).toBe(w.professionalAgents.total);
+  });
+
+  it("the Agents & automations tiles show Team's numbers, never the whole catalog", () => {
+    const s = workforceSummary(catalog.agents);
+    expect(s.total).toBe(w.professionalAgents.total + w.automations);
+    expect(s.total).toBe(dir.counts.aiAgents + dir.counts.automations);
+    expect(s.label.startsWith(`${w.professionalAgents.total} AI agents · ${w.automations} automations`)).toBe(true);
+    if (w.retired) expect(s.label).toContain(`${w.retired} retired not counted`);
+    expect(workforceSummary([item("a", "active", "A"), item("old", "retired", "A"), item("w", "active", "C")])).toEqual({ total: 2, label: "1 AI agent · 1 automation · 1 retired not counted" });
+    // Intel → Activity, a repository's panel and Grid read the one summary (ATLAS-UX-002: Activity said 105).
+    for (const f of ["src/views/WorkspaceNumbers.tsx", "src/components/RepoDetail.tsx", "src/views/Grid.tsx"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).toContain("workforceSummary(");
+      expect(src, f).not.toMatch(/residentsLabel\(|filter\(isAiAgent\)\.length/);
+    }
   });
 
   it("Data Intelligence shows the same numbers", () => {

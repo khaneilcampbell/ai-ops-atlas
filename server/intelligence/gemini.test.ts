@@ -103,6 +103,15 @@ describe("requests", () => {
     expect(validateSchema(GEMINI_SCHEMAS.business_findings, { ...GOOD, findings: [{ ...GOOD.findings[0], confidence: "certain" }] }).length).toBe(1);
   });
 
+  it("accepts Eleanor's structured audit shape (EVAL-003) and refuses a made-up status", () => {
+    const entry = { requirement: "R1", doc_quote: "Backups run every day at 2:00 AM New York time.", status: "confirmed_defect", source_id: "C2", source_quote: "3:00 AM America/New_York", correction: "Backups run every day at 3:00 AM." };
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: [entry, { requirement: "R2", doc_quote: "A restore drill runs once a month.", status: "unverifiable" }] })).toEqual([]);
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: [{ ...entry, status: "probably_fine" }] }).length).toBe(1);
+    expect(validateSchema(GEMINI_SCHEMAS.doc_audit, { entries: [] }).length).toBe(1);
+    expect(GEMINI_PILOT["documentation-lead"].schemas).toContain("doc_audit");
+    expect(GEMINI_PILOT["documentation-lead"].requestsPerDay).toBe(6);
+  });
+
   it("finds Pacific midnight across daylight saving", () => {
     expect(new Date(pacificDayStart(NOW)).toISOString()).toBe("2026-12-18T08:00:00.000Z");
     expect(new Date(pacificDayStart(Date.parse("2026-07-01T05:00:00Z"))).toISOString()).toBe("2026-06-30T07:00:00.000Z");
@@ -265,6 +274,17 @@ describe("infer", () => {
     const ctl = new AbortController();
     ctl.abort();
     expect(await callGemini("m", {}, { fetcher: hang, key: KEY, correlationId: "c", signal: ctl.signal })).toMatchObject({ ok: false, kind: "cancelled", attempts: 0 });
+  });
+
+  it("closes the request as failed when the caller's time runs out mid-retry (ATLAS-016, 2026-12-24)", async () => {
+    const e = env();
+    const ctl = new AbortController();
+    const busy = (async (_u: string, init: RequestInit) => { ctl.abort(); return Promise.reject(new Error(init.signal!.aborted ? "aborted" : "network")); }) as unknown as typeof fetch;
+    const a = await infer(e, ask(), { ...deps(busy), signal: ctl.signal }, NOW);
+    expect(a).toMatchObject({ status: "failed" });
+    expect("reason" in a ? a.reason : "").toMatch(/still busy .* when this call.s time ran out/);
+    const rows = (await e.LIVE!.prepare("SELECT state FROM intelligence_log WHERE id = ?").bind(a.id).all<{ state: string }>()).results;
+    expect(rows).toEqual([{ state: "failed" }]);
   });
 
   it("treats Google's free-tier quota error as proof of tier, and a paid quota as a reason to switch off", async () => {

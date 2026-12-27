@@ -197,7 +197,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Product opportunity discovery and validation",
       "Commercial research deliverables",
     ],
-    work: ["research.market", "research.competitors", "commercial.launch_assets", "research.product_intelligence"],
+    work: ["research.market", "research.competitors", "commercial.launch_assets", "research.product_intelligence", "research.public_extract"],
   },
   {
     id: "security_infrastructure",
@@ -225,7 +225,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Compliance with Atlas's policies",
       "Service and agent health, incidents and production reliability",
     ],
-    work: ["review.security", "review.access", "review.reliability", "monitor.health", "itops.triage", "itops.security"],
+    work: ["review.security", "review.access", "review.reliability", "monitor.health", "itops.triage", "itops.security", "qa.browser_verify"],
   },
   {
     id: "personal_career",
@@ -307,6 +307,16 @@ const READ_TOOLS = [
   "decision.record",
   "handoff.report",
 ];
+/**
+ * A job title the objective names as the person's goal ("as an AI Applied Engineer", "become a data
+ * analyst"). It means career work, never engineering work: planner.ts tests every other work kind on the
+ * text with these phrases taken out.
+ */
+export const ROLE_PHRASE = /\b(?:as|become|becoming|be|into)\s+an?\s+(?:[a-z][\w+.-]*\s+){0,3}(?:engineer|developer|analyst|scientist|architect|manager|designer|consultant|specialist)s?\b/i;
+
+/** The text with job-title goals removed, for testing work kinds other than career research. */
+export const withoutRolePhrases = (text: string): string => text.replace(new RegExp(ROLE_PHRASE.source, "gi"), " ");
+
 const RESEARCH_TOOLS = [
   "memory.retrieve",
   "memory.write_working",
@@ -495,6 +505,29 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "benjaire-ops-monitor",
     level: 1,
     tools: READ_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  // Real-World Execution Engine (ATLAS-EXEC-001): read-only, approved public sites only, $0, on the cloud worker.
+  {
+    id: "research.public_extract",
+    department: "product_growth",
+    label: "Public web evidence (Firecrawl)",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 1,
+    tools: ["memory.retrieve", "web.extract", "handoff.report"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "qa.browser_verify",
+    department: "security_infrastructure",
+    label: "Website check in a browser (Playwright)",
+    kinds: ["work"],
+    lead: "atlas-health-monitor",
+    level: 1,
+    tools: ["status.read", "browser.verify"],
     evidence: true,
     signals: /$^/,
   },
@@ -702,7 +735,9 @@ export const WORK_KINDS: readonly WorkKind[] = [
     level: 2,
     tools: RESEARCH_TOOLS,
     evidence: true,
-    signals: /\b(career|jobs?|r[eé]sum[eé]|interviews?|job search|employers?)\b/i,
+    // ROLE_PHRASE ("competitive as an AI Applied Engineer") counts too: ATLAS-017 asked for a career plan and
+    // was planned as AI Engineering work because "AI" and "Engineer" matched the engineering words.
+    signals: new RegExp(String.raw`\b(career|jobs?|r[eé]sum[eé]|interviews?|job search|employers?|hired|upskill\w*|skills? gaps?)\b|` + ROLE_PHRASE.source, "i"),
   },
   // Nina's website work (docs/nina/delegation.md). Template-only (WEB-001): no signals, so Yusuf never
   // adds it to a plan he composes. A change is a draft pull request on the website repo; merging and

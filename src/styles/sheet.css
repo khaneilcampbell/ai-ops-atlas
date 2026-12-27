@@ -3,7 +3,7 @@
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .sheet-title { display: flex; align-items: center; gap: 10px; }
 .sheet-title strong { font-family: var(--serif); font-weight: 400; font-size: 20px; }
-.sheet-icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.sheet-icon { width: 30px; height: 30px; border-radius: var(--radius-sm); display: grid; place-items: center; background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
 
 .sheet-strip { display: flex; background: var(--sage-50); border: 1px solid var(--sage-200); border-radius: var(--radius); overflow: hidden; }
 .sheet-strip > div { flex: 1; min-width: 0; padding: 11px 16px; border-left: 1px solid var(--sage-200); }

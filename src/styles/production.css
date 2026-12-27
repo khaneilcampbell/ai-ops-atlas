@@ -21,3 +21,7 @@
 }
 .backup-note.good { color: var(--good); }
 .backup-note.bad { color: var(--bad); }
+
+/* Intel → Production and the numbers atop Intel → Activity, moved off Mission Control (2026-12-22). */
+.production-page > .card, .production-page .mc-failing { margin-bottom: 16px; }
+.workspace-numbers .grid { margin-bottom: 16px; }

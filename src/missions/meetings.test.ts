@@ -110,6 +110,7 @@ describe("Strategy Center: the room follows the mission", () => {
     expect(room.seats.find((s) => s.topic.includes("Feasibility"))?.status).toBe("working");
     expect(room.seats.filter((s) => s.role === "reviewer")).toHaveLength(2);
     expect(room.wall).toEqual([{ by: "Agent agent-operations-lead", text: "Agenda set" }]);
+    expect(room.card).toMatchObject({ id: room.missionId, code: room.code, state: room.state });
     expect(room.dryRun).toBe(true);
   });
 

@@ -83,7 +83,7 @@ export function WaitingJourney({ rows, catalog, refresh, readOnly, onSetStatus =
       )}
       <ol className="tw-steps">
         <li>
-          <h3>Needs you</h3>
+          <h3>Tasks that need you</h3>
           {list(j.needsYou, "Nothing is waiting for you.")}
         </li>
         <li>

@@ -144,6 +144,8 @@ export interface AttentionItem {
   title: string;
   detail: string;
   target?: { kind: "agent" | "repo"; id: string };
+  /** The repository a failed agent run belongs to, so the same failure isn't also a repository line. */
+  repository?: string;
 }
 
 export function attentionItems(
@@ -165,7 +167,7 @@ export function attentionItems(
     }
     const run = observedRun(a, snap);
     if (run && (run.conclusion === "failure" || run.conclusion === "timed_out")) {
-      items.push({ id: `agent:${a.id}:run`, severity: "high", title: a.name, detail: `Latest ${run.name} run failed on ${run.branch}`, target });
+      items.push({ id: `agent:${a.id}:run`, severity: "high", title: a.name, detail: `Latest ${run.name} run failed on ${run.branch}`, target, repository: a.repository });
     }
     if (a.status === "active") {
       const last = effectiveLastRun(a, snap);

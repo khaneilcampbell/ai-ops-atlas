@@ -3,14 +3,18 @@ import { useMissionFocus } from "./overviewFolds";
 import { decide } from "../../data/client";
 import { useAtlas } from "../../state";
 import { useStoredStrategy } from "../../strategy/client";
+import { GoalPicker } from "../../components/GoalPicker";
+import { MissionTruth } from "../../components/MissionTruth";
 import { useDecisions } from "../../decisions/client";
 import { missionRelated } from "../../commandCenter/related";
 import { RelatedStrip } from "./RelatedStrip";
-import { activeGoalChoices, goalLabel, NO_GOAL_MIN, NO_GOAL_MAX, noGoalFrom } from "../../strategy/goalLink";
+import { MissionReceiptCard } from "./MissionReceiptCard";
+import { activeGoalChoices, goalLabel, noGoalFrom, pickedGoalLink } from "../../strategy/goalLink";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
 import { readyMade } from "../../missions/readyMade";
+import { takeGoalMission, takeReadyMade, useGoalMissionRequest, useReadyMadeRequest } from "../../missions/readyMadeRequest";
 import {
   canRetry,
   canRunMissions,
@@ -31,7 +35,6 @@ import {
 import {
   MISSION_AUTONOMY_LABEL,
   MISSION_LIMITS,
-  MISSION_STATE_LABEL,
   TERMINAL_MISSION_STATES,
   type DeliverableView,
   type HandoffView,
@@ -198,17 +201,37 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
   const [noGoalWhy, setNoGoalWhy] = useState("");
   const { stored } = useStoredStrategy();
   const goals = useMemo(() => activeGoalChoices(stored.state === "ready" ? stored.goals : []), [stored]);
-  const goalReady = goalCode === "none" ? noGoalWhy.trim().length >= NO_GOAL_MIN : goalCode !== "";
+  const link = pickedGoalLink(goalCode, noGoalWhy);
+  const goalReady = link !== null;
   const ready = useMemo(() => readyMade(), []);
   const chosen = ready.find((r) => r.template === template) ?? null;
   const full = openCount >= MISSION_LIMITS.maxActiveMissions;
+  // A ready-made chip tapped under the Ask box (2026-12-21) fills the form the same way as the chip here.
+  const asked = useReadyMadeRequest();
+  useEffect(() => {
+    if (!asked) return;
+    const x = ready.find((r) => r.template === takeReadyMade());
+    if (!x) return;
+    setTemplate(x.template);
+    setObjective(x.objective);
+    setTitle(x.title);
+    setBudget(String(x.budgetUsd));
+  }, [asked, ready]);
+  // "Plan a mission for this goal" on a Compass goal card (UX-003A) picks that goal here, once the
+  // active goals are read, so the plan is linked from the start.
+  const askedGoal = useGoalMissionRequest();
+  useEffect(() => {
+    if (!askedGoal || stored.state !== "ready") return;
+    const code = takeGoalMission();
+    if (code && goals.some((g) => g.code === code)) setGoalCode(code);
+  }, [askedGoal, stored.state, goals]);
   return (
     <form
       className="exec-form task-form"
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined, ...(chosen ? { template: chosen.template } : {}), ...(goalCode === "none" ? { noGoalReason: noGoalWhy.trim() } : { goalCode }) });
+          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined, ...(chosen ? { template: chosen.template } : {}), ...link! });
           if (r.ok) {
             setObjective("");
             setTitle("");
@@ -261,24 +284,7 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
         <textarea rows={2} maxLength={MISSION_LIMITS.maxObjectiveChars} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What should the organization get done? Name the work: research, requirements, a prototype, a review, pricing or a launch plan." />
       </label>
       <div className="task-row">
-        <label className="task-field">
-          <span>Goal it serves</span>
-          <select value={goalCode} onChange={(e) => setGoalCode(e.target.value)} required>
-            <option value="">{goals.length ? "Pick a goal" : stored.state === "ready" ? "No active goal yet" : "Goals can't be read here"}</option>
-            {goals.map((g) => (
-              <option key={g.id} value={g.code}>
-                {g.code} · {g.title}
-              </option>
-            ))}
-            <option value="none">No goal, because ...</option>
-          </select>
-        </label>
-        {goalCode === "none" && (
-          <label className="task-field">
-            <span>No goal, because</span>
-            <input value={noGoalWhy} minLength={NO_GOAL_MIN} maxLength={NO_GOAL_MAX} onChange={(e) => setNoGoalWhy(e.target.value)} placeholder="it keeps Atlas itself running" />
-          </label>
-        )}
+        <GoalPicker goals={goals} readable={stored.state === "ready"} value={goalCode} onChange={setGoalCode} why={noGoalWhy} onWhy={setNoGoalWhy} />
       </div>
       <div className="task-row">
         <label className="task-field">
@@ -333,7 +339,7 @@ function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; ope
           {m.code} · {m.title}
         </span>
         <span className="exec-goal-meta">
-          <span className={`chip ${tone(m.state)}`}>{MISSION_STATE_LABEL[m.state]}</span>
+          <MissionTruth m={m} />
           <span className="chip">{m.mode === "live" ? "Live" : "Dry run"}</span>
           {m.goalId ? (
             <span className="chip ok">Goal {goal ?? "linked (not readable here)"}</span>
@@ -432,6 +438,8 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
   return (
     <div className="exec-goal-body">
       <RelatedStrip chips={related} label={`${m.code} related records`} />
+      {/* Mission Receipt first (design A, Khaneil 2026-12-22): is it proven, what proves it, what it cost. */}
+      <MissionReceiptCard id={m.id} version={m.updatedAt} />
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
       {m.results && (

@@ -1,7 +1,8 @@
 import { isDate, isUuid, type Checked } from "../data/records";
 import { CODE } from "./goals";
-import { seedByCode, toGoalRow, type StrategySeed } from "./seeds";
-import { METRIC_UNITS, STRATEGY_GOAL_STATUSES, type GoalMeasurement, type MetricUnit, type StrategyGoalStatus } from "./types";
+import { LIFE_DOMAINS } from "./domains";
+import { domainCode, LIFE_STRATEGY_SEEDS, RETIRED_OBJECTIVE_CODES, seedByCode, toGoalRow, type StrategySeed } from "./seeds";
+import { LIFE_DOMAIN_IDS, METRIC_UNITS, PROGRESS_METHODS, SENSITIVITIES, STRATEGY_GOAL_STATUSES, type GoalMeasurement, type LifeDomainId, type MetricUnit, type ProgressMethod, type Sensitivity, type StrategyGoalStatus, type StrategyPriority } from "./types";
 
 // Phase 3: what Khaneil stores about his objectives, and how it lays over the drafts. The drafts in
 // seeds.ts stay the wording; the database (atlas.goals + goal_measurements, migration 0007) holds his
@@ -30,6 +31,13 @@ export interface StoredGoalRow {
   archived_at: string | null;
   version: number;
   updated_at: string;
+  /** The goal's shape, returned since objectives can be created in Compass (2026-12-26). Older sites leave them out. */
+  level?: string | null;
+  domain?: string | null;
+  priority?: string | null;
+  metric_unit?: string | null;
+  progress_method?: string | null;
+  sensitivity?: string | null;
 }
 
 /** An atlas.goal_measurements row as GET strategy returns it, joined to its goal's code. */
@@ -207,6 +215,131 @@ export function parseMeasurement(body: unknown, now: Date): Checked<MeasurementI
   return { ok: true, value: { value: value.value, measuredAt: new Date(at).toISOString(), source, evidenceUrl: url as string | null } };
 }
 
+/** A new objective Khaneil creates in Compass (2026-12-26). Its code, owner and sensitivity are Atlas's, never the request's. */
+export interface CreateInput {
+  domain: LifeDomainId;
+  title: string;
+  description: string | null;
+  priority: StrategyPriority;
+  progressMethod: ProgressMethod;
+  metricUnit: MetricUnit | null;
+  targetValue: number | null;
+  baselineValue: number | null;
+  targetDate: string | null;
+  budgetUsd: number | null;
+}
+
+export const PRIORITIES: readonly StrategyPriority[] = ["low", "medium", "high", "critical"];
+const CREATE_KEYS = ["domain", "title", "description", "priority", "progressMethod", "metricUnit", "targetValue", "baselineValue", "targetDate", "budgetUsd"];
+
+/** Checks a new objective. A measured one needs a unit and a target; the others take neither. */
+export function parseCreate(body: unknown, today: string): Checked<CreateInput> {
+  if (!isObject(body)) return { ok: false, error: "The body must be a JSON object." };
+  const extra = extraKey(body, CREATE_KEYS);
+  if (extra) return { ok: false, error: `Unknown property "${extra.slice(0, 60)}".` };
+  if (!(LIFE_DOMAIN_IDS as readonly unknown[]).includes(body.domain)) return { ok: false, error: `Pick an area: ${LIFE_DOMAIN_IDS.join(", ")}.` };
+  const title = text("The objective", body.title, 200);
+  if (!title.ok) return title;
+  if (title.value === null || title.value.length < 3) return { ok: false, error: "Write the objective (at least 3 characters)." };
+  const description = text("Why it matters", body.description, 4000);
+  if (!description.ok) return description;
+  const priority = body.priority ?? "medium";
+  if (!(PRIORITIES as readonly unknown[]).includes(priority)) return { ok: false, error: `priority must be one of: ${PRIORITIES.join(", ")}.` };
+  if (!(PROGRESS_METHODS as readonly unknown[]).includes(body.progressMethod)) return { ok: false, error: "Say how you'll know it's done." };
+  const method = body.progressMethod as ProgressMethod;
+  const unit = body.metricUnit ?? null;
+  if (unit !== null && !(METRIC_UNITS as readonly unknown[]).includes(unit)) return { ok: false, error: `The unit must be one of: ${METRIC_UNITS.join(", ")}.` };
+  const target = amount("The target", body.targetValue);
+  if (!target.ok) return target;
+  const baseline = amount("The baseline", body.baselineValue);
+  if (!baseline.ok) return baseline;
+  if (method === "verified_measurement") {
+    if (unit === null) return { ok: false, error: "A measured objective needs a unit." };
+    if (target.value === null) return { ok: false, error: "A measured objective needs a target." };
+  } else if (unit !== null || target.value !== null || baseline.value !== null) return { ok: false, error: "Only a measured objective takes a unit, target or baseline." };
+  const targetDate = body.targetDate ?? null;
+  if (targetDate !== null && !isDate(targetDate)) return { ok: false, error: "The target date must look like 2027-06-30." };
+  if (typeof targetDate === "string" && targetDate <= today) return { ok: false, error: "The target date has to be after today." };
+  const budget = amount("The budget", body.budgetUsd, { min: 0 });
+  if (!budget.ok) return budget;
+  if (budget.value !== null && budget.value > MAX_GOAL_BUDGET_USD) return { ok: false, error: `Budgets over $${MAX_GOAL_BUDGET_USD.toLocaleString("en-US")} aren't approved from this page.` };
+  return {
+    ok: true,
+    value: { domain: body.domain as LifeDomainId, title: title.value, description: description.value, priority: priority as StrategyPriority, progressMethod: method, metricUnit: unit as MetricUnit | null, targetValue: target.value, baselineValue: baseline.value, targetDate: targetDate as string | null, budgetUsd: budget.value },
+  };
+}
+
+const OBJECTIVE = /^LS-(\d{3})$/;
+
+/** The next free annual objective code after every draft, stored row and retired code. Null once LS-999 is used. */
+export function nextObjectiveCode(taken: Iterable<string>): string | null {
+  let top = 0;
+  for (const c of [...LIFE_STRATEGY_SEEDS.map((s) => s.code), ...RETIRED_OBJECTIVE_CODES, ...taken]) {
+    const m = OBJECTIVE.exec(c);
+    if (m) top = Math.max(top, Number(m[1]));
+  }
+  return top >= 999 ? null : `LS-${String(top + 1).padStart(3, "0")}`;
+}
+
+/** The sensitivity an objective in this area starts at (the domain's default), so a health goal stays private. */
+export const domainSensitivity = (domain: LifeDomainId): Sensitivity => LIFE_DOMAINS.find((d) => d.id === domain)?.defaultSensitivity ?? "personal";
+
+/** How a new objective counts as done, in plain words, from how Khaneil said he'd know. */
+export const DONE_WHEN: Record<ProgressMethod, string> = {
+  verified_measurement: "It reaches its target, from numbers you verified.",
+  milestones: "Every milestone is done.",
+  owner_confirmation: "You confirm it's achieved.",
+};
+
+/** The goal a new objective is stored as: active, Khaneil's own, with no agent named as owner (he picks one later, on purpose). */
+export function createdSeed(code: string, input: CreateInput): StrategySeed {
+  return {
+    id: null,
+    code,
+    level: "annual",
+    parent: domainCode(input.domain),
+    domain: input.domain,
+    title: input.title,
+    description: input.description ?? "",
+    successCriteria: DONE_WHEN[input.progressMethod],
+    priority: input.priority,
+    status: "active",
+    targetDate: input.targetDate,
+    metricUnit: input.metricUnit,
+    baselineValue: input.baselineValue,
+    targetValue: input.targetValue,
+    progressMethod: input.progressMethod,
+    ownerAgentId: null,
+    dependsOn: [],
+    sensitivity: domainSensitivity(input.domain),
+    approvalRequired: true,
+    budgetLimitUsd: input.budgetUsd,
+    ownerConfirmedAt: null,
+    archivedAt: null,
+    updatedAt: null,
+    linkedObjectiveIds: [],
+    note: null,
+  };
+}
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => ((list as readonly unknown[]).includes(v) ? (v as T) : null);
+
+/**
+ * An objective Khaneil created in Compass, rebuilt from its stored row: an LS code with no draft, an
+ * annual level and a known area. Anything else is null, so a stray row never turns into a goal.
+ */
+export function seedFromRow(r: StoredGoalRow): StrategySeed | null {
+  if (!OBJECTIVE.test(r.code) || seedByCode(r.code) || r.level !== "annual") return null;
+  const domain = oneOf(LIFE_DOMAIN_IDS, r.domain);
+  const method = oneOf(PROGRESS_METHODS, r.progress_method);
+  if (!domain || !method) return null;
+  const unit = oneOf(METRIC_UNITS, r.metric_unit);
+  return {
+    ...createdSeed(r.code, { domain, title: r.title, description: r.description, priority: oneOf(PRIORITIES, r.priority) ?? "medium", progressMethod: method, metricUnit: unit, targetValue: null, baselineValue: null, targetDate: null, budgetUsd: null }),
+    sensitivity: oneOf(SENSITIVITIES, r.sensitivity) ?? domainSensitivity(domain),
+  };
+}
+
 const num = (v: string | number | null): number | null => {
   if (v === null) return null;
   const n = Number(v);
@@ -214,13 +347,16 @@ const num = (v: string | number | null): number | null => {
 };
 
 /**
- * The drafts with what the database says laid over them. A row that doesn't look right is ignored,
- * so a bad row can't make a draft look confirmed. Archived goals drop out of the list.
+ * The drafts with what the database says laid over them, then the objectives Khaneil created in
+ * Compass. A row that doesn't look right is ignored, so a bad row can't make a draft look confirmed.
+ * Archived goals drop out of the list.
  */
 export function withStoredGoals(seeds: readonly StrategySeed[], rows: readonly StoredGoalRow[]): StrategySeed[] {
   const byCode = new Map(rows.filter((r) => CODE.test(r.code) && isUuid(r.id) && (STRATEGY_GOAL_STATUSES as readonly string[]).includes(r.status)).map((r) => [r.code, r]));
   const out: StrategySeed[] = [];
-  for (const s of seeds) {
+  const known = new Set(seeds.map((s) => s.code));
+  const created = [...byCode.values()].filter((r) => !known.has(r.code)).map(seedFromRow).filter((s): s is StrategySeed => s !== null).sort((a, b) => a.code.localeCompare(b.code));
+  for (const s of [...seeds, ...created]) {
     const r = byCode.get(s.code);
     if (!r) {
       out.push(s);
@@ -257,7 +393,7 @@ export function measurementsOf(rows: readonly StoredMeasurementRow[]): GoalMeasu
   return out;
 }
 
-/** The goal codes Khaneil can store through these routes: the Life Strategy drafts. */
+/** The drafts Khaneil can confirm through these routes. Created objectives are looked up in the database instead (server/data/strategy.ts). */
 export const strategySeed = (code: string): StrategySeed | undefined => (/^LS[VD]?-\d{3}$/.test(code) ? seedByCode(code) : undefined);
 
 /** Suggestions for a task's objective field: each annual objective as "LS-004 · title". */

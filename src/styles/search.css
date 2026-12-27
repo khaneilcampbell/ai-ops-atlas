@@ -1,0 +1,8 @@
+/* Header search results, grouped by kind (ATLAS-UX-004B, design A picked 2026-12-24):
+   Goals, Missions, Tasks, Library, then agents and places. */
+.search-pop { position: absolute; top: 44px; left: 0; z-index: 20; padding: var(--space-3); min-width: max(100%, 520px); max-height: min(70vh, 620px); overflow-y: auto; }
+.search-group + .search-group { margin-top: var(--space-2); }
+.search-group-head { padding: var(--space-4) var(--space-4) var(--space-2); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+.search-pop .list-row.first { background: var(--sage-100); }
+.search-phone .search-pop { left: 0; right: 0; min-width: 0; max-height: 70vh; }
+.search-pop .list-row .title { color: var(--ink); }

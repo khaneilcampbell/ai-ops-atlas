@@ -22,6 +22,8 @@ const PATHS: Record<string, string> = {
   check: "M20 6 9 17l-5-5",
   pause: "M6 4h4v16H6zM14 4h4v16h-4z",
   circle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  // The tutorial: a question mark in a circle.
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.3-2.5 3.8M12 17h.01",
   key: "M2.6 18.4 2 22h4v-2h2v-2h2l1.4-1.4a6.5 6.5 0 1 0-4-4zM16.5 7.5h.01",
   compass: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.4-6.4 2.1 2.1-6.4z",
   labels: "M4 7V4h16v3M9 20h6M12 4v16",
@@ -50,6 +52,8 @@ const PATHS: Record<string, string> = {
   people: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.1a4 4 0 0 1 0 7.8M22 21v-1a6 6 0 0 0-4-5.6",
   // Crosshair: locate on the map.
   // Projects directory: stacked layers, a collection of projects.
+  // An open book: the Library (ATLAS-UX-004B).
+  book: "M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13",
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5",
   locate: "M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3M12 19v3M2 12h3M19 12h3M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
   // Media controls: a music note, transport controls, shuffle, repeat, volume and a favorite heart.

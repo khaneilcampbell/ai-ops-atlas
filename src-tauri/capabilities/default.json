@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core APIs, opening https links in the default browser and mailto reply drafts in the mail app, installing app updates, and system notifications for agent alerts.",
+  "description": "Main window: core APIs, opening https links in the default browser and mailto reply drafts in the mail app, installing app updates (then quitting, so Atlas stays closed until reopened by hand), and system notifications for agent alerts.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -11,6 +11,7 @@
     },
     "updater:default",
     "process:allow-restart",
+    "process:allow-exit",
     "notification:default"
   ]
 }

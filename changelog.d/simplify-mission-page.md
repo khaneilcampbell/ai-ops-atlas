@@ -1,0 +1,1 @@
+- 2026-12-22 · Mission Control holds only mission work now. Website management, production health, failing workflows and operations moved to a new Intel → Production tab, the numbers moved to Intel → Activity, and client inquiries to Business → Leads & customers (#813)

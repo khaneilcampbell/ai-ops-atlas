@@ -12,10 +12,10 @@
 .yacht-cruise svg{display:block;width:100%;height:auto;background:#123048;border-radius:10px}
 .yacht-cruise .land{fill:#5d7a5a}.yacht-cruise .pontoon{stroke:#c9a46e;stroke-width:3;stroke-linecap:round}
 .yacht-cruise .course{fill:none;stroke:#cfe3ee;stroke-width:1.6;stroke-dasharray:4 3;stroke-linejoin:round}
-.yacht-cruise .yacht{fill:#ffffff;stroke:#1d3446;stroke-width:1}
+.yacht-cruise .yacht{fill:var(--white);stroke:#1d3446;stroke-width:1}
 .yacht-cruise p{margin:8px 0 2px}.yacht-cruise span{display:block;font-size:10px;color:#a9b9c2}
 /* Room and deck names on board: small, quiet tags on the far side that never take a click (the gold jet's rule). */
-.ride-room-tag.yacht{display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(14,24,33,.55);border:1px solid rgba(190,214,228,.35);color:#eef4f7;font:600 9px/1.3 system-ui;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;opacity:.82;pointer-events:none;user-select:none}
+.ride-room-tag.yacht{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:rgba(14,24,33,.55);border:1px solid rgba(190,214,228,.35);color:#eef4f7;font:600 9px/1.3 system-ui;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;opacity:.82;pointer-events:none;user-select:none}
 .yacht-riding .map-intro,.yacht-riding .map-controls,.yacht-riding .m3-labels,.yacht-riding .m3-plaque,.yacht-riding .m3-pill{visibility:hidden!important}
 @media(max-width:650px){
  .yacht-cruise{bottom:96px;right:10px;left:10px;width:auto;padding:8px 10px}.yacht-cruise svg{max-height:84px}.yacht-cruise span{display:none}.yacht-cruise p{margin:4px 0 0}

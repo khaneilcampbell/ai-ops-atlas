@@ -8,7 +8,8 @@ import { load, save } from "../../lib/storage";
 // Grouped by the production line (design A, Dec 17): goals and decisions, missions and approvals,
 // agents, system health, numbers. "goals" is new; the other ids kept their names, so a group left
 // open before stays open.
-export const OVERVIEW_FOLDS = ["goals", "work", "agents", "health", "numbers"] as const;
+// System health and Numbers moved to Intel → Production and Intel → Activity (2026-12-22).
+export const OVERVIEW_FOLDS = ["goals", "work", "agents"] as const;
 export type OverviewFold = (typeof OVERVIEW_FOLDS)[number];
 
 const KEY = "overviewOpen";
@@ -78,13 +79,18 @@ export function useMissionFocus(): string | null {
 /** Opens a group, then scrolls to an element inside it once it has mounted. */
 export function revealIn(id: OverviewFold, elementId: string) {
   setFoldOpen(id, true);
+  scrollWhenMounted(elementId);
+}
+
+/** Scrolls to an element once it has mounted, for a link that also switches page (e.g. Needs you's stop → Intel → Production). */
+export function scrollWhenMounted(elementId: string) {
   let tries = 0;
   const go = () => {
     const el = document.getElementById(elementId);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       el.focus({ preventScroll: true });
-    } else if (tries++ < 20) setTimeout(go, 50);
+    } else if (tries++ < 200) setTimeout(go, 50); // up to 10 s: a link from another page waits for Mission Control to load
   };
   setTimeout(go, 0);
 }

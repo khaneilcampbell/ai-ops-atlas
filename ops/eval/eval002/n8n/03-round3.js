@@ -7,7 +7,7 @@ const LIVE = r1[0].body.live;
 const p2 = $('Round 2: economics and peer reviews').all().map((i) => i.json);
 const res = $input.all().map((i) => i.json);
 const got = {};
-const r1res = $('Gateway infer round 1').all().map((i) => i.json);
+const r1res = $('Results round 1').all().map((i) => i.json);
 r1.forEach((p, n) => { got[p.key] = { answer: r1res[n]?.body }; });
 p2.forEach((p, n) => { got[p.key] = { answer: res[n]?.body }; });
 // A dry run passes dry_run answers through, so every round's checks run without calling Google.

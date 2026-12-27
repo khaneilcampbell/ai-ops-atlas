@@ -1,0 +1,1 @@
+- 2026-12-21 · New gold Needs you button in the top bar (a Needs you tab on iPhone): every approval, decision and finished result waiting for you, in one list. Safe items approve right there; anything that would leave Atlas opens first so you read it (#798)

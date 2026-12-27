@@ -262,6 +262,10 @@
     {
       "id": "intelligence.gemini_free",
       "name": "Gemini free-tier reasoning"
+    },
+    {
+      "id": "web.extract",
+      "name": "Extract a public web page"
     }
   ],
   "limits": [

@@ -5,7 +5,7 @@ import { CATEGORY_LABEL, PHASE_LABEL, type EngineeringOverview, type ExecutionVi
 import { formatDateTime } from "../../lib/timezone";
 import "../../styles/executive.css";
 
-// Mission Control > Engineering Operations. The Engineering Division's records from the Atlas
+// Intel → Production > Engineering Operations. The Engineering Division's records from the Atlas
 // database (incidents, executions, QA reports, pull requests, model spend). Read only: repairs start
 // from CI failures, approvals go through the Executive panel above, and nothing here merges.
 

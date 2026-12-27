@@ -42,7 +42,7 @@ async function open(browser: Browser, baseURL: string, storage: Record<string, u
         };
       }
     }
-  }, { mapMode: "3d", mapTraffic: true, ...storage });
+  }, { mapMode: "3d", mapTraffic: true, settings: { startOn: "map" }, ...storage });
   await page.route("https://api.github.com/**", async (route) => {
     const u = new URL(route.request().url());
     const body = answer(u.pathname + u.search);

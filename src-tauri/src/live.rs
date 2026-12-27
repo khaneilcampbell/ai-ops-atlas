@@ -398,11 +398,15 @@ pub fn app_read_path(kind: &str) -> Option<String> {
         return safe_query(query, keys).then(|| format!("{APP_READ_PATH}/{base}?{query}"));
     }
     match kind {
-        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
-        | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
+        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/learning"
+        | "memory/ask" | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
         | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
+        // The workforce scorecard (read only): the same derived record the web page reads.
+        "missions/accountability/workforce" => Some(format!("{APP_READ_PATH}/{kind}")),
+        // The daily executive brief (read only), for Today's briefing (ATLAS-UX-005A).
+        "missions/brief" => Some(format!("{APP_READ_PATH}/{kind}")),
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
         _ => {
             if let Some(agent) = kind.strip_prefix("memory/agents/") {
@@ -413,6 +417,10 @@ pub fn app_read_path(kind: &str) -> Option<String> {
                 return is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/decisions/{id}"));
             }
             let id = kind.strip_prefix("missions/")?;
+            // One mission's receipt (read only): the same derived record the web page reads.
+            if let Some(id) = id.strip_suffix("/receipt") {
+                return is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}/receipt"));
+            }
             is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
         }
     }
@@ -489,6 +497,8 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
     let confirm = match parts.as_slice() {
         ["missions"] => true,
         ["missions", "tick"] => false,
+        // Ask Atlas's Claude reading of a request: plans, sends and changes nothing (spend is capped by the gateway).
+        ["missions", "understand"] => false,
         ["missions", id, "advance"] if is_uuid(id) => false,
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
@@ -503,6 +513,8 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
             true
         }
         ["strategy", "decisions"] => true,
+        // A new Compass objective; the site gives it the next code and names no agent as its owner.
+        ["strategy", "objectives"] => true,
         ["strategy", "decisions", id, "outcome"] if is_uuid(id) => true,
         ["objectives", code, "activate"] if is_goal_code(code) => true,
         ["ops", "control" | "autonomy"] => true,
@@ -948,6 +960,8 @@ mod tests {
         let ok = |p: &str| app_action_path(p).map(|(_, c)| c);
         assert_eq!(ok("missions"), Some(true));
         assert_eq!(ok("missions/tick"), Some(false));
+        assert_eq!(ok("missions/understand"), Some(false));
+        assert_eq!(ok("missions/understand/x"), None);
         assert_eq!(ok(&format!("missions/{ID}/start")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/cancel")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/advance")), Some(false));
@@ -970,6 +984,7 @@ mod tests {
             "strategy/LS-001/measurements".to_string(),
             "objectives/BJR-003/activate".to_string(),
             "strategy/decisions".to_string(),
+            "strategy/objectives".to_string(),
             format!("strategy/decisions/{ID}/outcome"),
             "ops/control".to_string(),
             "ops/autonomy".to_string(),
@@ -1029,6 +1044,8 @@ mod tests {
             "strategy/LS-001/delete",
             "strategy/decisions/x/outcome",
             "strategy/LS-001/registry",
+            "strategy/objectives/LS-012",
+            "strategy/objectives/delete",
             "objectives/BJR-003",
             "objectives/BJR-003/archive",
             "ops/other",
@@ -1049,6 +1066,25 @@ mod tests {
             Some(format!("/api/hooks/app/missions/{ID}").as_str())
         );
         assert_eq!(app_read_path("missions/nope"), None);
+        assert_eq!(
+            app_read_path(&format!("missions/{ID}/receipt")).as_deref(),
+            Some(format!("/api/hooks/app/missions/{ID}/receipt").as_str())
+        );
+        assert_eq!(app_read_path("missions/nope/receipt"), None);
+        assert_eq!(
+            app_read_path("missions/accountability/workforce").as_deref(),
+            Some("/api/hooks/app/missions/accountability/workforce")
+        );
+        assert_eq!(app_read_path("missions/accountability/workforce/x"), None);
+        assert_eq!(app_read_path("missions/accountability"), None);
+        assert_eq!(
+            app_read_path("missions/brief").as_deref(),
+            Some("/api/hooks/app/missions/brief")
+        );
+        assert_eq!(app_read_path("missions/brief/x"), None);
+        assert_eq!(app_read_path("missions/brief?hours=48"), None);
+        assert_eq!(app_read_path(&format!("missions/{ID}/receipt/x")), None);
+        assert_eq!(app_read_path(&format!("missions/{ID}/events")), None);
     }
 
     #[test]
@@ -1075,6 +1111,7 @@ mod tests {
         );
         for kind in [
             "memory/center",
+            "memory/learning",
             "memory/ask",
             "revenue",
             "missions/learning",

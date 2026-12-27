@@ -71,8 +71,27 @@ export interface ClaimedJob {
   envelope: Omit<MissionEnvelope, "nonce">;
 }
 
-/** Ends claims whose lease passed without a report, then claims up to `max` queued jobs for one worker. */
-export async function claim(db: Db, workerId: string, max: number, now: number): Promise<ClaimedJob[]> {
+/**
+ * What a worker that doesn't say what it can run is given: every job kind from before ATLAS-EXEC-001 (the cloud
+ * review and the CrewAI crews). The EXEC-001 kinds go only to a worker that names them.
+ */
+export const LEGACY_WORKS: readonly string[] = [...RUNTIME_WORK].filter((w) => w !== "research.public_extract" && w !== "qa.browser_verify");
+
+/** The job kinds a worker says it can run, limited to known runtime work. Capability-aware routing. */
+export function claimableWorks(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [...LEGACY_WORKS];
+  return [...new Set(raw.filter((w): w is string => typeof w === "string" && RUNTIME_WORK.has(w)))];
+}
+
+/**
+ * The free Oracle VM (E2.1.Micro, 952 MB) holds the browser container beside the crew worker only if they never
+ * run together (ATLAS-EXEC-001, Dec 22). So a browser job is handed out only while no other job is running, and
+ * no other job while a browser job is. Every worker claims through here, so the rule holds across containers.
+ */
+export const EXCLUSIVE_WORK = "qa.browser_verify";
+
+/** Ends claims whose lease passed without a report, then claims up to `max` queued jobs this worker can run. */
+export async function claim(db: Db, workerId: string, max: number, now: number, works: readonly string[] = LEGACY_WORKS): Promise<ClaimedJob[]> {
   const at = new Date(now).toISOString();
   await db.query(
     "UPDATE atlas.runtime_jobs SET state = 'expired', finished_at = $1, error = 'No report before the claim ran out.', envelope = envelope - 'nonce' WHERE state = 'claimed' AND lease_until < $1",
@@ -82,15 +101,20 @@ export async function claim(db: Db, workerId: string, max: number, now: number):
     "UPDATE atlas.runtime_jobs SET state = 'expired', finished_at = $1, error = 'Not claimed before the task deadline.', envelope = envelope - 'nonce' WHERE state = 'queued' AND deadline < $1",
     [at],
   );
-  const n = Math.max(0, Math.min(MAX_CLAIM, Math.floor(max)));
-  if (!n) return [];
+  // One at a time for a worker that runs browser jobs, so a single claim can't take a browser job and another together.
+  const n = Math.max(0, Math.min(works.includes(EXCLUSIVE_WORK) ? 1 : MAX_CLAIM, Math.floor(max)));
+  if (!n || !works.length) return [];
   const rows = await db.query<{ id: string; work: string; agent_id: string; lease_until: string | Date; envelope: unknown }>(
     `UPDATE atlas.runtime_jobs j
         SET state = 'claimed', worker_id = $1, claims = j.claims + 1, claimed_at = $2,
             lease_until = LEAST(j.deadline, $2::timestamptz + make_interval(secs => $3))
-      WHERE j.id IN (SELECT id FROM atlas.runtime_jobs WHERE state = 'queued' ORDER BY created_at LIMIT $4 FOR UPDATE SKIP LOCKED)
+      WHERE j.id IN (
+        SELECT q.id FROM atlas.runtime_jobs q
+         WHERE q.state = 'queued' AND q.work IN (SELECT jsonb_array_elements_text($5::jsonb))
+           AND NOT EXISTS (SELECT 1 FROM atlas.runtime_jobs c WHERE c.state = 'claimed' AND c.lease_until >= $2::timestamptz AND (c.work = $6 OR q.work = $6))
+         ORDER BY q.created_at LIMIT $4 FOR UPDATE SKIP LOCKED)
   RETURNING j.id, j.work, j.agent_id, j.lease_until, j.envelope`,
-    [workerId, at, CLAIM_LEASE_MS / 1000, n],
+    [workerId, at, CLAIM_LEASE_MS / 1000, n, JSON.stringify(works), EXCLUSIVE_WORK],
   );
   return rows.map((r) => {
     const env = (typeof r.envelope === "string" ? JSON.parse(r.envelope) : r.envelope) as MissionEnvelope;
@@ -160,7 +184,20 @@ export async function heartbeat(
        concurrency = excluded.concurrency, last_heartbeat_at = excluded.last_heartbeat_at`,
     [w.workerId, w.version, w.state, JSON.stringify(w.metrics), w.concurrency, new Date(now).toISOString()],
   );
+  // 0026: every heartbeat is also kept for 8 days, for the Intel → Cloud tab's 24-hour chart and Oracle's
+  // 7-day idle test. Older rows go in the same statement. Until 0026 is applied the table doesn't exist:
+  // the heartbeat above still counts, and the tab says the history isn't kept yet.
+  await db
+    .query(
+      `WITH gone AS (DELETE FROM atlas.runtime_heartbeats WHERE at < $3)
+       INSERT INTO atlas.runtime_heartbeats (worker_id, at, metrics) VALUES ($1, $2, $4::jsonb) ON CONFLICT DO NOTHING`,
+      [w.workerId, new Date(now).toISOString(), new Date(now - HISTORY_KEEP_MS).toISOString(), JSON.stringify(w.metrics)],
+    )
+    .catch(() => undefined);
 }
+
+/** How long heartbeat history is kept (atlas.runtime_heartbeats): 7 days for Oracle's idle test, plus one. */
+export const HISTORY_KEEP_MS = 8 * 86_400_000;
 
 // ---- What Atlas shows ---------------------------------------------------------------------------
 

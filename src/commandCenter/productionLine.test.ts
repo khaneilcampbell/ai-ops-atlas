@@ -1,3 +1,4 @@
+import { missionLine } from "../strategy/goalCard";
 import { describe, expect, it } from "vitest";
 import { buildProductionLine, missionsSummary, runningMission, watchouts, type LineInputs } from "./productionLine";
 import type { MissionTaskView, MissionView } from "../missions/types";
@@ -71,7 +72,7 @@ describe("production line", () => {
   it("says a stage can't be read instead of showing zero", () => {
     const l = buildProductionLine(inputs({ missions: { ok: false, why: "Only on the web page" }, goals: { ok: false, why: "Only on the web page" } }));
     expect(l.stages.every((s) => s.count === null)).toBe(true);
-    expect(l.stages[0].note).toContain("Can't be read here");
+    expect(l.stages[0].note).toContain("not reached");
     expect(l.missing).toEqual(["Goals: Only on the web page", "Missions: Only on the web page"]);
     expect(l.running).toEqual([]);
   });
@@ -84,6 +85,16 @@ describe("production line", () => {
     expect(stage(l, "approve")).toMatchObject({ count: 3, live: true, note: "waiting on you · 1 from Compass" });
   });
 
+  it("counts an approval row behind a plan, a step or a decision once, on its owner", () => {
+    const m = atlas008();
+    m.tasks[9] = task({ key: "gate", title: "Pick a product", kind: "approval_gate", state: "awaiting_approval", maxCostUsd: 0, approvalId: "ap-step" });
+    const plan = { ...atlas008(), id: "m3", code: "ATLAS-009", state: "AWAITING_APPROVAL", approvalId: "ap-plan", tasks: [] } as MissionView;
+    const decisions = ok([{ id: "d1", state: "awaiting_approval", approvalId: "ap-dec" } as never]);
+    const approvals = ok(["ap-step", "ap-plan", "ap-dec", "ap-own"].map((id) => ({ id }) as never));
+    const l = buildProductionLine(inputs({ missions: ok([m, plan]), decisions, approvals }));
+    expect(stage(l, "approve")).toMatchObject({ count: 4, note: "waiting on you · 1 decision · 1 from Compass" });
+  });
+
   it("counts decisions awaiting approval and re-run proposals, as Today's Needs you does", () => {
     const decisions = ok([{ id: "d1", state: "awaiting_approval" } as never, { id: "d2", state: "draft" } as never]);
     const l = buildProductionLine(inputs({ decisions, reruns: 2 }));
@@ -93,7 +104,7 @@ describe("production line", () => {
 
   it("says when approvals or decisions can't be read instead of counting them as none", () => {
     const l = buildProductionLine(inputs({ approvals: { ok: false, why: "off" }, decisions: { ok: false, why: "off" } }));
-    expect(stage(l, "approve").note).toBe("waiting on you · Compass approvals and decisions can't be read here");
+    expect(stage(l, "approve").note).toBe("waiting on you · Compass approvals and decisions not reached");
   });
 });
 
@@ -107,6 +118,8 @@ describe("running mission", () => {
     expect(r.projected).toBeCloseTo(2.14, 2);
     // No approval gate left, so the next time Khaneil is needed is accepting the result.
     expect(r.nextForYou).toEqual({ title: "Accept the finished mission in Review", stepsAway: 4 });
+    // The card reads the same truth word as the Missions rows (UX-003).
+    expect(missionLine(r.card)).toMatchObject({ word: "Running", code: r.code });
   });
 
   it("points at the next approval gate when there is one", () => {

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { buildScenario, DEFAULT_ASSUMPTIONS, scenarioMarkdown, type Assumptions, type Basis, type Figure, type ScenarioInput, type StrategyResult } from "../../intelligenceCore/scenarios";
 import { formatDateTime } from "../../lib/timezone";
 import { canRunMissions, createMission, type MissionsState } from "../../missions/client";
+import { STANDALONE_REASON } from "../../strategy/goalLink";
 import { DELIVERABLES } from "../../missions/templates";
 import { EXECUTIVE_OWNER, MISSION_LIMITS } from "../../missions/types";
 import { markdownPdf, savePdf } from "../../reports/pdf";
@@ -74,7 +75,7 @@ export function ScenarioConsole({ missions }: { missions: MissionsState }) {
   const toMission = async () => {
     if (!s) return;
     setBusy(true);
-    const r = await createMission({ objective: s.objective, mode: "dry_run", budgetUsd: Math.min(MISSION_LIMITS.maxMissionBudgetUsd, budgetUsd) });
+    const r = await createMission({ objective: s.objective, mode: "dry_run", budgetUsd: Math.min(MISSION_LIMITS.maxMissionBudgetUsd, budgetUsd), noGoalReason: STANDALONE_REASON.scenario });
     setNote(r.ok ? "Created as a dry-run mission. Nothing runs until you approve its plan in the Task Center." : r.message);
     setBusy(false);
   };

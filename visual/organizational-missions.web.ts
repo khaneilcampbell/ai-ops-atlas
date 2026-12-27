@@ -42,11 +42,11 @@ async function engineData() {
     adapter: { configured: true, dispatch: async () => ({ state: "accepted" as const }) } as unknown as Deps["adapter"],
   };
   const approve = () => db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
-  const dry = await createMission(d, { objective: "Research, design, validate and prepare to launch one Benjaire AI product.", template: "ATLAS-001" }, OWNER);
+  const dry = await createMission(d, { objective: "Research, design, validate and prepare to launch one Benjaire AI product.", template: "ATLAS-001", noGoalReason: "it is a sample mission for this check." }, OWNER);
   await approve();
   await advance(d, dry.id);
   await startMission(d, dry.id, OWNER);
-  await createMission(d, { title: "Competitor research", objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+  await createMission(d, { title: "Competitor research", objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1, noGoalReason: "it is a sample mission for this check." }, OWNER);
   const names = new Map(roster.map((a) => [a.id, a.name]));
   const o = await overview(d, names);
   const details: Record<string, unknown> = {};
@@ -138,6 +138,27 @@ for (const width of [1512, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await form.screenshot({ path: join(OUT, `form-cloud-${width}.png`) });
     await cloud.click();
+    // The two CrewAI crews on the Oracle worker (Khaneil, 2026-12-21): Leila's six specialists, Andre + Connor.
+    for (const [name, step, file] of [
+      ["Operation Product Intelligence", "Leila's six specialists research a product niche", "form-product-intel"],
+      ["Operation Crew Health", "Andre with Connor", "form-crew-health"],
+    ] as const) {
+      const chip = form.getByRole("button", { name });
+      await chip.click();
+      await expect(form).toContainText("no decisions after you start it");
+      await expect(form).toContainText(step);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await form.screenshot({ path: join(OUT, `${file}-${width}.png`) });
+      await chip.click();
+    }
+    // Samuel's repository health report (ENG-REPO-001, Khaneil's card 2026-12-21), also on the Oracle worker.
+    const repo = form.getByRole("button", { name: "Repository health report" });
+    await repo.click();
+    await expect(form).toContainText("2 departments · 3 steps · no decisions after you start it");
+    await expect(form).toContainText("Samuel reports on the repository's health from GitHub facts");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await form.screenshot({ path: join(OUT, `form-repo-${width}.png`) });
+    await repo.click();
     // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
     const plan = form.getByRole("button", { name: "Plan mission" });
     await expect(form).toContainText("Goal it serves");

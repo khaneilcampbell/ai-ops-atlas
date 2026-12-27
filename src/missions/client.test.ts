@@ -12,6 +12,8 @@ import {
   summariseMissions,
   fetchMissionLearning,
   fetchMission,
+  fetchMissionReceipt,
+  fetchWorkforceScorecard,
   missionReason,
   postForTest,
 } from "./client";
@@ -89,10 +91,12 @@ describe("Missions panel", () => {
     // Research is Product & Growth's and customer requirements Business Operations' (teams decide, 2026-12-11);
     // Marcus's read-only finance review is Financial Intelligence's (2026-12-17). The OPS-001 IT Ops steps
     // (2026-12-18) are Security & Infrastructure's, AI Engineering's and Command Center's, on synthetic data only.
+    // Priya's read-only browser check on the cloud worker is Security & Infrastructure's too (ATLAS-EXEC-001, 2026-12-18).
     for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
     // Those three departments are live only for the synthetic incident, nothing that touches real systems, plus
-    // Samuel's read-only repository health report on the cloud worker (Khaneil's card 2026-12-21; it changes nothing).
-    const readOnlyLive = new Set(["engineering.repo_health"]);
+    // Samuel's read-only repository health report on the cloud worker (Khaneil's card 2026-12-21; it changes nothing)
+    // and Priya's read-only public site check (qa.browser_verify, ATLAS-EXEC-001).
+    const readOnlyLive = new Set(["engineering.repo_health", "qa.browser_verify"]);
     for (const w of LIVE_WORK) if (!readOnlyLive.has(w) && ["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
   });
 
@@ -243,14 +247,51 @@ describe("Missions panel", () => {
     expect((await fetchMissionLearning(never, false, true, async () => null)).state).toBe("off");
   });
 
+  it("reads the workforce scorecard in the Mac app first, and on the hosted page, and refuses another shape", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const report = { method: "atlas-auto002@2", note: "n", limitations: [], metrics: { liveMissionsFinished: 0 }, agents: [] };
+    const asked: unknown[] = [];
+    expect(await fetchWorkforceScorecard(never, true, async (c, a) => (asked.push([c, a]), report))).toEqual({ state: "ready", value: report });
+    expect(asked).toEqual([["live_owner_read", { kind: "missions/accountability/workforce" }]]);
+    expect((await fetchWorkforceScorecard(never, true, async () => ({ ...report, method: "atlas-auto002@1" }))).state).toBe("error");
+    expect((await fetchWorkforceScorecard(never, true, async () => null)).state).toBe("error");
+    let url = "";
+    const web = (async (u: string) => ((url = u), new Response(JSON.stringify(report), { status: 200 }))) as unknown as typeof fetch;
+    expect(await fetchWorkforceScorecard(web, false)).toEqual({ state: "ready", value: report });
+    expect(url).toBe("/api/missions/accountability/workforce");
+    const denied = (async () => new Response(JSON.stringify({ message: "Sign in." }), { status: 403 })) as unknown as typeof fetch;
+    expect(await fetchWorkforceScorecard(denied, false)).toEqual({ state: "error", message: "Sign in." });
+  });
+
+  it("reads a mission receipt in the Mac app first, and on the hosted page, and refuses an answer that isn't one", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    const receipt = { version: 1, outcome: "unverified", reasons: ["Waiting for Khaneil to accept the result."], actions: [] };
+    const asked: unknown[] = [];
+    expect(await fetchMissionReceipt(id, never, true, async (c, a) => (asked.push([c, a]), receipt))).toEqual({ state: "ready", value: receipt });
+    expect(asked).toEqual([["live_owner_read", { kind: `missions/${id}/receipt` }]]);
+    expect((await fetchMissionReceipt(id, never, true, async () => ({ version: 2, outcome: "successful", reasons: [], actions: [] }))).state).toBe("error");
+    expect((await fetchMissionReceipt(id, never, true, async () => null)).state).toBe("error");
+    let url = "";
+    const web = (async (u: string) => ((url = u), new Response(JSON.stringify(receipt), { status: 200 }))) as unknown as typeof fetch;
+    expect(await fetchMissionReceipt(id, web, false)).toEqual({ state: "ready", value: receipt });
+    expect(url).toBe(`/api/missions/${id}/receipt`);
+    const gone = (async () => new Response(JSON.stringify({ message: "No such mission." }), { status: 404 })) as unknown as typeof fetch;
+    expect(await fetchMissionReceipt(id, gone, false)).toEqual({ state: "error", message: "No such mission." });
+  });
+
   it("sends only the fields the engine reads when planning a mission", async () => {
     let sent: { url: string; body: unknown } | null = null;
     const f = (async (url: string, init: RequestInit) => {
       sent = { url, body: JSON.parse(String(init.body)) };
       return new Response(JSON.stringify({ message: "Live missions are switched off" }), { status: 400 });
     }) as unknown as typeof fetch;
-    const r = await createMission({ objective: "Research competitors for X", mode: "live", budgetUsd: 1 }, f);
-    expect(sent).toEqual({ url: "/api/missions/missions", body: { objective: "Research competitors for X", mode: "live", budgetUsd: 1 } });
+    const r = await createMission({ objective: "Research competitors for X", mode: "live", budgetUsd: 1, goalCode: "LS-003" }, f);
+    expect(sent).toEqual({ url: "/api/missions/missions", body: { objective: "Research competitors for X", mode: "live", budgetUsd: 1, goalCode: "LS-003" } });
     expect(r).toEqual({ ok: false, message: "Live missions are switched off" });
   });
 });

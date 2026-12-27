@@ -19,7 +19,7 @@ for (const width of [1512, 390])
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     const close = page.getByRole("button", { name: "Close details" }); // phones show details as a sheet
     if (await close.isVisible()) await close.click();
-    await page.getByRole("button", { name: /^Needs you/ }).click();
+    await page.locator(".roster-chip", { hasText: /^Needs you/ }).click(); // the header has its own Needs you button since #798
     if (width > 600) await page.getByRole("button", { name: /^Health/ }).click(); // phones hide the header row
     await settle(page, 1);
     await page.screenshot({ path: `${out}/needs-${width}.png` });
