@@ -10,18 +10,18 @@ import { buildingStates } from "../views/office/activity";
 import { runtimeFor } from "../views/office/model";
 import { mergeAgentRuns, toAgentRun, type AgentRun, type LiveEvent } from "./apply";
 
-// One real source end to end: the Data Intelligence Center's dataset-census agent posts run results to
+// One real source end to end: Benjaire Flow's missed-run check (benjaire-flow-missed-runs) posts run results to
 // /api/hooks/agents, the feed turns them into agent runs, and the desk, module and map building
 // read the same state from them. Local evidence only; production is checked against the live D1.
 const dir = join(__dirname, "../../catalog");
 const { catalog } = buildCatalog(Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => [f, readFileSync(join(dir, f), "utf8")])));
-const agent = catalog.agents.find((a) => a.id === "dataset-census")!;
+const agent = catalog.agents.find((a) => a.id === "benjaire-flow-missed-runs")!;
 const T0 = Date.parse("2026-11-17T09:00:00Z");
 const MIN = 60_000;
 
 const event = (id: number, at: number, status: string): LiveEvent => ({
-  id, at: new Date(at).toISOString(), source: "agent", kind: "agent_run", repo: "khaneilcampbell/ai-ops-atlas",
-  body: { project: "ai-ops-atlas", agents: ["dataset-census"], phase: "dataset-census", status, detail: "" },
+  id, at: new Date(at).toISOString(), source: "agent", kind: "agent_run", repo: "khaneilcampbell/benjaire.com",
+  body: { project: "benjaire-com", agents: ["benjaire-flow-missed-runs"], phase: "benjaire-flow-missed-runs", status, detail: "" },
 });
 const feed = (runs: AgentRun[] | null, events: LiveEvent[]) => mergeAgentRuns(runs ?? [], events.map(toAgentRun).filter((r): r is AgentRun => !!r));
 
@@ -32,10 +32,10 @@ function at(runs: AgentRun[] | null, now: number) {
   return { runtime, watch, building: buildingStates([agent], new Map([[agent.id, runtime]])).get(`agent:${agent.id}`) ?? "idle" };
 }
 
-describe("live telemetry path (dataset-census)", () => {
+describe("live telemetry path (benjaire-flow-missed-runs)", () => {
   it("is declared on the live feed with a report window", () => {
     expect(agent.observe?.agentFeed).toBe(true);
-    expect(agent.alerts?.reportWithinMs).toBe(7 * 60 * MIN);
+    expect(agent.alerts?.reportWithinMs).toBe(26 * 60 * MIN);
   });
 
   it("shows Not connected with a next step before the feed answers", () => {
@@ -59,7 +59,7 @@ describe("live telemetry path (dataset-census)", () => {
 
   it("expires old evidence: a success past the report window is Stale everywhere and unlit", () => {
     const runs = feed(null, [event(1, T0, "ok")]);
-    const s = at(runs, T0 + 7 * 60 * MIN + MIN);
+    const s = at(runs, T0 + 26 * 60 * MIN + MIN);
     expect([s.runtime.state, s.watch.state, s.building]).toEqual(["stale", "silent", "idle"]);
   });
 

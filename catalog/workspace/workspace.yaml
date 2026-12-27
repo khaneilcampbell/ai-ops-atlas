@@ -79,7 +79,7 @@ landmarks:
     map_name: Aldren Insights
     module: data-intelligence-center
     project: ai-ops-atlas
-    agents: [dataset-census, atlas-data-inventory, agent-self-reports]
+    agents: [dataset-census, atlas-data-inventory, agent-self-reports]   # dataset-census retired 2026-12-27; keeps its seat, no longer listed or watched
   # Nov 25 (Khaneil: "move AI Engineering & Research Center all files data repos modules agents to the new Atlas AI
   # Engineering Center building"): the Development & Repository Hub module, the github-profile project's repository
   # work and its agents, who now work at desks inside it (Engineering Studios and Secure Compute Lab).

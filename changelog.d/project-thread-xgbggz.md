@@ -1,0 +1,1 @@
+- 2026-12-27 · Removed the Atlas · Data Freshness Count automation and its "is silent" alert; it no longer runs every 3 hours (#858)
