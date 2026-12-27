@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ROCKSTAR_TERMS } from "./initiative";
 import { duplicateListings, listingIdempotencyKey, publishBlockers, validateListingPackage, type ListingPackage } from "./listingPackage";
-import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as TL } from "./listingPackage.fixture";
+import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as PUBLISHED } from "./listingPackage.fixture";
+
+// Tower Lights as its draft stood before Khaneil published it (2026-12-27), so draft rules stay tested.
+const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null } };
+
 
 const edit = (patch: Partial<ListingPackage>): ListingPackage => ({ ...TL, ...patch });
 
@@ -14,13 +18,17 @@ describe("listing package contract", () => {
 
   it("says exactly what still blocks publishing Tower Lights", () => {
     expect(publishBlockers(TL)).toEqual([
-      "Buyer files not attached to the listing: AD-MD-001.zip",
       "No listing photo confirmed attached",
       "No unedited photo taken by the seller",
       "Creator classification not chosen in the listing editor",
       "Code RETURN15 is promised but not confirmed in the marketplace",
       "Khaneil has not approved this revision",
     ]);
+  });
+
+  it("a buyer file not on the draft blocks publishing", () => {
+    const off = edit({ files: TL.files.map((f) => (f.role === "buyer_file" ? { ...f, attachedToMarketplace: false } : f)) });
+    expect(publishBlockers(off)[0]).toBe("Buyer files not attached to the listing: AD-MD-001.zip");
   });
 
   it("clears every blocker only when each one is recorded", () => {

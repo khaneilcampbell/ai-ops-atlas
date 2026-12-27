@@ -1,0 +1,1 @@
+- 2026-12-27 · Workflow Intelligence now shows a Tower Lights listing card: the Etsy draft it reuses, anything Atlas would do (never sent), and what is left before you publish (Tower Lights is live; 3 small fixes left) (#856)

@@ -62,7 +62,7 @@ in code and tests, not by the scope.
 - Draft creation is manual today. The API supports drafts, but Atlas has no Etsy app, keystring or
   OAuth grant, and P03 needs Khaneil's approval of the account and scopes first.
 - The creator classification and the seller's own unedited photo are Khaneil's choices in the editor.
-- Which four photos are on draft 4649457509 is reported, not checked; the ZIP is not attached yet.
+- Which four photos are on draft 4649457509 is reported, not checked. The ZIP was attached by Khaneil on Dec 27.
 - Nothing is saved to the database yet; the package lives in code and tests in this step.
 
 ## Dry run (P02)
@@ -72,10 +72,22 @@ each account may list, and the Etsy fields the package lacks (taxonomy, who made
 the exact Etsy calls a draft writer would make, with `sent: false`, and sends nothing.
 - Same SKU, account and revision give the same key and the same plan.
 - An existing draft is reused: only changed fields are patched and only missing files are uploaded.
-  Tower Lights plans one call, uploading `AD-MD-001.zip` to draft 4649457509.
+  Tower Lights: the ZIP is now on draft 4649457509 (Khaneil, Dec 27), so nothing is planned; without
+  it, the plan is one call, uploading `AD-MD-001.zip`.
 - Refused, with the reason: a second marketplace listing for the SKU, a listing id that does not match,
   a listing not found in the record, a live listing, a title another product already uses, another
   brand on the shop, an unknown account, a package past the draft stage, or a package that fails
   validation. A new draft also needs the three Etsy fields recorded.
 - Images whose state is unknown are left alone until a person checks the draft.
 - `assertNeverPublishes` throws if any planned call would set `state`.
+
+## On screen (design A, Khaneil picked 2026-12-27)
+Workflow Intelligence > Run shows a Journey card under the goal: the Etsy draft it reuses, the steps
+Atlas would do (marked not sent), what is left before publishing, and folded details (checks, Etsy
+calls, files, evidence). It reads the recorded Tower Lights package and Etsy draft facts from
+`listingPackage.fixture.ts`, not Etsy, and says so on the card. Visual check:
+`visual/listing-dry-run.visual.ts`.
+
+Tower Lights went live on 2026-12-27 (https://www.etsy.com/listing/4649457509), published by Khaneil.
+The card now shows it as Live, plans nothing (Atlas never edits a live listing), and lists the fixes
+still open: confirm the photos, the seller's own photo (Khaneil chose to skip it) and RETURN15.
