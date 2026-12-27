@@ -25,11 +25,11 @@ describe("Automations live", () => {
   it("draws only today's runs, earliest automation first", () => {
     const list = entries.map((e) =>
       e.profile.id === "agent-registry-sync" ? withRuns(e, [rec("2026-11-24T18:00:00Z", "success"), rec("2026-11-23T18:00:00Z", "success")])
-      : e.profile.id === "dataset-census" ? withRuns(e, [rec("2026-11-24T06:00:00Z", "failure")]) // 1 am New York
+      : e.profile.id === "atlas-data-inventory" ? withRuns(e, [rec("2026-11-24T06:00:00Z", "failure")]) // 1 am New York
       : e,
     );
     const rows = todayRuns(list, NY, now);
-    expect(rows.map((r) => r.entry.profile.id)).toEqual(["dataset-census", "agent-registry-sync"]);
+    expect(rows.map((r) => r.entry.profile.id)).toEqual(["atlas-data-inventory", "agent-registry-sync"]);
     expect(rows[1].runs).toHaveLength(1);
     expect(rows[1].runs[0].hour).toBe(13);
     expect(todayRuns(entries, NY, now)).toEqual([]);
@@ -44,9 +44,9 @@ describe("Automations live", () => {
   });
 
   it("sorts failures, then drafts, to the top", () => {
-    const failing = { ...byId("dataset-census"), operational: "failing" as const };
+    const failing = { ...byId("atlas-data-inventory"), operational: "failing" as const };
     const sorted = sortLive([byId("agent-registry-sync"), byId("atlas-task-writer"), failing], "attention");
-    expect(sorted.map((e) => e.profile.id)).toEqual(["dataset-census", "atlas-task-writer", "agent-registry-sync"]);
+    expect(sorted.map((e) => e.profile.id)).toEqual(["atlas-data-inventory", "atlas-task-writer", "agent-registry-sync"]);
     expect(sortLive(sorted, "name")[0].profile.title <= sortLive(sorted, "name")[1].profile.title).toBe(true);
   });
 
