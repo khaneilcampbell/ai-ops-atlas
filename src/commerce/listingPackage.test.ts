@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ROCKSTAR_TERMS } from "./initiative";
 import { duplicateListings, listingIdempotencyKey, publishBlockers, validateListingPackage, type ListingPackage } from "./listingPackage";
-import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as TL } from "./listingPackage.fixture";
+import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as PUBLISHED } from "./listingPackage.fixture";
+
+// Tower Lights as its draft stood before Khaneil published it (2026-12-27), so draft rules stay tested.
+const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null } };
+
 
 const edit = (patch: Partial<ListingPackage>): ListingPackage => ({ ...TL, ...patch });
 

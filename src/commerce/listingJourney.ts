@@ -38,25 +38,29 @@ function callLabel(c: PlannedCall, pkg: ListingPackage): string {
 
 // Blockers that an Atlas call clears are already shown as that call; the rest are Khaneil's.
 const PERSON_STEP: Record<string, string> = {
-  "No listing photo confirmed attached": "Check the photos on the draft",
+  "No listing photo confirmed attached": "Check the photos on the listing",
   "No unedited photo taken by the seller": "Add your own unedited photo",
   "Creator classification not chosen in the listing editor": "Pick the creator classification in Etsy",
   "Khaneil has not approved this revision": "Approve this revision, then publish yourself",
 };
 
 export function listingJourney(pkg: ListingPackage, plan: DryRunPlan): ListingJourney {
-  const draft: JourneyAnswer =
-    plan.outcome === "refused"
+  const live = pkg.status === "published";
+  const draft: JourneyAnswer = live
+    ? { label: "On Etsy", big: "Live", why: `Listing ${pkg.listingId}, published by ${pkg.ownerApproval?.by ?? "a person"}`, tone: "good" }
+    : plan.outcome === "refused"
       ? { label: "Etsy draft", big: "Refused", why: plan.refusals[0] ?? "", tone: "bad" }
       : plan.outcome === "create_draft"
         ? { label: "Etsy draft", big: "New draft", why: "None exists for this product yet", tone: "warn" }
         : { label: "Etsy draft", big: `Reused ${plan.listingId}`, why: "No second listing is made", tone: "good" };
   const n = plan.calls.length;
-  const would: JourneyAnswer = { label: "Atlas would do", big: n === 0 ? "Nothing" : `${n} step${n === 1 ? "" : "s"}, not sent`, why: "A dry run: nothing goes to Etsy", tone: "good" };
+  const would: JourneyAnswer = live ? { label: "Atlas would do", big: "Nothing", why: "Published; Atlas never edits a live listing", tone: "good" } : { label: "Atlas would do", big: n === 0 ? "Nothing" : `${n} step${n === 1 ? "" : "s"}, not sent`, why: "A dry run: nothing goes to Etsy", tone: "good" };
   const left = plan.publishBlockers.length;
-  const before: JourneyAnswer = { label: "Before publishing", big: left === 0 ? "Ready for you" : `${left} left`, why: "You publish in Etsy, never Atlas", tone: left === 0 ? "good" : "warn" };
+  const before: JourneyAnswer = live
+    ? { label: "Still open", big: left === 0 ? "Nothing" : `${left} left`, why: "Fixes after publishing", tone: left === 0 ? "good" : "warn" }
+    : { label: "Before publishing", big: left === 0 ? "Ready for you" : `${left} left`, why: "You publish in Etsy, never Atlas", tone: left === 0 ? "good" : "warn" };
 
-  const steps: JourneyStep[] = plan.calls.map((c) => ({ label: callLabel(c, pkg), who: "Atlas, not sent" as const }));
+  const steps: JourneyStep[] = (live ? [] : plan.calls).map((c) => ({ label: callLabel(c, pkg), who: "Atlas, not sent" as const }));
   for (const b of plan.publishBlockers) {
     if (b.startsWith("Buyer files not attached") && plan.calls.some((c) => c.endpoint === "uploadListingFile")) continue;
     if (b === "No marketplace draft yet" && plan.calls.some((c) => c.endpoint === "createDraftListing")) continue;
@@ -67,7 +71,7 @@ export function listingJourney(pkg: ListingPackage, plan: DryRunPlan): ListingJo
     heading: `${pkg.brand} · ${pkg.sku} · revision ${pkg.revision}`,
     answers: [draft, would, before],
     steps,
-    calls: plan.calls,
-    refusals: plan.refusals,
+    calls: live ? [] : plan.calls,
+    refusals: live ? [] : plan.refusals,
   };
 }

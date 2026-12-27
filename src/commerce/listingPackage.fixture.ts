@@ -1,5 +1,6 @@
 // The real Tower Lights listing (SKU AD-MD-001) as a listing package. Facts and where they come from:
-// - Draft 4649457509: ChatGPT created it in the Etsy listing editor and Etsy confirmed the save
+// - Published by Khaneil on 2026-12-27 (~12:28Z) at https://www.etsy.com/listing/4649457509; he chose
+//   to skip the seller's own photo. Before that, draft 4649457509: ChatGPT created it in the Etsy listing editor and Etsy confirmed the save
 //   (Khaneil's brief, 2026-12-27). Unpublished, $4.99, 13 tags, manual renewal, four photos.
 // - Copy, tags and files: the approved Aire District kit (project files com-002/etsy/etsy-listings.json).
 // - Hashes, sizes and dimensions: computed from those files 2026-12-27.
@@ -38,29 +39,31 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
     { name: "AD-MD-001-04-ultrawide.jpg", role: "listing_image", mime: "image/jpeg", bytes: 129632, width: 1080, height: 810, sha256: "0afb60c068204ba17513ce0ebeea994c82964eb0882d1d15d8bbd5d0a62af68d", attachedToMarketplace: null },
   ],
   license: "personal_use",
-  disclosure: { aiAssisted: true, statedInDescription: true, creatorClassification: null },
+  disclosure: { aiAssisted: true, statedInDescription: true, creatorClassification: "I did · a finished product · with an AI generator" },
   promisedCodes: [{ code: "RETURN15", createdInMarketplace: null }],
   listingId: TOWER_LIGHTS_DRAFT_ID,
   revision: 1,
-  status: "owner_review",
-  ownerApproval: null,
+  status: "published",
+  ownerApproval: { by: "Khaneil", at: "2026-12-27T12:28:00Z", revision: 1 },
   evidence: [
     { kind: "marketplace_record", ref: "https://www.etsy.com/your/shops/me/listing-editor/edit/4649457509", at: "2026-12-27T11:48:00Z", by: "ChatGPT (reported by Khaneil)" },
     { kind: "screenshot", ref: "Etsy listing editor 4649457509: AD-MD-001.zip 16.43 MB under Digital files; title as above", at: "2026-12-27T12:15:45Z", by: "Khaneil" },
+    { kind: "screenshot", ref: "Etsy listing editor 4649457509: How it's made = I did, a finished product, with an AI generator", at: "2026-12-27T12:23:44Z", by: "Khaneil" },
+    { kind: "marketplace_record", ref: "https://www.etsy.com/listing/4649457509 (public page read: $4.99, active, Digital Prints, AI-assisted label, 4 photos)", at: "2026-12-27T12:30:00Z", by: "Claude" },
     { kind: "file_hash", ref: "com-002/etsy/upload/AD-MD-001.zip", at: "2026-12-27T12:20:00Z", by: "Claude" },
   ],
   failure: null,
 };
 
 /**
- * What Etsy holds for Tower Lights, as reported in Khaneil's brief on 2026-12-27 (not read from Etsy:
- * Atlas has no Etsy access). Counts only; never buyer data.
+ * What Etsy holds for Tower Lights: the public listing page read on 2026-12-27 after Khaneil published
+ * it (Atlas has no Etsy API access). Counts only; never buyer data.
  */
 export const TOWER_LIGHTS_MARKETPLACE: MarketplaceDraftRecord = {
   listingId: TOWER_LIGHTS_DRAFT_ID,
   sku: "AD-MD-001",
   accountRef: "Benjaire Etsy shop",
-  state: "draft",
+  state: "active",
   title: TOWER_LIGHTS_PACKAGE.title,
   priceCents: 499,
   tagCount: 13,

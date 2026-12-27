@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ROCKSTAR_TERMS } from "./initiative";
 import { assertNeverPublishes, planDraftWrite, type MarketplaceDraftRecord } from "./listingDryRun";
 import type { ListingPackage } from "./listingPackage";
-import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as TL } from "./listingPackage.fixture";
+import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as PUBLISHED } from "./listingPackage.fixture";
+
+// Tower Lights as its draft stood before Khaneil published it (2026-12-27), so draft rules stay tested.
+const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null } };
+
 
 const BRANDS = { "Benjaire Etsy shop": ["Aire District"] };
 const UNKNOWN_ETSY = { taxonomyId: null, whoMade: null, whenMade: null };

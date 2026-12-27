@@ -17,7 +17,7 @@ export function ListingDryRunCard() {
     <section className="card card-pad lst-card" aria-label="Listing dry run">
       <div className="eyebrow">Listing dry run · {j.heading}</div>
       <h2 className="lst-title">Tower Lights on Etsy: what's left?</h2>
-      <div className="wf-banner sim">Dry run. Nothing is sent to Etsy. Draft facts as recorded on Dec 27, not read live.</div>
+      <div className="wf-banner sim">Atlas sends nothing to Etsy. Etsy facts as recorded on Dec 27, not read live.</div>
       <div className="lst-answers">
         {j.answers.map((a) => (
           <div key={a.label} className={`lst-answer ${a.tone}`}>

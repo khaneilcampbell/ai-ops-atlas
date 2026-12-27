@@ -87,3 +87,7 @@ Atlas would do (marked not sent), what is left before publishing, and folded det
 calls, files, evidence). It reads the recorded Tower Lights package and Etsy draft facts from
 `listingPackage.fixture.ts`, not Etsy, and says so on the card. Visual check:
 `visual/listing-dry-run.visual.ts`.
+
+Tower Lights went live on 2026-12-27 (https://www.etsy.com/listing/4649457509), published by Khaneil.
+The card now shows it as Live, plans nothing (Atlas never edits a live listing), and lists the fixes
+still open: confirm the photos, the seller's own photo (Khaneil chose to skip it) and RETURN15.

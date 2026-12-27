@@ -1,19 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { planDraftWrite } from "./listingDryRun";
 import { listingJourney } from "./listingJourney";
-import { ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS, TOWER_LIGHTS_MARKETPLACE, TOWER_LIGHTS_PACKAGE as TL } from "./listingPackage.fixture";
+import type { ListingPackage } from "./listingPackage";
+import { ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS, TOWER_LIGHTS_MARKETPLACE as LIVE, TOWER_LIGHTS_PACKAGE as PUBLISHED } from "./listingPackage.fixture";
+
+// Tower Lights as its draft stood before Khaneil published it (2026-12-27).
+const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null } };
+const TOWER_LIGHTS_MARKETPLACE = { ...LIVE, state: "draft" as const };
 
 describe("listing journey card", () => {
   it("Tower Lights now: reused draft, nothing for Atlas, five left for Khaneil", () => {
     const j = listingJourney(TL, planDraftWrite(TL, [TOWER_LIGHTS_MARKETPLACE], ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS));
     expect(j.answers.map((a) => a.big)).toEqual(["Reused 4649457509", "Nothing", "5 left"]);
     expect(j.steps).toEqual([
-      { label: "Check the photos on the draft", who: "Khaneil" },
+      { label: "Check the photos on the listing", who: "Khaneil" },
       { label: "Add your own unedited photo", who: "Khaneil" },
       { label: "Pick the creator classification in Etsy", who: "Khaneil" },
       { label: "Create RETURN15 in Etsy", who: "Khaneil" },
       { label: "Approve this revision, then publish yourself", who: "Khaneil" },
     ]);
+  });
+
+  it("Tower Lights published: live, nothing for Atlas, only the leftover fixes", () => {
+    const j = listingJourney(PUBLISHED, planDraftWrite(PUBLISHED, [LIVE], ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS));
+    expect(j.answers.map((a) => a.big)).toEqual(["Live", "Nothing", "3 left"]);
+    expect(j.calls).toEqual([]);
+    expect(j.steps.map((s) => s.label)).toEqual(["Check the photos on the listing", "Add your own unedited photo", "Create RETURN15 in Etsy"]);
   });
 
   it("a missing ZIP shows as Atlas's step, not sent", () => {
