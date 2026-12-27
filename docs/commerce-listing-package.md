@@ -79,3 +79,10 @@ the exact Etsy calls a draft writer would make, with `sent: false`, and sends no
   validation. A new draft also needs the three Etsy fields recorded.
 - Images whose state is unknown are left alone until a person checks the draft.
 - `assertNeverPublishes` throws if any planned call would set `state`.
+
+## On screen (design A, Khaneil picked 2026-12-27)
+Workflow Intelligence > Run shows a Journey card under the goal: the Etsy draft it reuses, the steps
+Atlas would do (marked not sent), what is left before publishing, and folded details (checks, Etsy
+calls, files, evidence). It reads the recorded Tower Lights package and Etsy draft facts from
+`listingPackage.fixture.ts`, not Etsy, and says so on the card. Visual check:
+`visual/listing-dry-run.visual.ts`.

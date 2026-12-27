@@ -32,6 +32,7 @@ import { simRunId, simulatedOutputs } from "../../outputs/simulation";
 import { scopeOutputs } from "../../outputs/validate";
 import { OutputStudio, useStableOutputs } from "./OutputStudio";
 import { WorkflowDesigner } from "./WorkflowDesigner";
+import { ListingDryRunCard } from "./ListingDryRunCard";
 import type { HandoffRecord } from "../../execution/types";
 import "../../styles/workflows.css";
 
@@ -301,6 +302,8 @@ export function WorkflowIntelligenceView() {
           )}
         </div>
       </section>
+
+      <ListingDryRunCard />
 
       <div className="wf-main">
         <section className="card wf-canvas-card" aria-label="Execution canvas">

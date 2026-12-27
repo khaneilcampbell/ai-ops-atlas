@@ -5,8 +5,9 @@
 // - Hashes, sizes and dimensions: computed from those files 2026-12-27.
 // - The ZIP is not attached to the draft yet; the creator classification, the seller's own photo and
 //   the RETURN15 code still need Khaneil. Which four photos are on the draft was reported, not checked.
-// This is reference data for offline tests. Nothing here is sent anywhere.
+// Reference data for offline tests and the Workflow Intelligence dry-run card. Nothing here is sent anywhere.
 
+import type { AccountBrands, EtsyDraftFields, MarketplaceDraftRecord } from "./listingDryRun";
 import type { ListingPackage } from "./listingPackage";
 
 export const TOWER_LIGHTS_DRAFT_ID = "4649457509";
@@ -47,3 +48,25 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
   ],
   failure: null,
 };
+
+/**
+ * What Etsy holds for Tower Lights, as reported in Khaneil's brief on 2026-12-27 (not read from Etsy:
+ * Atlas has no Etsy access). Counts only; never buyer data.
+ */
+export const TOWER_LIGHTS_MARKETPLACE: MarketplaceDraftRecord = {
+  listingId: TOWER_LIGHTS_DRAFT_ID,
+  sku: "AD-MD-001",
+  accountRef: "Benjaire Etsy shop",
+  state: "draft",
+  title: TOWER_LIGHTS_PACKAGE.title,
+  priceCents: 499,
+  tagCount: 13,
+  imageCount: 4,
+  fileCount: 0,
+};
+
+/** Brands each seller account may list (ATLAS-BIZ-001 D1: Aire District sells on the Benjaire shop). */
+export const ACCOUNT_BRANDS: AccountBrands = { "Benjaire Etsy shop": ["Aire District"] };
+
+/** Etsy's taxonomy, who-made and when-made for Tower Lights are not recorded yet. */
+export const TOWER_LIGHTS_ETSY_FIELDS: EtsyDraftFields = { taxonomyId: null, whoMade: null, whenMade: null };

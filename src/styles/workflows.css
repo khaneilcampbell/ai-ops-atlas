@@ -198,3 +198,28 @@
 .chip.wf-run-completed { color: var(--good); border-color: var(--good); }
 .chip.wf-run-failed, .chip.wf-run-blocked { color: var(--bad); border-color: var(--bad); }
 .chip.wf-run-awaiting_approval, .chip.wf-run-waiting_on_person { color: var(--gold-deep); background: var(--gold-soft); border-color: var(--gold); }
+
+/* Listing dry run, Journey card (COM-LIST-001 P02, design A). */
+.lst-card { margin-bottom: 16px; }
+.lst-title { font-family: var(--serif); font-weight: 500; font-size: var(--text-3xl); margin: 2px 0 10px; }
+.lst-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 14px; }
+.lst-answer { background: var(--sage-100); border-radius: var(--radius-sm); padding: 12px 14px; min-width: 0; overflow-wrap: anywhere; }
+.lst-answer .num { font-family: var(--serif); font-size: var(--text-2xl); font-weight: 600; margin: 2px 0; }
+.lst-answer .sub { color: var(--ink-3); font-size: var(--text-sm); }
+.lst-answer.good .num { color: var(--good); }
+.lst-answer.warn .num { color: var(--gold-deep); }
+.lst-answer.bad .num { color: var(--bad); }
+.lst-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lst-steps li { display: flex; align-items: baseline; gap: 10px; border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 8px 10px; font-size: var(--text-sm); min-width: 0; overflow-wrap: anywhere; }
+.lst-steps li b { flex: none; width: 18px; color: var(--ink-3); font-size: var(--text-xs); }
+.lst-steps li.you { border-color: var(--gold); background: var(--gold-soft); }
+.lst-who { flex: none; font-size: var(--text-xs); color: var(--ink-3); }
+.lst-details { border-top: 1px solid var(--sage-200); margin-top: 14px; padding-top: 10px; }
+.lst-details summary { cursor: pointer; color: var(--gold-deep); font-weight: 600; }
+.lst-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-top: 8px; table-layout: fixed; }
+.lst-table th { text-align: left; font-weight: 500; color: var(--ink-3); border-bottom: 1px solid var(--sage-200); padding: 6px 4px; }
+.lst-table td { padding: 6px 4px; border-bottom: 1px solid var(--sage-100); }
+.lst-path { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .lst-answers { grid-template-columns: 1fr; }
+}
