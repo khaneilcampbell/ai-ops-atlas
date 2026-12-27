@@ -204,7 +204,8 @@ export const AIRE_DISTRICT_LAUNCH: CommerceInitiative = {
     ...PASSION_PRODUCT_001.policies,
     marketplace: "Etsy first, then an Aire District store, then TikTok Shop where eligible",
     capitalLimitUsd: 150,
-    milestone: { kind: "gross_revenue", target: null, revenueUsd: 1000, withinDays: 90 },
+    // Khaneil, 2026-12-27 (ATLAS-BIZ-001-P01, D5): same first milestone as PASSION-001, $100 from 5 paying
+    // customers within 30 days of the first listing. The $1,000 goal is BJR-001 for 2027.
     blockedTerms: GAME_IP_TERMS,
   },
   roles: PASSION_PRODUCT_001.roles.map((r) =>

@@ -189,7 +189,7 @@ export const AIRE_DISTRICT: ConsumerBrand = {
     "No public launch, account, domain or trademark step without Khaneil's approval",
   ],
   objectives: [
-    "First $1,000 gross revenue within 90 days of an approved launch",
+    "$100 from 5 paying customers within 30 days of the first listing, then $1,000 verified in 2027 (BJR-001)",
     "A repeatable artwork-to-product pipeline: one design, many formats",
     "Reinvest revenue into the next collection",
   ],

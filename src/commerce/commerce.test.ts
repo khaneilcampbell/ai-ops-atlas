@@ -165,7 +165,7 @@ describe("Aire District launch initiative (ATLAS-COM-002)", () => {
     expect(COMMERCE_INITIATIVES.map((i) => i.id)).toEqual(["passion-product-001", "atlas-com-002"]);
     expect(PASSION_PRODUCT_001.policies.capitalLimitUsd).toBe(50);
     expect(AIRE_DISTRICT_LAUNCH.brand).toBe("Aire District");
-    expect(AIRE_DISTRICT_LAUNCH.policies).toMatchObject({ parentCompany: "Benjaire LLC", capitalLimitUsd: 150, paidAdvertising: false, inventoryAllowed: false, milestone: { kind: "gross_revenue", revenueUsd: 1000, withinDays: 90 } });
+    expect(AIRE_DISTRICT_LAUNCH.policies).toMatchObject({ parentCompany: "Benjaire LLC", capitalLimitUsd: 150, paidAdvertising: false, inventoryAllowed: false, milestone: { kind: "paying_customers", target: 5, revenueUsd: 100, withinDays: 30 } });
     expect(AIRE_DISTRICT_LAUNCH.policies.approvalsRequired).toEqual(PASSION_PRODUCT_001.policies.approvalsRequired);
   });
 
