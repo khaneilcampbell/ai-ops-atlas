@@ -6,8 +6,9 @@
 // - Hashes, sizes and dimensions: computed from those files 2026-12-27.
 // - Title: as ChatGPT wrote it on the draft (Khaneil's screenshot 2026-12-27 12:15Z). The description
 //   here is the kit's; the draft's own wording was not fully seen.
-// - ZIP attached to the draft (same screenshot). The creator classification, the seller's own photo and
-//   the RETURN15 code still need Khaneil. Which four photos are on the draft was reported, not checked.
+// - ZIP attached to the draft (same screenshot). RETURN15 created 2026-12-27 (promo 1547164496295) and
+//   the shop renamed AireDistrict: see creativeRelease.fixture.ts. The account label below stays
+//   "Benjaire Etsy shop" on purpose: a rename changes the shop name, not the account, so keys stay stable. Which four photos are on the draft was reported, not checked.
 // Reference data for offline tests and the Workflow Intelligence dry-run card. Nothing here is sent anywhere.
 
 import type { AccountBrands, EtsyDraftFields, MarketplaceDraftRecord } from "./listingDryRun";
@@ -40,7 +41,7 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
   ],
   license: "personal_use",
   disclosure: { aiAssisted: true, statedInDescription: true, creatorClassification: "I did · a finished product · with an AI generator" },
-  promisedCodes: [{ code: "RETURN15", createdInMarketplace: null }],
+  promisedCodes: [{ code: "RETURN15", createdInMarketplace: true }],
   listingId: TOWER_LIGHTS_DRAFT_ID,
   revision: 1,
   status: "published",
@@ -50,6 +51,7 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
     { kind: "screenshot", ref: "Etsy listing editor 4649457509: AD-MD-001.zip 16.43 MB under Digital files; title as above", at: "2026-12-27T12:15:45Z", by: "Khaneil" },
     { kind: "screenshot", ref: "Etsy listing editor 4649457509: How it's made = I did, a finished product, with an AI generator", at: "2026-12-27T12:23:44Z", by: "Khaneil" },
     { kind: "marketplace_record", ref: "https://www.etsy.com/listing/4649457509 (public page read: $4.99, active, Digital Prints, AI-assisted label, 4 photos)", at: "2026-12-27T12:30:00Z", by: "Claude" },
+    { kind: "screenshot", ref: "Etsy Sales and discounts: RETURN15 created, promo 1547164496295 (see creativeRelease.fixture.ts)", at: "2026-12-27T12:34:00Z", by: "ChatGPT in Khaneil's session (reported by Khaneil)" },
     { kind: "file_hash", ref: "com-002/etsy/upload/AD-MD-001.zip", at: "2026-12-27T12:20:00Z", by: "Claude" },
   ],
   failure: null,

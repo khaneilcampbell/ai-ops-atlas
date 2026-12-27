@@ -19,7 +19,7 @@ for (const width of [1512, 390])
     const card = page.locator(".lst-card");
     await expect(card).toContainText("Live");
     await expect(card).toContainText("Nothing");
-    await expect(card).toContainText("3 left");
+    await expect(card).toContainText("2 left");
     await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
     await settle(page, 1);
     await card.screenshot({ path: `${out}/card-${width}.png` });

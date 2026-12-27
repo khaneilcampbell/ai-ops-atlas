@@ -5,7 +5,7 @@ import type { ListingPackage } from "./listingPackage";
 import { ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS, TOWER_LIGHTS_MARKETPLACE as LIVE, TOWER_LIGHTS_PACKAGE as PUBLISHED } from "./listingPackage.fixture";
 
 // Tower Lights as its draft stood before Khaneil published it (2026-12-27).
-const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null } };
+const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null }, promisedCodes: [{ code: "RETURN15", createdInMarketplace: null }] };
 const TOWER_LIGHTS_MARKETPLACE = { ...LIVE, state: "draft" as const };
 
 describe("listing journey card", () => {
@@ -23,9 +23,10 @@ describe("listing journey card", () => {
 
   it("Tower Lights published: live, nothing for Atlas, only the leftover fixes", () => {
     const j = listingJourney(PUBLISHED, planDraftWrite(PUBLISHED, [LIVE], ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS));
-    expect(j.answers.map((a) => a.big)).toEqual(["Live", "Nothing", "3 left"]);
+    expect(j.answers.map((a) => a.big)).toEqual(["Live", "Nothing", "2 left"]);
     expect(j.calls).toEqual([]);
-    expect(j.steps.map((s) => s.label)).toEqual(["Check the photos on the listing", "Add your own unedited photo", "Create RETURN15 in Etsy"]);
+    // RETURN15 was created 2026-12-27 (promo 1547164496295), so it is no longer a step.
+    expect(j.steps.map((s) => s.label)).toEqual(["Check the photos on the listing", "Add your own unedited photo"]);
   });
 
   it("a missing ZIP shows as Atlas's step, not sent", () => {

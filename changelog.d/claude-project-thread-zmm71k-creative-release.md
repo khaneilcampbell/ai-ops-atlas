@@ -1,0 +1,1 @@
+- 2026-12-27 · Atlas now has one checklist for a whole shop release (shop name, banner, icon, promo code, listing), so each step needs your OK for that exact version and a step already done is never run twice. The Tower Lights card now shows RETURN15 as done: 2 small fixes left (#PR)
