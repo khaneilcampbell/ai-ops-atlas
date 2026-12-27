@@ -868,15 +868,15 @@
    "id": "dataset-census",
    "name": "Atlas · Data Freshness Count",
    "kind": "Automation",
-   "status": "active",
+   "status": "retired",
    "building_id": "service:financial:residence",
    "building_name": "Data Intelligence Center",
    "placement": "Operates this building",
    "owned_by": "atlas-health-monitor",
    "project": "ai-ops-atlas",
    "runtime": "GitHub-hosted runner",
-   "trigger": "Every 3 hours, or by hand",
-   "source": "ops/building-agents/agents.py"
+   "trigger": "Retired 2026-12-27 at Khaneil's ask; its GitHub Action and script are removed",
+   "source": ""
   },
   {
    "id": "atlas-system-health-check",
@@ -2592,6 +2592,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-26T14:10:07.099Z",
- "commit": "813778e0beb170d90c8082f307a727b5351bf296"
+ "generated_at": "2026-12-27T13:52:13.246Z",
+ "commit": "0b945556612652b1ea705d7fc48469123b51e53f"
 }
