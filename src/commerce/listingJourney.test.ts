@@ -4,17 +4,23 @@ import { listingJourney } from "./listingJourney";
 import { ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS, TOWER_LIGHTS_MARKETPLACE, TOWER_LIGHTS_PACKAGE as TL } from "./listingPackage.fixture";
 
 describe("listing journey card", () => {
-  it("Tower Lights: reused draft, one step not sent, six left, steps in order", () => {
+  it("Tower Lights now: reused draft, nothing for Atlas, five left for Khaneil", () => {
     const j = listingJourney(TL, planDraftWrite(TL, [TOWER_LIGHTS_MARKETPLACE], ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS));
-    expect(j.answers.map((a) => a.big)).toEqual(["Reused 4649457509", "1 step, not sent", "6 left"]);
+    expect(j.answers.map((a) => a.big)).toEqual(["Reused 4649457509", "Nothing", "5 left"]);
     expect(j.steps).toEqual([
-      { label: "Upload AD-MD-001.zip (16.5 MB) to the draft", who: "Atlas, not sent" },
       { label: "Check the photos on the draft", who: "Khaneil" },
       { label: "Add your own unedited photo", who: "Khaneil" },
       { label: "Pick the creator classification in Etsy", who: "Khaneil" },
       { label: "Create RETURN15 in Etsy", who: "Khaneil" },
       { label: "Approve this revision, then publish yourself", who: "Khaneil" },
     ]);
+  });
+
+  it("a missing ZIP shows as Atlas's step, not sent", () => {
+    const noZip = { ...TL, files: TL.files.map((f) => (f.role === "buyer_file" ? { ...f, attachedToMarketplace: false } : f)) };
+    const j = listingJourney(noZip, planDraftWrite(noZip, [{ ...TOWER_LIGHTS_MARKETPLACE, fileCount: 0 }], ACCOUNT_BRANDS, TOWER_LIGHTS_ETSY_FIELDS));
+    expect(j.answers[1].big).toBe("1 step, not sent");
+    expect(j.steps[0]).toEqual({ label: "Upload AD-MD-001.zip (16.5 MB) to the draft", who: "Atlas, not sent" });
   });
 
   it("a refused plan says why and plans no step", () => {

@@ -13,8 +13,14 @@ const DRAFT: MarketplaceDraftRecord = {
 const edit = (patch: Partial<ListingPackage>): ListingPackage => ({ ...TL, ...patch });
 
 describe("listing dry run", () => {
-  it("Tower Lights reuses draft 4649457509 and only plans the missing ZIP upload", () => {
+  it("Tower Lights as recorded: draft reused, ZIP already on it, nothing to write", () => {
     const plan = planDraftWrite(TL, [DRAFT], BRANDS, UNKNOWN_ETSY, [TL], ROCKSTAR_TERMS);
+    expect(plan).toMatchObject({ outcome: "up_to_date", listingId: TOWER_LIGHTS_DRAFT_ID, calls: [], sent: false });
+  });
+
+  it("reuses draft 4649457509 and only plans the missing ZIP upload", () => {
+    const noZip = edit({ files: TL.files.map((f) => (f.role === "buyer_file" ? { ...f, attachedToMarketplace: false } : f)) });
+    const plan = planDraftWrite(noZip, [{ ...DRAFT, fileCount: 0 }], BRANDS, UNKNOWN_ETSY, [noZip], ROCKSTAR_TERMS);
     expect(plan.outcome).toBe("update_draft");
     expect(plan.listingId).toBe(TOWER_LIGHTS_DRAFT_ID);
     expect(plan.sent).toBe(false);
@@ -29,8 +35,7 @@ describe("listing dry run", () => {
   });
 
   it("plans nothing once the draft matches and the ZIP is attached", () => {
-    const attached = edit({ files: TL.files.map((f) => (f.role === "buyer_file" ? { ...f, attachedToMarketplace: true } : f)) });
-    const plan = planDraftWrite(attached, [{ ...DRAFT, fileCount: 1 }], BRANDS, UNKNOWN_ETSY);
+    const plan = planDraftWrite(TL, [DRAFT], BRANDS, UNKNOWN_ETSY);
     expect(plan.outcome).toBe("up_to_date");
     expect(plan.calls).toEqual([]);
   });

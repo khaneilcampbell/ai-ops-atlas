@@ -3,7 +3,9 @@
 //   (Khaneil's brief, 2026-12-27). Unpublished, $4.99, 13 tags, manual renewal, four photos.
 // - Copy, tags and files: the approved Aire District kit (project files com-002/etsy/etsy-listings.json).
 // - Hashes, sizes and dimensions: computed from those files 2026-12-27.
-// - The ZIP is not attached to the draft yet; the creator classification, the seller's own photo and
+// - Title: as ChatGPT wrote it on the draft (Khaneil's screenshot 2026-12-27 12:15Z). The description
+//   here is the kit's; the draft's own wording was not fully seen.
+// - ZIP attached to the draft (same screenshot). The creator classification, the seller's own photo and
 //   the RETURN15 code still need Khaneil. Which four photos are on the draft was reported, not checked.
 // Reference data for offline tests and the Workflow Intelligence dry-run card. Nothing here is sent anywhere.
 
@@ -20,7 +22,7 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
   marketplace: "etsy",
   accountRef: "Benjaire Etsy shop",
   category: "Digital prints > Wallpapers",
-  title: "City Skyline Wallpaper for Phone, 4K Desktop and Ultrawide | Tower Lights Night City Digital Download",
+  title: "Tower Lights 4K Digital Wallpaper Bundle for Desktop, Phone and Ultrawide | Aire District",
   description: "Tower Lights from the Midnight District: a night city skyline with every window lit, reflected in still water. Sized for your phone, 4K desktop and ultrawide monitor.\n\nWHAT YOU GET\n3 PNG files: phone 1290x2796, 4K desktop 3840x2160 and ultrawide 3440x1440, plus a setup card.\nInstant digital download. No physical item is shipped.\n\nFITS\nMost phones (it crops cleanly for any modern phone), 16:9 monitors and laptops up to 4K, and 21:9 ultrawide monitors (3440x1440, also scales to 2560x1080).\n\nHOW TO SET IT\nPhone: save the image, then choose it as your wallpaper in your phone's settings.\nDesktop: right-click the desktop (Windows) or open System Settings > Wallpaper (Mac) and pick the file.\n\nLICENSE\nPersonal use on your own devices. Please don't resell, share or print for sale.\n\nABOUT THE ART\nOriginal digital art by Aire District, made in code with AI assistance. No game assets, no stock images.\n\nAire District is a brand of Benjaire LLC, New York.",
   tags: ["ultrawide wallpaper", "4k desktop wallpaper", "phone wallpaper", "city night wallpaper", "skyline wallpaper", "night city art", "dark aesthetic", "neon city wallpaper", "gaming setup decor", "desk setup", "mobile wallpaper", "futuristic city", "synthwave wallpaper"],
   priceCents: 499,
@@ -29,7 +31,7 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
   renewal: "manual",
   fulfillment: "digital_download",
   files: [
-    { name: "AD-MD-001.zip", role: "buyer_file", mime: "application/zip", bytes: 16456747, sha256: "9c0522d8391ede63b6642e20442807fa8080e7d811247399ea909e9f539fc4d0", attachedToMarketplace: false },
+    { name: "AD-MD-001.zip", role: "buyer_file", mime: "application/zip", bytes: 16456747, sha256: "9c0522d8391ede63b6642e20442807fa8080e7d811247399ea909e9f539fc4d0", attachedToMarketplace: true },
     { name: "AD-MD-001-01-listing-preview.jpg", role: "listing_image", mime: "image/jpeg", bytes: 511736, width: 2400, height: 1800, sha256: "eab37b065ba18dfa8957caa0fd78740d7e3cf2cdb65bf94df58d3b9663927240", attachedToMarketplace: null },
     { name: "AD-MD-001-02-desk-after.jpg", role: "listing_image", mime: "image/jpeg", bytes: 131100, width: 1080, height: 810, sha256: "1aba7d59f589e8be4883a6347ebee73ad7165d87ac2b75f40b25ab289643ca9c", attachedToMarketplace: null },
     { name: "AD-MD-001-03-full-4k-view.jpg", role: "listing_image", mime: "image/jpeg", bytes: 382865, width: 2000, height: 1125, sha256: "98f00317861e6eb2f9d42c6a2025f2a8e6fb0e9cb82da049685f2d93316d3432", attachedToMarketplace: null },
@@ -44,6 +46,7 @@ export const TOWER_LIGHTS_PACKAGE: ListingPackage = {
   ownerApproval: null,
   evidence: [
     { kind: "marketplace_record", ref: "https://www.etsy.com/your/shops/me/listing-editor/edit/4649457509", at: "2026-12-27T11:48:00Z", by: "ChatGPT (reported by Khaneil)" },
+    { kind: "screenshot", ref: "Etsy listing editor 4649457509: AD-MD-001.zip 16.43 MB under Digital files; title as above", at: "2026-12-27T12:15:45Z", by: "Khaneil" },
     { kind: "file_hash", ref: "com-002/etsy/upload/AD-MD-001.zip", at: "2026-12-27T12:20:00Z", by: "Claude" },
   ],
   failure: null,
@@ -62,7 +65,7 @@ export const TOWER_LIGHTS_MARKETPLACE: MarketplaceDraftRecord = {
   priceCents: 499,
   tagCount: 13,
   imageCount: 4,
-  fileCount: 0,
+  fileCount: 1,
 };
 
 /** Brands each seller account may list (ATLAS-BIZ-001 D1: Aire District sells on the Benjaire shop). */

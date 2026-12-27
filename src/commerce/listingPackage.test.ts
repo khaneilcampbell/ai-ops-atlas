@@ -14,13 +14,17 @@ describe("listing package contract", () => {
 
   it("says exactly what still blocks publishing Tower Lights", () => {
     expect(publishBlockers(TL)).toEqual([
-      "Buyer files not attached to the listing: AD-MD-001.zip",
       "No listing photo confirmed attached",
       "No unedited photo taken by the seller",
       "Creator classification not chosen in the listing editor",
       "Code RETURN15 is promised but not confirmed in the marketplace",
       "Khaneil has not approved this revision",
     ]);
+  });
+
+  it("a buyer file not on the draft blocks publishing", () => {
+    const off = edit({ files: TL.files.map((f) => (f.role === "buyer_file" ? { ...f, attachedToMarketplace: false } : f)) });
+    expect(publishBlockers(off)[0]).toBe("Buyer files not attached to the listing: AD-MD-001.zip");
   });
 
   it("clears every blocker only when each one is recorded", () => {
