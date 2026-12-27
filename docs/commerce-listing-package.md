@@ -91,3 +91,41 @@ calls, files, evidence). It reads the recorded Tower Lights package and Etsy dra
 Tower Lights went live on 2026-12-27 (https://www.etsy.com/listing/4649457509), published by Khaneil.
 The card now shows it as Live, plans nothing (Atlas never edits a live listing), and lists the fixes
 still open: confirm the photos, the seller's own photo (Khaneil chose to skip it) and RETURN15.
+
+## Creative release (P05-P07, 2026-12-27)
+`src/commerce/creativeRelease.ts` extends the listing package to the whole release: the shop identity
+(stable account label, current shop name, former names, public link, brands it sells, Benjaire LLC as
+the seller), the brand assets (role, size, sha256, durable reference, rights, AI use, who made it, crop
+check) and every operation (listing draft, publish, shop text, banner, icon, promotion), each with its
+account, target, revision, route, cost, state, approval scope and evidence. It is checked offline by
+`validateCreativeRelease`; nothing here can write to a shop. The real Aire District shop release is
+`creativeRelease.fixture.ts`.
+
+The standard workflow, one release at a time:
+1. Owner objective and brand brief, research, SKU, approved creative direction and cost ceiling.
+2. ChatGPT makes original assets and copy with the tools it really has (image generation; Canva or the
+   Library only when connected and authorized). Claude Code checks the package and writes the tests.
+3. n8n runs the same deterministic checks and keeps the artifact manifest (later step, not built).
+4. Workflow Intelligence shows the plan, real links and the next action.
+5. Khaneil approves one revision of one operation. The approval's scope is the operation key
+   `brand:marketplace:account:target:rN:operation`; any other revision or scope is stale.
+6. The operation runs by the route below, then the public page is read back as the receipt.
+7. Sales and fulfillment are reconciled from marketplace records only; nothing is estimated.
+
+Routes (`TOOL_ROUTES`, `routeFor`). Atlas has no Etsy connection today, so every operation falls back:
+
+| Operation | Official API (read 2026-12-27) | Today |
+| --- | --- | --- |
+| Listing draft | createDraftListing / updateListing, listings_w | Not connected: ChatGPT in Khaneil's browser while he watches, or Khaneil by hand |
+| Publish | updateListing state=active, listings_w | Khaneil's own click; Atlas never sends it |
+| Shop name and text, banner, icon, promotion | None verified | Supervised or by hand only |
+
+The validator refuses: the wrong shop or a brand the shop does not sell, a stale approval, a missing
+durable reference or hash, an asset the operation names but the package lacks, a receipt with no record,
+a banner under 1200x300, a banner crop nobody checked, a non-square icon, a duplicate operation or one
+already done, an API route with no connector (it names the fallback), spending over the ceiling, and
+re-creating or re-publishing a listing that is already live. A supervised session's work is recorded as
+a receipt (`observed`) with `standing: false`: it never permits the next write.
+
+Known gap in the real record: the icon was reported only as a path in ChatGPT's own workspace, which is
+not a durable reference, so the fixture fails that one check until the file is saved somewhere lasting.

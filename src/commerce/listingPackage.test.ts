@@ -4,7 +4,7 @@ import { duplicateListings, listingIdempotencyKey, publishBlockers, validateList
 import { TOWER_LIGHTS_DRAFT_ID, TOWER_LIGHTS_PACKAGE as PUBLISHED } from "./listingPackage.fixture";
 
 // Tower Lights as its draft stood before Khaneil published it (2026-12-27), so draft rules stay tested.
-const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null } };
+const TL: ListingPackage = { ...PUBLISHED, status: "owner_review", ownerApproval: null, disclosure: { ...PUBLISHED.disclosure, creatorClassification: null }, promisedCodes: [{ code: "RETURN15", createdInMarketplace: null }] };
 
 
 const edit = (patch: Partial<ListingPackage>): ListingPackage => ({ ...TL, ...patch });
