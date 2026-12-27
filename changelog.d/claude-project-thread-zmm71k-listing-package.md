@@ -1,1 +1,1 @@
-- 2026-12-27 · Listings now have one checklist record: Atlas checks a product's title, tags, price, files and AI note, and says exactly what is left before you publish (Tower Lights: attach the ZIP, your own photo, the creator choice, RETURN15, your OK) (#PR)
+- 2026-12-27 · Listings now have one checklist record: Atlas checks a product's title, tags, price, files and AI note, and says exactly what is left before you publish (Tower Lights: attach the ZIP, your own photo, the creator choice, RETURN15, your OK) (#854)
