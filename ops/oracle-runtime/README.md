@@ -75,17 +75,22 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
 2. Identity > Policies, root compartment: policy `atlas-rebuild` with
    ```
    Allow group atlas-rebuild to manage orm-stacks in tenancy where target.stack.id = '<stack OCID>'
-   Allow group atlas-rebuild to manage orm-jobs in tenancy where target.stack.id = '<stack OCID>'
+   Allow group atlas-rebuild to use orm-stacks in tenancy
+   Allow group atlas-rebuild to manage orm-jobs in tenancy
    Allow group atlas-rebuild to manage all-resources in compartment atlas
    Allow group atlas-rebuild to inspect compartments in tenancy
    Allow group atlas-rebuild to read instance-images in tenancy
    Allow group atlas-rebuild to inspect instance-family in tenancy
    Allow group atlas-rebuild to read usage-budgets in tenancy
+   Allow group atlas-rebuild to read objectstorage-namespaces in tenancy
    ```
-   A rebuild updates the VM's policy, which names the VM, so the key must manage the `atlas` compartment (this
-   includes the runtime token secret and the backup bucket). Outside it the plan only refreshes the compartment, the
-   budget, images and shapes, so the key gets no tenancy-wide read (that would expose object and secret contents).
-   If a plan fails "not authorized", nothing is applied: add the one missing permission.
+   This is the policy that worked on the first GitHub rebuild (Dec 28, run 52285302282). Oracle's job creation
+   checks `use orm-stacks` without a stack filter and refuses `target.stack.id` or `target.job.operation`
+   filters on `orm-jobs` here, so those two lines cannot be narrowed to this stack. Terraform needs the namespace
+   read for the backup bucket. A rebuild updates the VM's policy, which names the VM, so the key must manage the
+   `atlas` compartment (this includes the runtime token secret and the backup bucket). There is no tenancy-wide
+   read (that would expose object and secret contents). If a plan fails "not authorized", nothing is applied: open
+   the Resource Manager job log, find the `Error:` line and add the one missing permission.
 3. Identity domain **Default** > Users: create `atlas-rebuild` (API keys allowed, no console password), add it to the group.
 4. That user > API keys > Add API key > Generate: download the private key, note the fingerprint.
 5. GitHub repository secret `OCI_PRIVATE_KEY` = the private key file's text. Repository variables `OCI_TENANCY_OCID`,

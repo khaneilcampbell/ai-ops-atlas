@@ -1,0 +1,1 @@
+- 2026-12-28 · The Oracle rebuild key's documented policy now matches the one that worked on the first GitHub rebuild (#PR)
