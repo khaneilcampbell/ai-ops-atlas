@@ -77,10 +77,15 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
    Allow group atlas-rebuild to manage orm-stacks in tenancy where target.stack.id = '<stack OCID>'
    Allow group atlas-rebuild to manage orm-jobs in tenancy where target.stack.id = '<stack OCID>'
    Allow group atlas-rebuild to manage all-resources in compartment atlas
-   Allow group atlas-rebuild to read all-resources in tenancy
+   Allow group atlas-rebuild to inspect compartments in tenancy
+   Allow group atlas-rebuild to read instance-images in tenancy
+   Allow group atlas-rebuild to inspect instance-family in tenancy
+   Allow group atlas-rebuild to read usage-budgets in tenancy
    ```
-   A rebuild updates the VM's policy, which names the VM, so the key must manage the `atlas` compartment. It can
-   change nothing outside it; it can read the rest (Terraform refreshes the budget and compartment).
+   A rebuild updates the VM's policy, which names the VM, so the key must manage the `atlas` compartment (this
+   includes the runtime token secret and the backup bucket). Outside it the plan only refreshes the compartment, the
+   budget, images and shapes, so the key gets no tenancy-wide read (that would expose object and secret contents).
+   If a plan fails "not authorized", nothing is applied: add the one missing permission.
 3. Identity domain **Default** > Users: create `atlas-rebuild` (API keys allowed, no console password), add it to the group.
 4. That user > API keys > Add API key > Generate: download the private key, note the fingerprint.
 5. GitHub repository secret `OCI_PRIVATE_KEY` = the private key file's text. Repository variables `OCI_TENANCY_OCID`,
