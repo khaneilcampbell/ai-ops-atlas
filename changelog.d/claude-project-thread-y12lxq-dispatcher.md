@@ -1,1 +1,1 @@
-- 2026-12-28 · Intel > Cloud now shows Yusuf as the worker's dispatcher: his own card above the agents with steps sent in the last day, waiting, failed this week and time since the last one. Display only; he makes no model calls. (#PR)
+- 2026-12-28 · Intel > Cloud now shows Yusuf as the worker's dispatcher: his own card above the agents with steps sent in the last day, waiting, failed this week and time since the last one. Display only; he makes no model calls. (#860)
