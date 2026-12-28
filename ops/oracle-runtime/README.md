@@ -76,7 +76,8 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
    ```
    Allow group atlas-rebuild to manage orm-stacks in tenancy where target.stack.id = '<stack OCID>'
    Allow group atlas-rebuild to use orm-stacks in tenancy
-   Allow group atlas-rebuild to manage orm-jobs in tenancy
+   Allow group atlas-rebuild to read orm-jobs in tenancy
+   Allow group atlas-rebuild to manage orm-jobs in tenancy where any {target.job.operation = 'PLAN', target.job.operation = 'APPLY'}
    Allow group atlas-rebuild to manage all-resources in compartment atlas
    Allow group atlas-rebuild to inspect compartments in tenancy
    Allow group atlas-rebuild to read instance-images in tenancy
@@ -84,9 +85,10 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
    Allow group atlas-rebuild to read usage-budgets in tenancy
    Allow group atlas-rebuild to read objectstorage-namespaces in tenancy
    ```
-   This is the policy that worked on the first GitHub rebuild (Dec 28, run 52285302282). Oracle's job creation
-   checks `use orm-stacks` without a stack filter and refuses `target.stack.id` or `target.job.operation`
-   filters on `orm-jobs` here, so those two lines cannot be narrowed to this stack. Terraform needs the namespace
+   The first GitHub rebuild (Dec 28, run 52285302282) worked with an unfiltered `manage orm-jobs`; the two
+   `orm-jobs` lines above narrow it to plan and apply (no destroy) and are proven on the next rebuild. If that
+   rebuild is refused at "create_job", nothing is applied: go back to the plain `manage orm-jobs in tenancy`.
+   Oracle's job creation checks `use orm-stacks` without a stack filter, so that line cannot be narrowed. Terraform needs the namespace
    read for the backup bucket. A rebuild updates the VM's policy, which names the VM, so the key must manage the
    `atlas` compartment (this includes the runtime token secret and the backup bucket). There is no tenancy-wide
    read (that would expose object and secret contents). If a plan fails "not authorized", nothing is applied: open
