@@ -1,2 +1,1 @@
 - 2026-12-26 · The Oracle cloud worker now says which code it is running: each heartbeat carries the commit and time its image was built, so Atlas can prove a fix reached the cloud (shows after the next worker rebuild) (#849)
-- 2026-12-28 · The Oracle worker can be rebuilt from GitHub (or by asking Claude) instead of clicking through the Oracle Console; it refuses to change anything but the worker
