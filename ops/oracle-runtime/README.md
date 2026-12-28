@@ -64,11 +64,37 @@ needs the shape or zone to differ from the running VM's. If Oracle says "Out of 
 4. Within about 15 minutes the worker heartbeat shows 12 GB of memory. Jobs in flight on the old VM finish or expire
    and are retried; nothing is lost.
 
+## Rebuild from GitHub
+`.github/workflows/oracle-rebuild.yml` does "Edit stack, `rebuild` +1, Apply" without the Console. It runs only when
+started by hand on main (Actions tab, or Claude when Khaneil says "rebuild"). It plans first and refuses the plan unless
+it only replaces the worker VM (new one first), its `terraform_data.shape` marker and the VM's own policy
+(`rebuild/check-plan.mjs`); a refused plan is not applied and `rebuild` is put back.
+
+One-time setup (Khaneil, in the Oracle Console; the private key never leaves the Console download and GitHub):
+1. Identity domain **Default** > Groups: create `atlas-rebuild`.
+2. Identity > Policies, root compartment: policy `atlas-rebuild` with
+   ```
+   Allow group atlas-rebuild to manage orm-stacks in tenancy where target.stack.id = '<stack OCID>'
+   Allow group atlas-rebuild to manage orm-jobs in tenancy where target.stack.id = '<stack OCID>'
+   Allow group atlas-rebuild to manage all-resources in compartment atlas
+   Allow group atlas-rebuild to read all-resources in tenancy
+   ```
+   A rebuild updates the VM's policy, which names the VM, so the key must manage the `atlas` compartment. It can
+   change nothing outside it; it can read the rest (Terraform refreshes the budget and compartment).
+3. Identity domain **Default** > Users: create `atlas-rebuild` (API keys allowed, no console password), add it to the group.
+4. That user > API keys > Add API key > Generate: download the private key, note the fingerprint.
+5. GitHub repository secret `OCI_PRIVATE_KEY` = the private key file's text. Repository variables `OCI_TENANCY_OCID`,
+   `OCI_USER_OCID`, `OCI_KEY_FINGERPRINT`, `OCI_REGION` (`us-ashburn-1`), `OCI_STACK_OCID`.
+
+Rotate the key every 90 days (add the new key, update the secret and fingerprint, delete the old key). To switch this
+off, delete the API key in Oracle.
+
 ## Keys
 | Name | Where | Opens |
 | --- | --- | --- |
 | `ATLAS_RUNTIME_TOKEN` | Cloudflare Pages secret + Oracle Vault | `/api/hooks/runtime/*` only |
 | AI provider keys | Site only | The worker never holds them; it uses the intelligence gateway |
+| `OCI_PRIVATE_KEY` | GitHub repository secret only | The `atlas-rebuild` Oracle user: manage the `atlas` compartment and this one stack, read the rest |
 | `ANTHROPIC_API_KEY` | Cloudflare Pages secret only | The site's own Claude calls (Samuel's report), through the gateway |
 
 Rotate: new value in both places, then on the VM `sudo systemctl restart atlas-runtime`. Every 90 days, and at once after any alert.
