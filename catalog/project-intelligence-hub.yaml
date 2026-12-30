@@ -610,7 +610,7 @@ agents:
     purpose: >-
       Keeps track of every Atlas agent and what to build next: keeps the Agent Registry sheet current and proposes at most one new agent a week for Khaneil to approve or reject. Since Phase 8 it also coordinates Khaneil's executive goals in Mission Control: it turns a goal into a plan of registered agents from fixed templates, checks the plan, and after Khaneil approves it creates the plan's Task Center tasks. It has no model of its own yet; it works through the automations it owns and Atlas's own rules.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: Claude Haiku through the intelligence gateway for his Ask Atlas reading ($0.25 a month, 40 runs a day); Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) for his executive assessment; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
     trigger: Its automations run twice a day (registry), daily 6:30am (Compass reports) and Mondays 8am ET
@@ -640,6 +640,8 @@ agents:
         event: "Khaneil set a new shared callback key in Cloudflare (N8N_BRIDGE_CALLBACK_TOKEN) and n8n (Atlas bridge (callback)). Hand run 2080 at 08:12 UTC was accepted (HTTP 200) and saved Atlas Compass daily brief 2026-12-06 with 4 facts. Khaneil chose to switch Compass reports on, so it was published (version 055f714c)"
       - at: 2026-12-17
         event: "Finish what's missing (Khaneil, 2026-12-17): his executive brief now carries every step's own result in plan order and links the made files; when a live mission ends he saves one unverified lesson for the whole mission (corrections decided, send-backs, failures, sources relied on); and an accepted mission shows its goal against the costing forecast and the Stripe sales tagged with its code. No model call, no new permission"
+      - at: 2026-12-30
+        event: "Chief of Staff upgrade, YUSUF-001 step 2 (ATLAS-EXEC-002, Khaneil 2026-12-30: \"grant gemini free too\" and the step 2 brief): added his executive assessment, mission template EXEC-ASSESS-001, on the Oracle Cloud worker. Twelve read-only tools on the site (missions, cloud runtime, engineering incidents and the auto-repair switch, GitHub pull requests and CI, n8n executions, integration health, approvals, Compass goals, Academy, memory, emergency stop, model calls) compute the production gaps in code, each with evidence, impact, action, owner, approval and acceptance test; one Gemini free-tier call ranks them. Granted intelligence.gemini_free (counts and states only). Read-only, no paid model, no schedule, no Ready-made chip. Not run yet. His Ask Atlas reading also got room for its answer (it was cut off at 400 tokens on 2026-12-22)"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -687,7 +689,7 @@ agents:
           - atlas-step-runner
           - atlas-task-writer
         limitations:
-          - Acts only through the automations it owns; it has no model, schedule or credentials of its own
+          - Acts only through the automations it owns and his read-only executive assessment; he has no schedule or credentials of his own. He uses Claude Haiku inside his $0.25 a month for Ask Atlas and Gemini's free tier for the assessment
           - New agents need Khaneil's approval
       goals:
         objective: Keep Atlas's agent workforce known, current and growing only with Khaneil's approval.

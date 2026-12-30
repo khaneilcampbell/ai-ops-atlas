@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLOUD_AGENTS, CLOUD_AGENT_IDS } from "./cloudAgents";
 import { MISSION_COORDINATOR } from "../missions/types";
-import { cloudChart, cloudDispatcher, cloudPage, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
+import { cloudChart, cloudDispatcher, cloudPage, jobAi, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
 
 const NOW = Date.parse("2026-12-21T04:00:00Z");
 const hours = (cpu: (i: number) => number | null): NonNullable<RuntimeDetail["history"]> =>
@@ -31,7 +31,7 @@ const status = (d?: RuntimeDetail): RuntimeWithDetail => ({
   detail: d,
 });
 
-const NAMES: Record<string, string> = { "atlas-health-monitor": "Priya Raman", "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh" };
+const NAMES: Record<string, string> = { "atlas-health-monitor": "Priya Raman", "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh", "agent-operations-lead": "Yusuf Demir" };
 const nameOf = (id: string) => NAMES[id] ?? id;
 
 describe("cloud agents", () => {
@@ -46,10 +46,13 @@ describe("cloud agents", () => {
         // ATLAS-EXEC-001: Leila's Firecrawl evidence and Priya's sandboxed browser check, both $0 and no AI.
         ["benjaire-product-lab", "research.public_extract", "Lead"],
         ["atlas-health-monitor", "qa.browser_verify", "Lead"],
+        // ATLAS-EXEC-002: Yusuf's read-only executive assessment, one Claude Haiku call (Khaneil's card 2026-12-30).
+        ["agent-operations-lead", "operations.executive_assessment", "Lead"],
       ]),
     );
-    expect(CLOUD_AGENTS).toHaveLength(7);
-    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor"]));
+    expect(CLOUD_AGENTS).toHaveLength(8);
+    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor", "agent-operations-lead"]));
+    expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 1, providers: ["gemini"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "qa.browser_verify")).toMatchObject({ missions: ["EXEC-001"], modelCalls: 0 });
     expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "operations.cloud_review")).toMatchObject({ modelCalls: 0 });
@@ -71,13 +74,14 @@ describe("cloud page", () => {
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
     const rows = cloudPage(status(detail()), nameOf, NOW).agents;
-    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "soc-detection-lead"]);
+    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "agent-operations-lead", "soc-detection-lead"]);
     expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Gemini free tier", role: "Lead" });
     expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Gemini free tier" });
     expect(rows[1]!.work).toContain("Public web evidence");
     expect(rows[2]).toMatchObject({ work: "Browser verification of the product page", lastRun: "not run yet", ai: "None" });
     expect(rows[3]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
-    expect(rows[4]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
+    expect(rows[4]).toMatchObject({ work: "Executive assessment of production gaps", lastRun: "not run yet", ai: "Gemini free tier", role: "Lead" });
+    expect(rows[5]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
   });
 
   it("times each job from its own record", () => {
@@ -105,11 +109,14 @@ describe("cloud page", () => {
 describe("Yusuf as the worker's dispatcher (layout B, 2026-12-28)", () => {
   const j = (id: string, state: string, hoursAgo: number) => ({ ...detail().jobs[0]!, id, state, createdAt: new Date(NOW - hoursAgo * 3_600_000).toISOString() });
 
-  it("is the mission coordinator, who is not one of the agents that run here", () => {
+  // Since ATLAS-EXEC-002 (2026-12-30) Yusuf also runs his own read-only assessment here, so he is listed with
+  // the agents too; dispatching itself still makes no model calls.
+  it("is the mission coordinator; dispatching makes no model calls, and his own assessment is listed with the agents", () => {
     const p = cloudPage(status(detail()), nameOf, NOW);
     expect(p.dispatcher.agentId).toBe(MISSION_COORDINATOR);
-    expect(CLOUD_AGENT_IDS).not.toContain(MISSION_COORDINATOR);
-    expect(p.dispatcher.note).toMatch(/no model calls/);
+    expect(CLOUD_AGENT_IDS).toContain(MISSION_COORDINATOR);
+    expect(p.dispatcher.note).toMatch(/handing out work makes no model calls/);
+    expect(p.dispatcher.note).toMatch(/executive assessment/);
   });
 
   it("counts sent, waiting, failed and the last send from the job records only", () => {
@@ -152,5 +159,16 @@ describe("span", () => {
     expect(span("2026-12-21T00:00:00Z", "2026-12-21T00:04:00Z")).toBe("4 min");
     expect(span("2026-12-21T00:00:00Z", "2026-12-21T02:05:00Z")).toBe("2 h 5 min");
     expect(span(null, "2026-12-21T00:00:00Z")).toBe("—");
+  });
+});
+
+describe("cloud jobs: AI used (ATLAS-CTRL-001 Phase 2)", () => {
+  it("names the models and the setting revision, and says when the log wasn't read", () => {
+    expect(jobAi(null)).toBe("Not recorded");
+    expect(jobAi(undefined)).toBe("Not recorded");
+    expect(jobAi({ calls: 0, models: [], configRev: null })).toBe("No model");
+    expect(jobAi({ calls: 2, models: ["gemini-2.5-flash"], configRev: 3 })).toBe("gemini-2.5-flash · 2 calls · setting rev 3");
+    expect(jobAi({ calls: 1, models: ["gemini-2.5-flash-lite"], configRev: 0 })).toBe("gemini-2.5-flash-lite · 1 call · default setting");
+    expect(jobAi({ calls: 1, models: ["claude-haiku"], configRev: null })).toBe("claude-haiku · 1 call · setting not recorded");
   });
 });

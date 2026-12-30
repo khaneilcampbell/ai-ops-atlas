@@ -29,6 +29,8 @@ export interface RuntimeDetail {
     finishedAt: string | null;
     error: string | null;
     memUsedMb: number | null;
+    /** Model calls the job made (intelligence_log by run id) and the saved setting revision they used; null = log unread. Older sites leave it out. */
+    ai?: { calls: number; models: string[]; configRev: number | null } | null;
   }[];
   agents: { agentId: string; at: string; state: string }[];
   spend: { monthUsd: number; byAgent: Record<string, number> } | null;
@@ -74,12 +76,14 @@ export interface CloudJobRow {
   when: string;
   error: string | null;
   report: boolean;
+  /** "No model", "Gemini 2.5 Flash-Lite · setting rev 3", or "Not recorded". */
+  ai: string;
 }
 
 /**
  * Yusuf (the mission coordinator) hands every mission step to this worker and picks who runs it (Khaneil picked
- * "Show him as Oracle's dispatcher", layout B, 2026-12-28). Counted from the recent jobs the site sends; he makes
- * no model calls, so nothing here is AI use.
+ * "Show him as Oracle's dispatcher", layout B, 2026-12-28). Counted from the recent jobs the site sends. Handing out
+ * work makes no model calls; his own executive assessment (ATLAS-EXEC-002) is a job of its own, listed with the agents.
  */
 export interface CloudDispatcher {
   agentId: string;
@@ -164,7 +168,7 @@ export function cloudDispatcher(d: RuntimeDetail | undefined, now = Date.now()):
       { label: "failed, last 7 days", value: String(failed), ...(failed ? { tone: "bad" as const } : {}) },
       { label: "since last sent", value: last ? relative(last, now) : "none yet" },
     ],
-    note: `Yusuf hands every mission step to this worker and picks the agent who runs it. He makes no model calls.${jobs.length ? ` Counted from the newest ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}.` : ""}`,
+    note: `Yusuf hands every mission step to this worker and picks the agent who runs it; handing out work makes no model calls. His own executive assessment runs here as a job, listed with the agents (Gemini free tier).${jobs.length ? ` Counted from the newest ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}.` : ""}`,
   };
 }
 
@@ -182,7 +186,9 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
     answer: card.answers[1].answer,
     detail: last ? `Last: ${[last.missionCode, nameOf(last.agentId)].filter(Boolean).join(", ")}, ${formatDay(last.finishedAt ?? last.createdAt, { month: "short", day: "numeric" })}` : card.answers[1].detail,
   };
-  const shares = CLOUD_AGENTS.reduce((sum, a, i, all) => (all.findIndex((b) => b.agentId === a.agentId) === i ? sum + Object.values(AGENT_INTELLIGENCE[a.agentId]?.monthlyUsd ?? {}).reduce((x, y) => x + (y ?? 0), 0) : sum), 0);
+  // Paid shares of agents whose cloud work can reach a paid provider (Yusuf's assessment is Gemini free only).
+  const paid = CLOUD_AGENTS.filter((a) => a.providers.some((p) => p !== "gemini"));
+  const shares = paid.reduce((sum, a, i, all) => (all.findIndex((b) => b.agentId === a.agentId) === i ? sum + Object.values(AGENT_INTELLIGENCE[a.agentId]?.monthlyUsd ?? {}).reduce((x, y) => x + (y ?? 0), 0) : sum), 0);
   const spend: CloudAnswer = d?.spend
     ? { question: "AI spend on cloud jobs", answer: money(d.spend.monthUsd), detail: `This month · paid shares ${money(shares)} a month · Gemini is free tier` }
     : { question: "AI spend on cloud jobs", answer: "Not recorded", detail: "The gateway's spend log couldn't be read." };
@@ -219,6 +225,7 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
       when: relative(j.finishedAt ?? j.createdAt, now),
       error: j.error,
       report: j.state === "reported",
+      ai: jobAi(j.ai),
     };
   });
 
@@ -252,4 +259,13 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
     machine,
     safety,
   };
+}
+
+/** What AI a job used, from the gateway's log: models and the saved setting revision (0 = Atlas's default). */
+export function jobAi(ai: RuntimeDetail["jobs"][number]["ai"]): string {
+  if (!ai) return "Not recorded";
+  if (!ai.calls) return "No model";
+  const models = ai.models.length ? ai.models.join(", ") : "Model not recorded";
+  const rev = ai.configRev == null ? "setting not recorded" : ai.configRev === 0 ? "default setting" : `setting rev ${ai.configRev}`;
+  return `${models} · ${ai.calls} call${ai.calls === 1 ? "" : "s"} · ${rev}`;
 }

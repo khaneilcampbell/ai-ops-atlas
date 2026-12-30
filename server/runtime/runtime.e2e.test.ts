@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
-import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
+import { advance, cancelMission, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
 import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
 import { runtimeDetail } from "./detail";
@@ -202,6 +202,17 @@ describe("cloud runtime", () => {
     expect(late.status).toBe(409);
   });
 
+  it("withdraws a queued cloud job when its mission is cancelled, so the worker never picks it up", async () => {
+    stopReason = null;
+    await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    await cancelMission(d, m.id, "owner@example.com");
+    const [row] = await db.query<{ state: string; error: string }>("SELECT state, error FROM atlas.runtime_jobs");
+    expect(row).toMatchObject({ state: "cancelled", error: expect.stringMatching(/cancelled/) });
+    expect((await api("claim", { max: 2 })).body.jobs).toHaveLength(0);
+  });
+
   it("counts a worker offline after 30 minutes without a heartbeat", async () => {
     await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
     clock += WORKER_OFFLINE_MS + 1;
@@ -374,6 +385,8 @@ describe("cloud runtime: Samuel's repository health report", () => {
     expect(detail.spend!.monthUsd).toBeCloseTo(spent[0]!.cost_usd, 4);
     expect(detail.stop).toEqual({ active: false });
     expect(detail.agents).toEqual([expect.objectContaining({ agentId: "repo-intelligence", state: "reported" })]);
+    // Each job shows the model calls it made, read from the same log by run id (ATLAS-CTRL-001 Phase 2).
+    expect(detail.jobs[0]!.ai).toMatchObject({ calls: 1, models: [expect.any(String)] });
   });
 });
 

@@ -22,6 +22,7 @@
 // adapters is Phase 2.
 
 import { agentReadiness, mayTakeWork, type AgentReadinessResult } from "../../src/missions/agentReadiness";
+import { paidAiOf } from "../../src/missions/aiPreview";
 import type { Db } from "../data/db";
 import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../memory/center";
 import type { RosterAgent } from "../../src/executive/control/select";
@@ -583,6 +584,34 @@ async function logEvent(
 /** Adds one line to a mission's event log from outside the engine (the Director's plan suggestion). */
 export async function recordMissionEvent(db: Db, missionId: string, kind: string, actor: string, detail: string): Promise<void> {
   await logEvent(db, { missionId, kind, actor, detail });
+}
+
+/** Event kind that records Khaneil's "Free AI only for this mission" switch (ATLAS-CTRL-001 Phase 4). */
+export const FREE_AI_ONLY_EVENT = "owner.free_ai_only";
+
+/** Whether "Free AI only" is on for a mission: the newest switch event wins; none means off. */
+export async function freeAiOnly(db: Db, missionId: string): Promise<boolean> {
+  const [row] = await db.query<{ detail: string | null }>(
+    "SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1",
+    [missionId, FREE_AI_ONLY_EVENT],
+  );
+  return row?.detail === "on";
+}
+
+/**
+ * Turns "Free AI only" on or off for one mission. On, every later step whose agent would use paid AI
+ * (Claude or GPT through the gateway) is held as blocked instead of sent; free-tier and no-AI steps run as
+ * planned. It never widens anything: off returns the mission to what Khaneil approved. Logged with the actor.
+ */
+export async function setFreeAiOnly(d: Deps, id: string, owner: string, on: boolean): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (isTerminalMission(m.state)) throw new MissionRefusal(`The mission is already ${m.state}.`);
+    if ((await freeAiOnly(db, id)) === on) throw new MissionRefusal(`Free AI only is already ${on ? "on" : "off"}.`);
+    await logEvent(db, { missionId: id, kind: FREE_AI_ONLY_EVENT, actor: owner, detail: on ? "on" : "off" });
+    // So every screen that caches on updatedAt picks the switch up.
+    await db.query("UPDATE atlas.missions SET updated_at = now() WHERE id = $1", [id]);
+  });
 }
 
 async function moveMission(
@@ -1498,6 +1527,13 @@ async function step(
     const ready = readiness(t.agent_id);
     if (!mayTakeWork(ready.status)) {
       const reason = `${t.agent_id} is ${ready.status} (${ready.reason}), so Atlas didn't send this task.`;
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
+      moved = true;
+      continue;
+    }
+    // "Free AI only" (Khaneil's switch for this mission): a step whose agent would use paid AI isn't sent.
+    if (m.mode === "live" && paidAiOf(t.agent_id, t.work) && (await freeAiOnly(db, m.id))) {
+      const reason = `Free AI only is on for this mission, and ${t.agent_id} uses paid AI (${paidAiOf(t.agent_id, t.work)}), so Atlas didn't send this step. Nothing was spent.`;
       await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
       moved = true;
       continue;
@@ -2849,6 +2885,18 @@ export async function cancelMission(
         "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
         [m.approval_id],
       );
+    // Cloud work the worker hasn't picked up yet is withdrawn too, so a cancelled mission never runs on Oracle
+    // (ATLAS-CTRL-001 Phase 3). A job already claimed finishes; its report is kept as evidence only. Checked
+    // first: a database without the runtime queue (0023) has nothing to withdraw, and a failed statement would
+    // abort the whole cancel.
+    const [queue] = await db.query<{ ok: boolean }>(
+      "SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok",
+    );
+    if (queue?.ok)
+      await db.query(
+        "UPDATE atlas.runtime_jobs SET state = 'cancelled', finished_at = now(), error = 'Mission cancelled before the worker picked it up.', envelope = envelope - 'nonce' WHERE mission_id = $1 AND state = 'queued'",
+        [m.id],
+      );
     await moveMission(
       db,
       m,
@@ -3268,6 +3316,7 @@ export async function missionView(
     spentUsd: m.spent_usd,
     deadline: ts(m.deadline),
     constraints: json<string[]>(m.constraints, []),
+    freeAiOnly: await freeAiOnly(db, id),
     partial: m.partial,
     plan: json<MissionPlan | null>(m.plan, null),
     planProblems: json<string[]>(m.plan_problems, []),

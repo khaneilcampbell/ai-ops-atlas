@@ -66,6 +66,11 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "operations.cloud_review",
   },
+  "executive-assessment": {
+    label: "Executive assessment of production gaps",
+    format: "md",
+    work: "operations.executive_assessment",
+  },
   "repo-health-report": {
     label: "Repository health report",
     format: "md",
@@ -219,6 +224,9 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "operations.crew_health": 0,
   // One Claude call (Sonnet, at most about $0.06 worst case); the gateway's caps still apply.
   "engineering.repo_health": 0.1,
+  // One Gemini free-tier call ($0, Khaneil 2026-12-30). Kept above zero only as the step's cap if a paid
+  // provider is ever put on Yusuf's route on purpose (EXEC_ROUTE); the gateway's caps still apply.
+  "operations.executive_assessment": 0.01,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -883,6 +891,41 @@ export function engRepo001(): MissionPlan {
   };
 }
 
+export const EXEC_ASSESS_001 = "EXEC-ASSESS-001";
+
+/**
+ * EXEC-ASSESS-001: Executive assessment (ATLAS-EXEC-002, YUSUF-001 step 2; Khaneil 2026-12-30: Gemini free tier).
+ * Yusuf reads Atlas's own records through the site on the Oracle Cloud worker: missions, steps, cloud jobs,
+ * incidents, approvals, the emergency stop and model calls. The gaps are computed in code; one Gemini free-tier call
+ * ranks them (no paid fallback); severity, wording, approval and acceptance stay Atlas's own. Read-only: nothing is created or changed.
+ */
+export function execAssess001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "assess", title: "Yusuf ranks Atlas's production gaps from its records", kind: "work", department: "agent_operations", work: "operations.executive_assessment", agentId: MISSION_COORDINATOR, dependsOn: ["plan"], maxCostUsd: 0.01, deliverables: ["executive-assessment"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Gaps computed in code by read-only tools, each with evidence, impact, action, owner, approval and acceptance", "Each ranked gap is one Atlas computed, at most once; owners are agents Atlas has", "Gemini free tier only; nothing created or changed"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["assess"], deliverables: ["executive-report"], acceptance: ["Links Yusuf's assessment and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: EXEC_ASSESS_001,
+    classification: "business",
+    summary: "Yusuf reads Atlas's own records through the site (read-only), on the Oracle Cloud worker, and Gemini's free tier ranks the production gaps found in code, naming who should act on each. Nothing is created or changed.",
+    departments: ["agent_operations"],
+    tasks,
+    successCriteria: ["The assessment ran on the cloud worker, with its execution id recorded", "Every finding rests on a fact Atlas read, with its owner, approval and acceptance test", "Gemini free tier only: $0, recorded by the gateway"],
+    deliverables: ["executive-assessment", "executive-report"],
+    estimatedCostUsd: 0.01,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "The model invents gaps or owners", mitigation: "Priorities that cite no known fact or name an unknown owner are dropped and counted" },
+        { risk: "A paid model is used", mitigation: "Yusuf's route is Gemini's free tier only (EXEC_ROUTE); Gemini refuses any non-free model; the emergency stop halts it" },
+        { risk: "The cloud worker is offline", mitigation: "The step is marked unavailable; it never falls back to Khaneil's computers" },
+      ],
+    },
+  };
+}
+
 export const TEMPLATES: Readonly<
   Record<
     string,
@@ -945,6 +988,12 @@ export const TEMPLATES: Readonly<
     objective: "Report on the health of khaneilcampbell/ai-ops-atlas from its GitHub facts: maturity, strengths, risks and ranked recommendations, every claim cited.",
     budgetUsd: 0.25,
     build: engRepo001,
+  },
+  [EXEC_ASSESS_001]: {
+    title: "Executive assessment",
+    objective: "Rank Atlas's production gaps from its own records and name who should act on each, every priority cited.",
+    budgetUsd: 0.1,
+    build: execAssess001,
   },
   [OPS_CREW_001]: {
     title: "Operation Crew Health",

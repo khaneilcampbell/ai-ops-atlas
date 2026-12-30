@@ -1,0 +1,43 @@
+/* Configure drawer (src/views/cloud/AgentConfigDrawer.tsx, ATLAS-CTRL-001, layout A): beside the page on a Mac, a bottom sheet on a phone. */
+.acfg-scrim { position: fixed; inset: 0; z-index: 1000; background: transparent; display: flex; justify-content: flex-end; }
+.acfg {
+  width: min(460px, 100%); height: 100%; overflow: auto; background: var(--sage-50); color: var(--ink);
+  border-left: 1px solid var(--sage-300); box-shadow: var(--glass-shadow); padding: var(--space-9) var(--space-10);
+}
+.acfg-head { display: flex; align-items: center; gap: var(--space-5); margin-bottom: var(--space-6); }
+.acfg-head h2 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: var(--text-xl); }
+.acfg-pad { padding: var(--space-6) 0; }
+.acfg-sec { border-top: 1px solid var(--sage-200); padding: var(--space-5) 0; }
+.acfg-sec h3 { margin: 0 0 var(--space-4); font-size: var(--text-sm); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); }
+.acfg-state { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.acfg-state > div { background: var(--sage-100); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
+.acfg-state b { font-size: var(--text-xs); color: var(--ink-3); font-weight: 500; }
+.acfg-state span { font-size: var(--text-sm); }
+.acfg-opts { display: flex; flex-direction: column; gap: var(--space-3); }
+.acfg-opt { display: flex; gap: var(--space-4); align-items: flex-start; padding: var(--space-4); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--white); cursor: pointer; }
+.acfg-opt > span { display: flex; flex-direction: column; gap: var(--space-1); }
+.acfg-opt[data-on] { border-color: var(--gold); background: var(--gold-soft); }
+.acfg-opt[data-off] { opacity: 0.6; background: var(--sage-100); cursor: default; }
+.acfg-opt input { margin-top: 3px; accent-color: var(--gold-deep); }
+.acfg-tag { display: inline-block; margin-left: var(--space-3); padding: 0 var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-xs); background: var(--sage-200); color: var(--ink-3); }
+.acfg-tag.good { color: var(--good); }
+.acfg-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-5); padding: var(--space-2) 0; }
+.acfg-row > span:last-child { text-align: right; }
+.acfg-row select, .acfg-row input { font: inherit; font-size: var(--text-sm); padding: var(--space-2) var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); background: var(--white); max-width: 60%; }
+.acfg-diff { font-family: var(--mono); font-size: var(--text-sm); background: var(--sage-100); border-radius: var(--radius-sm); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.acfg-diff .minus { color: var(--bad); }
+.acfg-diff .plus { color: var(--good); }
+.acfg-ok, .acfg-bad, .acfg-note { border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); font-size: var(--text-sm); margin: 0 0 var(--space-4); }
+.acfg-ok { color: var(--good); background: var(--sage-100); border: 1px solid var(--good); }
+.acfg-bad { color: var(--bad); background: var(--sage-100); border: 1px solid var(--bad); }
+.acfg-note { color: var(--ink-2); background: var(--gold-soft); }
+.acfg-foot { display: flex; justify-content: flex-end; gap: var(--space-4); padding-top: var(--space-4); }
+.acfg-hist { list-style: none; margin: 0; padding: 0; }
+.acfg-hist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-5); padding: var(--space-4) 0; border-top: 1px solid var(--sage-200); }
+.acfg-hist li:first-child { border-top: 0; }
+.acfg-hist li > .muted { grid-column: 1; }
+.acfg-hist li > button, .acfg-hist li > .acfg-tag { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+@media (max-width: 640px) {
+  .acfg-scrim { align-items: flex-end; background: var(--glass); }
+  .acfg { width: 100%; height: auto; max-height: 88vh; border-left: 0; border-radius: var(--radius) var(--radius) 0 0; padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom)); }
+}

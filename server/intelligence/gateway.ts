@@ -81,6 +81,24 @@ export async function ensureGatewaySchema(db: D1) {
   return ensure(db);
 }
 
+/** A reservation with no answer after this long belongs to a call that died mid-way (worker, site or n8n stopped). */
+export const STALE_RESERVATION_MS = 30 * 60_000;
+
+/**
+ * Closes reservations that never got an answer (ATLAS-CTRL-001 Phase 3; 10 Gemini rows sat "reserved" from Dec 24).
+ * They become failed with the estimate kept as their cost, because the provider may have received the call: spend
+ * and free-tier counts stay on the cautious side, and the same run and call is never sent again. Runs before each
+ * new reservation, so it needs no schedule.
+ */
+export async function closeStaleReservations(db: D1, now: number): Promise<number> {
+  await ensure(db);
+  const res = (await db
+    .prepare("UPDATE intelligence_log SET state = 'failed', cost_usd = est_usd, error = 'No answer recorded within 30 minutes; the call stopped mid-way. Atlas keeps the estimate as its cost and does not resend it.', finished_at = ? WHERE state = 'reserved' AND at < ?")
+    .bind(new Date(now).toISOString(), new Date(now - STALE_RESERVATION_MS).toISOString())
+    .run()) as { meta?: { changes?: number }; changes?: number | bigint } | undefined;
+  return Number(res?.meta?.changes ?? res?.changes ?? 0);
+}
+
 async function ensure(db: D1) {
   if (ready.has(db)) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
@@ -233,6 +251,7 @@ const newId = () => `int_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now()): Promise<ReserveAnswer> {
   const db = env.LIVE!;
   await ensure(db);
+  await closeStaleReservations(db, now);
   const at = new Date(now).toISOString();
   const deny = async (reason: string): Promise<ReserveAnswer> => {
     const id = newId();

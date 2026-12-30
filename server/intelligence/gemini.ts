@@ -1,4 +1,5 @@
 import { authorize } from "../../src/intelligence/capabilities";
+import { effectiveGeminiModel, savedGeminiModels, stampConfigRevision } from "./agentConfigStore";
 import { GEMINI_DEFAULT_LIMITS, GEMINI_FREE_MODELS, GEMINI_MISSION_TYPES, GEMINI_PILOT, PROVIDER_MODELS, type GeminiLimits, type GeminiMissionType } from "../../src/intelligence/providers";
 import type { UsageRecord } from "../../src/usage/model";
 import { fromGeminiAnswer } from "../../src/observability/sources";
@@ -11,7 +12,7 @@ import { withDb } from "../data/db";
 import { reply } from "../http";
 import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
-import { ensureGatewaySchema, gatewayKey, gatewaySummary, readSwitches, type GatewayEnv } from "./gateway";
+import { closeStaleReservations, ensureGatewaySchema, gatewayKey, gatewaySummary, readSwitches, type GatewayEnv } from "./gateway";
 import { evidenceRefs, GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 import type { GeminiStatus } from "../../src/intelligence/geminiPanel";
 
@@ -376,6 +377,7 @@ export type ReserveOutcome =
  */
 export async function reserveQuota(db: D1, env: GeminiEnv, r: InferRequest, model: string, estTokens: number, now: number): Promise<ReserveOutcome> {
   await ensure(db);
+  await closeStaleReservations(db, now);
   const at = new Date(now).toISOString();
   const minute = new Date(now - 60_000).toISOString();
   const dayMs = pacificDayStart(now);
@@ -484,7 +486,16 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
   if (r.deadline && Date.parse(r.deadline) <= now) return no("expired", "The work's deadline has passed, so it isn't sent.");
 
   // 2. Free tier, switches and the emergency stop. Unsure means no.
-  const model = PROVIDER_MODELS.gemini[r.slot].model;
+  // The model comes from Khaneil's saved setting for this agent when there is one (ATLAS-CTRL-001), else today's
+  // default for the slot; resolveGeminiModel re-checks the saved row against GEMINI_PILOT and the free list.
+  let setting: Awaited<ReturnType<typeof effectiveGeminiModel>>;
+  try {
+    setting = await effectiveGeminiModel(db, r.agent, r.slot, r.runId);
+  } catch {
+    return no("denied", "Atlas couldn't read this agent's saved AI setting, so nothing was sent.");
+  }
+  if (!setting.ok) return no("denied", setting.reason);
+  const model = setting.model;
   if (!isFreeModel(model)) return no("denied", `${model} isn't on Atlas's free-tier list. Paid models are never used.`, model);
   if (r.live) {
     if (!geminiKey(env)) return no("denied", "No Gemini key on the site (GEMINI_API_KEY). Nothing was sent.", model);
@@ -526,6 +537,7 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
     return { status: "deferred", correlationId, reason: q.reason, retryAt: q.retryAt };
   }
   const id = q.reservation.id;
+  await stampConfigRevision(db, id, setting.revision);
   if (!r.live) {
     await db.prepare("UPDATE intelligence_log SET state = 'done', cost_usd = 0, attempts = 1, finished_at = ? WHERE id = ?").bind(new Date(now).toISOString(), id).run();
     return { status: "dry_run", id, correlationId, reason: "Dry run: every check passed and quota was counted; Gemini wasn't called." };
@@ -590,12 +602,19 @@ export async function geminiStatus(env: GeminiEnv, now = Date.now()): Promise<Ge
   const req = (x: (typeof rows)[number]) => x.attempts ?? MAX_ATTEMPTS;
   const done = rows.filter((x) => x.state === "done" && x.finished_at);
   const lat = done.map((x) => Date.parse(x.finished_at!) - Date.parse(x.at)).filter((n) => n >= 0);
-  const slots = [...new Set((["light", "advanced"] as const).map((s) => PROVIDER_MODELS.gemini[s].model))];
+  // Today's defaults plus any model a saved agent setting points at (ATLAS-CTRL-001), so a saved choice's quota shows.
+  const saved = await savedGeminiModels(db).catch(() => []);
+  const slots = [...new Set([...(["light", "advanced"] as const).map((s) => PROVIDER_MODELS.gemini[s].model), ...saved.map((x) => x.model)])];
+  const slotLabel = (model: string) =>
+    [
+      ...(["light", "advanced"] as const).filter((s) => PROVIDER_MODELS.gemini[s].model === model),
+      ...[...new Set(saved.filter((x) => x.model === model && PROVIDER_MODELS.gemini[x.slot].model !== model).map((x) => `saved for ${x.agent}`))],
+    ].join(", ");
   return {
     configured: { key: !!geminiKey(env), freeTierConfirmed: freeTierConfirmed(env), switchOn: sw.configured, enabledInAtlas: sw.enabled, switchReason: sw.reason },
     freeTierEvidence: { confirmedByOwner: freeTierConfirmed(env), seenFromGoogle: state.free_tier_seen?.v ?? null, seenAt: state.free_tier_seen?.at ?? null },
     models: slots.map((model) => ({
-      slot: (["light", "advanced"] as const).filter((s) => PROVIDER_MODELS.gemini[s].model === model).join(", "),
+      slot: slotLabel(model),
       model, free: isFreeModel(model), limits: limitsFor(env, model),
       usedToday: counted.filter((x) => x.model === model).reduce((a, x) => a + req(x), 0),
       usedMinute: counted.filter((x) => x.model === model && x.at >= minute).reduce((a, x) => a + req(x), 0),
@@ -621,7 +640,8 @@ export async function geminiHealth(env: GeminiEnv, fetcher: typeof fetch = fetch
   await ensure(db);
   const key = geminiKey(env);
   if (!key) return { ok: false, note: "No Gemini key on the site." };
-  const models = [...new Set((["light", "advanced"] as const).map((s) => PROVIDER_MODELS.gemini[s].model))];
+  const saved = await savedGeminiModels(db).catch(() => []);
+  const models = [...new Set([...(["light", "advanced"] as const).map((s) => PROVIDER_MODELS.gemini[s].model), ...saved.map((x) => x.model)])];
   const checks = await Promise.all(models.map(async (m) => ({ model: m, ...(await modelInfo(m, { fetcher, key })) })));
   const note = checks.map((c) => `${c.model} ${c.ok ? "ok" : `failed (${c.status})`}`).join("; ");
   await noteState(db, "health", note, now);
