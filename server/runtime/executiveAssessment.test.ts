@@ -110,7 +110,7 @@ function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "C
   const seen: { host: string; body: string }[] = [];
   const fetcher = (async (url: string, init: RequestInit) => {
     seen.push({ host: new URL(url).host, body: String(init.body) });
-    if (url.includes("generativelanguage.googleapis.com")) {
+    if (new URL(url).host === "generativelanguage.googleapis.com") {
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(gemini) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 400, candidatesTokenCount: 200 }, modelVersion: "gemini-3.5-flash-lite", responseId: "r1" }), { status: 200 });
     }
     return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(claude) }], model: "claude-haiku-5-5", usage: { input_tokens: 1_200, output_tokens: 500 }, stop_reason: "end_turn" }), { status: 200 });
