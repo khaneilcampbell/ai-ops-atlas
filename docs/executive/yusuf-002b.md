@@ -81,3 +81,20 @@ Self-evaluation, report generation and root cause analysis are not assigned: the
   that change only through a pull request Khaneil merges.
 - Outside knowledge and skill text are untrusted until approved in the Feeder or in a pull request.
 - No private vault content goes to any model provider.
+
+## 7. Model permissions proposed for YUSUF-002A (nothing applied)
+
+Khaneil, 18:51Z: Yusuf gets governed access to every model that is operationally verified in Atlas.
+In the last 30 days only two models have done real work: Gemini 3.5 Flash Lite (109 calls done) and
+Gemini 3.8 Flash (5 done). Claude Haiku has one call since Dec 22, and it failed. Sonnet, Opus and the
+OpenAI models have never been called.
+
+| ID | Permission | Cost | State | Needs |
+|---|---|---|---|---|
+| P-1 | Gemini advanced free tier (3.8 Flash): `GEMINI_PILOT["agent-operations-lead"].slots` becomes `["light", "advanced"]`. Still 4 calls a day, counts and states only, `operations_review` only | $0 | Prepared, not applied | Khaneil's OK, then a draft PR after ATLAS-022 passes |
+| P-2 | Claude Haiku, $0.25 a month, 40 a day | Unchanged | In force | Nothing |
+| P-3 | Claude Sonnet | New paid spend | Not operationally verified in Atlas | Khaneil sets a budget, then one verification run |
+| P-4 | OpenAI models | New paid spend | Never called in Atlas | Recommended: not now |
+
+The selector only picks from models that are granted, verified and within budget. It never falls back
+to a paid model on its own.
