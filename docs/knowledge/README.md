@@ -32,3 +32,20 @@ public repository; only skill definitions (already public) live here.
    for the Oracle worker and Yusuf; the Mac app sends vault notes for review.
 5. Knowledge & Skills inside existing pages (mockups first).
 6. One real objective end to end.
+
+## Cloud read path (step 4)
+
+`server/knowledge/search.ts` serves approved knowledge to agents on the Oracle worker while the Macs are
+off. There is no new store: it reads `atlas.memory_items` (vault notes arrive there only through
+Knowledge review) with the existing visibility SQL (`memoryVisibility` through `missionMemoryActor`)
+and the RAG-001 ranking and evidence check, using SELECT only.
+
+- `knowledgeSearch(db, {agentId, question, limit ≤ 8, tag?, domain?})` returns items `{id, title, excerpt ≤ 300,
+  verification, data_class, outside_model_ok, updated_at, age_days, tags, source}` plus `evidence {enough, level, reasons}`.
+  `source.memory` is always `memory:<id>`, and skills copy it into their evidence list. `tag` filters on an exact tag
+  (`skill:incident-investigation`), and `domain` filters on `domain:<skill domain>`.
+- `data_class` is `memory_items.sensitivity`. `outside_model_ok` is a ceiling, not a permission: the agent's own grant
+  still decides. Yusuf's Gemini grant is aggregate only, so no excerpt reaches Gemini for him.
+- `skillsList(domain?)` serves the approved skill cards from `server/knowledge/skillCards.json`, generated from
+  `src/skills/card.ts` and checked by `src/skills/serverCards.test.ts`.
+- Wiring it into Yusuf's skills (#875) is the Yusuf thread's separate PR.

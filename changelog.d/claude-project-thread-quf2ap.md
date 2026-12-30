@@ -1,3 +1,4 @@
 - 2026-12-30 · Skills now have one of 12 competency areas, a safety section, a review date and a standard skill card; reference knowledge can no longer be run as a skill (#878)
 - 2026-12-30 · Your Obsidian vault gets raw, wiki and outputs folders, a generated skill library and a Knowledge Health page that flags notes without sources and broken links (#878)
 - 2026-12-30 · A Refresh vault button at the top of the Library, in the Mac app, updates your Obsidian vault right away instead of waiting for 6 AM, and shows when it last synced. Settings has a new Obsidian vault card with the vault folder, schedule and last run (#878)
+- 2026-12-30 · Approved knowledge and the skill library can now be searched from Atlas's cloud worker, so Yusuf can use them while your Macs are off. It reads only what you approved and marks each item's privacy level (#878)
