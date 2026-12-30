@@ -3236,15 +3236,15 @@ async function missionResultsMany(db: Db, rows: readonly MissionRow[], nowMs = D
   if (!t?.t) return out;
   const latest = await db.query<{ mission_id: string; work: string; summary: string | null }>(
     `SELECT DISTINCT ON (d.mission_id, t.work) d.mission_id, t.work, d.summary FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
-      WHERE d.mission_id = ANY($1::uuid[]) AND t.work IN ('business.profitability', 'commercial.strategy') AND t.state = 'completed' AND NOT d.dry_run
+      WHERE d.mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) AND t.work IN ('business.profitability', 'commercial.strategy') AND t.state = 'completed' AND NOT d.dry_run
       ORDER BY d.mission_id, t.work, d.created_at DESC`,
-    [due.map((m) => m.id)],
+    [JSON.stringify(due.map((m) => m.id))],
   );
   const summaryOf = (id: string, work: string) => latest.find((r) => r.mission_id === id && r.work === work)?.summary ?? "";
   const payments = await db.query<{ mission_code: string | null; livemode: boolean; gross_cents: number; refund_cents: number; paid_on: string | null }>(
     `SELECT mission_code, livemode, gross_cents, refund_cents, to_char(paid_on, 'YYYY-MM-DD') AS paid_on
-       FROM atlas.commerce_payments WHERE livemode OR mission_code = ANY($1::text[])`,
-    [due.map((m) => m.code)],
+       FROM atlas.commerce_payments WHERE livemode OR mission_code IN (SELECT jsonb_array_elements_text($1::jsonb))`,
+    [JSON.stringify(due.map((m) => m.code))],
   );
   for (const m of due) {
     const goal = parseGoal([m.objective, m.desired_outcome ?? "", typeof m.plan === "string" ? m.plan : JSON.stringify(m.plan ?? "")]);
@@ -3392,28 +3392,28 @@ function buildMissionView(m: MissionRow, tasks: TaskRow[], f: ViewParts, names: 
  */
 export async function missionViews(db: Db, ids: readonly string[], names: Map<string, string> = new Map()): Promise<MissionView[]> {
   if (!ids.length) return [];
-  const list = [...ids];
-  const rows = await db.query<MissionRow>(`SELECT ${MISSION_COLS} FROM atlas.missions WHERE id = ANY($1::uuid[])`, [list]);
+  const json = JSON.stringify([...ids]);
+  const rows = await db.query<MissionRow>(`SELECT ${MISSION_COLS} FROM atlas.missions WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)`, [json]);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const tasks = await db.query<TaskRow>(
-    `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id = ANY($1::uuid[]) ORDER BY t.mission_id, t.created_at, t.plan_key`,
-    [list],
+    `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) ORDER BY t.mission_id, t.created_at, t.plan_key`,
+    [json],
   );
   const goalIds = [...new Set(rows.map((r) => r.goal_id).filter((g): g is string => !!g))];
-  const goals = goalIds.length ? await db.query<{ id: string; code: string }>("SELECT id, code FROM atlas.goals WHERE id = ANY($1::uuid[])", [goalIds]) : [];
+  const goals = goalIds.length ? await db.query<{ id: string; code: string }>("SELECT id, code FROM atlas.goals WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)", [JSON.stringify(goalIds)]) : [];
   const deliverables = await db.query<{ mission_id: string; task_id: string; deliverable_key: string }>(
-    "SELECT DISTINCT mission_id, task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id = ANY($1::uuid[])",
-    [list],
+    "SELECT DISTINCT mission_id, task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)",
+    [json],
   );
   const reports = await db.query<{ mission_id: string; from_task_id: string; findings: unknown }>(
     `SELECT DISTINCT ON (from_task_id) mission_id, from_task_id, findings FROM atlas.department_handoffs
-      WHERE mission_id = ANY($1::uuid[]) AND from_task_id IS NOT NULL AND message_type = 'completion_report' AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      WHERE mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) AND from_task_id IS NOT NULL AND message_type = 'completion_report' AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
       ORDER BY from_task_id, created_at DESC, message_id DESC`,
-    [list],
+    [json],
   );
   const free = await db.query<{ mission_id: string; detail: string | null }>(
-    "SELECT DISTINCT ON (mission_id) mission_id, detail FROM atlas.mission_events WHERE mission_id = ANY($1::uuid[]) AND kind = $2 ORDER BY mission_id, id DESC",
-    [list, FREE_AI_ONLY_EVENT],
+    "SELECT DISTINCT ON (mission_id) mission_id, detail FROM atlas.mission_events WHERE mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) AND kind = $2 ORDER BY mission_id, id DESC",
+    [json, FREE_AI_ONLY_EVENT],
   );
   const freeOf = new Map(free.map((r) => [r.mission_id, r.detail === "on"]));
   const results = await missionResultsMany(db, rows);
@@ -3426,7 +3426,7 @@ export async function missionViews(db: Db, ids: readonly string[], names: Map<st
   const tasksBy = group(tasks);
   const delBy = group(deliverables);
   const repBy = group(reports);
-  return list
+  return [...ids]
     .map((id) => byId.get(id))
     .filter((m): m is MissionRow => !!m)
     .map((m) =>
