@@ -110,7 +110,7 @@ export function CloudView() {
             {page.jobs.length ? (
               <div className="cloud-scroll">
                 <table className="table cloud-table cloud-stack">
-                  <thead><tr><th>Mission</th><th>Agent</th><th>Work</th><th>Result</th><th>Waited</th><th>Ran</th><th>Memory after</th><th>When</th><th>Report</th></tr></thead>
+                  <thead><tr><th>Mission</th><th>Agent</th><th>Work</th><th>Result</th><th>Waited</th><th>Ran</th><th>Memory after</th><th>AI used</th><th>When</th><th>Report</th></tr></thead>
                   <tbody>
                     {page.jobs.map((j) => (
                       <tr key={j.id}>
@@ -121,6 +121,7 @@ export function CloudView() {
                         <td data-label="Waited">{j.waited}</td>
                         <td data-label="Ran">{j.ran}</td>
                         <td data-label="Memory after">{j.memory}</td>
+                        <td data-label="AI used">{j.ai}</td>
                         <td data-label="When">{j.when}</td>
                         <td data-label="Report">{j.report ? <button className="text-btn small" onClick={() => { setView("map"); requestAnimationFrame(() => openLibrary({ agent: j.agentId })); }}>Open in Library</button> : "—"}</td>
                       </tr>

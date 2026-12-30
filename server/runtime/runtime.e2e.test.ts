@@ -374,6 +374,8 @@ describe("cloud runtime: Samuel's repository health report", () => {
     expect(detail.spend!.monthUsd).toBeCloseTo(spent[0]!.cost_usd, 4);
     expect(detail.stop).toEqual({ active: false });
     expect(detail.agents).toEqual([expect.objectContaining({ agentId: "repo-intelligence", state: "reported" })]);
+    // Each job shows the model calls it made, read from the same log by run id (ATLAS-CTRL-001 Phase 2).
+    expect(detail.jobs[0]!.ai).toMatchObject({ calls: 1, models: [expect.any(String)] });
   });
 });
 

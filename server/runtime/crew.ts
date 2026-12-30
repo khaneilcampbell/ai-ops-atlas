@@ -9,7 +9,7 @@
 import { professionalProfile } from "../../src/organization/brief";
 import { agentDayLeft, infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
 import type { GeminiMissionType } from "../../src/intelligence/providers";
-import type { JobRow } from "./queue";
+import { runIdFromKey, type JobRow } from "./queue";
 import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
 import { longEnough, postN8nWebhook, type N8nWebhookEnv } from "../n8nWebhook";
 import { OPS_MAX_STEPS, OPS_TOOLS, parseSteps, stepInstructions } from "./opsTools";
@@ -203,7 +203,7 @@ export function observationFor(answer: unknown, records: Record<string, unknown>
 
 /** POST /api/hooks/runtime/infer for a held crew job. */
 /** The run id a crew's calls are logged under (the job's idempotency key, made safe). */
-export const crewRunId = (job: JobRow) => job.envelope.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120);
+export const crewRunId = (job: JobRow) => runIdFromKey(job.envelope.idempotency_key);
 
 /** The most Gemini calls each agent can make in one run of this job's crew (the runtime's ceilings). */
 export function crewCallsByAgent(job: JobRow): Record<string, number> {

@@ -16,9 +16,9 @@ const history = Array.from({ length: 24 }, (_, i) => {
   const cpu = i === 9 ? null : 0.3 + ((i * 7) % 5) / 10 + (i === 20 ? 6 : 0);
   return { hour: new Date(top - (23 - i) * 3_600_000).toISOString(), beats: cpu == null ? 0 : 12, cpuAvg: cpu, cpuMax: cpu == null ? null : cpu * 2, memPct: cpu == null ? null : 34.8 };
 });
-const job = (state: string, mission: string, agent: string, work: string, finishedMin: number, mem: number | null, error: string | null = null) => ({
+const job = (state: string, mission: string, agent: string, work: string, finishedMin: number, mem: number | null, error: string | null = null, ai: { calls: number; models: string[]; configRev: number | null } | null = { calls: 0, models: [], configRev: null }) => ({
   id: `${mission}-${state}`, state, agentId: agent, work, missionCode: mission, title: null, workerId: "atlas-cloud-runtime-01",
-  createdAt: ago(finishedMin + 1), claimedAt: new Date(Date.parse(ago(finishedMin + 1)) + 28_000).toISOString(), finishedAt: ago(finishedMin), error, memUsedMb: mem,
+  createdAt: ago(finishedMin + 1), claimedAt: new Date(Date.parse(ago(finishedMin + 1)) + 28_000).toISOString(), finishedAt: ago(finishedMin), error, memUsedMb: mem, ai,
 });
 const status = (withHistory: boolean) => ({
   configured: true,
@@ -30,7 +30,7 @@ const status = (withHistory: boolean) => ({
     history: withHistory ? history : null,
     idle: withHistory ? { days: 1, cpuP95: 1.4, memP95: 35.2 } : null,
     jobs: [
-      job("reported", "ATLAS-016", "repo-intelligence", "engineering.repo_health", 30, 338),
+      job("reported", "ATLAS-016", "repo-intelligence", "engineering.repo_health", 30, 338, null, { calls: 1, models: ["claude-haiku-4-5"], configRev: null }),
       job("reported", "ATLAS-011", "benjaire-ops-monitor", "operations.cloud_review", 2_200, 316),
     ],
     agents: [

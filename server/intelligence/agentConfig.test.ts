@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { D1, D1Statement } from "../live";
 import { agentConfigControl, agentConfigForApp, agentConfigView, type AgentConfigEnv } from "./agentConfig";
-import { infer, type GeminiEnv, type InferRequest } from "./gemini";
+import { geminiStatus, infer, type GeminiEnv, type InferRequest } from "./gemini";
 import { GEMINI_FREE_MODELS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 
 // Owner-set agent AI settings (ATLAS-CTRL-001 Phase 1) on real in-memory SQLite: the server refuses what the
@@ -122,6 +122,40 @@ describe("agent config: runtime", () => {
     expect(await infer(e, call(), {}, NOW)).toMatchObject({ status: "denied", reason: expect.stringMatching(/No AI/) });
     await e.LIVE!.prepare("UPDATE agent_config SET config = ? WHERE scope = ?").bind(JSON.stringify({ policy: "free_only", models: { advanced: "gemini-4-argon" } }), `agent:${ANDRE}`).run();
     expect(await infer(e, call(), {}, NOW)).toMatchObject({ status: "denied", reason: expect.stringMatching(/no longer fits/) });
+  });
+});
+
+describe("agent config: one run, one setting (Phase 2)", () => {
+  it("a run keeps the revision its first call used; the next run picks up the new one", async () => {
+    const e = env();
+    await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 0, config: change }), e, NOW);
+    const first = call({ runId: "crew-pin", call: 1 });
+    await infer(e, first, {}, NOW);
+    await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 1, config: { policy: "free_only" } }), e, NOW);
+    await infer(e, call({ runId: "crew-pin", call: 2 }), {}, NOW + 1_000);
+    await infer(e, call({ runId: "crew-next", call: 1 }), {}, NOW + 2_000);
+    const rows = (await e.LIVE!.prepare("SELECT run_id, call, model, config_rev FROM intelligence_log ORDER BY at").all<{ run_id: string; call: number; model: string; config_rev: number }>()).results;
+    expect(rows).toEqual([
+      { run_id: "crew-pin", call: 1, model: OTHER, config_rev: 1 },
+      { run_id: "crew-pin", call: 2, model: OTHER, config_rev: 1 },
+      { run_id: "crew-next", call: 1, model: PROVIDER_MODELS.gemini.advanced.model, config_rev: 2 },
+    ]);
+  });
+
+  it("refuses a pinned run whose revision can't be read instead of switching setting", async () => {
+    const e = env();
+    await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 0, config: change }), e, NOW);
+    await infer(e, call({ runId: "crew-gone", call: 1 }), {}, NOW);
+    await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 1, config: { policy: "free_only" } }), e, NOW);
+    await e.LIVE!.prepare("DELETE FROM agent_config_log WHERE revision = 1").run();
+    expect(await infer(e, call({ runId: "crew-gone", call: 2 }), {}, NOW + 1_000)).toMatchObject({ status: "denied", reason: expect.stringMatching(/revision 1/) });
+  });
+
+  it("the quota panel lists a saved model next to today's defaults", async () => {
+    const e = env();
+    await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 0, config: change }), e, NOW);
+    const s = await geminiStatus(e, NOW);
+    expect(s.models.find((m) => m.model === OTHER)).toMatchObject({ free: true, slot: expect.stringContaining(`saved for ${ANDRE}`) });
   });
 });
 
