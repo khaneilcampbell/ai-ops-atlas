@@ -7,6 +7,12 @@ import type { MissionPlan } from "./types";
 
 const PROVIDER_NAME: Record<ProviderId, string> = { anthropic: "Claude", openai: "GPT", gemini: "Gemini free tier" };
 
+/** The paid AI an agent would use through the gateway ("Claude, then GPT"), or null when it uses none. */
+export function paidAiOf(agentId: string): string | null {
+  const paid = (AGENT_INTELLIGENCE[agentId]?.providers ?? []).filter((p) => p !== "gemini");
+  return paid.length ? paid.map((p) => PROVIDER_NAME[p]).join(", then ") : null;
+}
+
 export interface AiPreviewRow {
   agentId: string;
   /** Plan steps this agent does. */
@@ -30,7 +36,8 @@ export interface AiPreview {
 export function aiPreview(plan: Pick<MissionPlan, "tasks"> | null | undefined): AiPreview | null {
   if (!plan?.tasks.length) return null;
   const byAgent = new Map<string, string[]>();
-  for (const t of plan.tasks) byAgent.set(t.agentId, [...(byAgent.get(t.agentId) ?? []), t.title]);
+  // Khaneil's own approval gates (agent "owner") use no AI and aren't an agent, so they aren't listed.
+  for (const t of plan.tasks) if (t.agentId !== "owner") byAgent.set(t.agentId, [...(byAgent.get(t.agentId) ?? []), t.title]);
   const rows: AiPreviewRow[] = [...byAgent].map(([agentId, steps]) => {
     const paid = AGENT_INTELLIGENCE[agentId];
     const free = GEMINI_PILOT[agentId];

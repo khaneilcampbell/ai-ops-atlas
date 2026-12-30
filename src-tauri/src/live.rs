@@ -381,6 +381,8 @@ const MISSION_ACTIONS: &[&str] = &[
     "accept",
     "close-partial",
     "advance",
+    // "Free AI only for this mission" (ATLAS-CTRL-001 Phase 4): holds paid AI steps; Touch ID like the rest.
+    "free-ai-only",
 ];
 
 /// The site path for one of the app's fixed owner reads (server/data/api.ts APP_READS,
@@ -969,6 +971,7 @@ mod tests {
         assert_eq!(ok("missions/understand/x"), None);
         assert_eq!(ok(&format!("missions/{ID}/start")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/cancel")), Some(true));
+        assert_eq!(ok(&format!("missions/{ID}/free-ai-only")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/advance")), Some(false));
         assert_eq!(ok(&format!("missions/{ID}/tasks/{ID}/retry")), Some(true));
         assert_eq!(ok(&format!("approvals/{ID}/decision")), Some(true));

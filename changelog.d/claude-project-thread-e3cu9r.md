@@ -3,3 +3,4 @@
 - 2026-12-30 · Intel → Cloud: a Configure button on each cloud agent opens a side drawer where you pick Andre's free AI models, review the change, confirm (Touch ID on the Mac), see it saved with history, and restore an earlier version; the next model call records which version it used (#865)
 - 2026-12-30 · Each cloud job shows which AI it used and the setting revision; a run keeps the setting it started with (#865)
 - 2026-12-30 · AI calls that stopped mid-way are closed after 30 minutes; cancelling a mission also withdraws its waiting cloud job (#865)
+- 2026-12-30 · Missions show each agent's AI and the most it can cost, with a "Free AI only for this mission" switch that holds paid AI steps (#865)

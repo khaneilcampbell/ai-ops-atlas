@@ -113,6 +113,8 @@ for (const width of [1512, 390]) {
       await expect(approvals).toContainText("Mission limits:");
     }
     await approvals.screenshot({ path: join(OUT, `approval-${width}.png`) });
+    // AI and cost above Approve (ATLAS-CTRL-001 Phase 4, design B): each agent's AI from the code ceiling.
+    await expect(approvals.locator('[data-testid="ai-cost"]')).toContainText("Most this mission's AI can cost");
     // Related strip (mockup D): what the open mission connects to; each chip opens its record.
     const strip = card.locator(".related-strip").first();
     await expect(strip).toContainText("Agents ·");
@@ -175,6 +177,11 @@ for (const width of [1512, 390]) {
     await expect(dry).toContainText("Deliverables");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await dry.screenshot({ path: join(OUT, `dry-run-${width}.png`) });
+    // ATLAS-001 has paid agents (Elijah, Daniel), so its AI and cost box offers "Free AI only for this mission".
+    const ai = dry.locator('[data-testid="ai-cost"]').first();
+    await expect(ai).toContainText("Free AI only for this mission");
+    await expect(ai).toContainText("up to $");
+    await ai.screenshot({ path: join(OUT, `ai-cost-${width}.png`) });
   });
 
   test(`Organizational Learning ${width}`, async ({ page }) => {

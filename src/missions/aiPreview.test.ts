@@ -20,5 +20,6 @@ describe("mission AI and cost preview (ATLAS-CTRL-001 Phase 4)", () => {
     expect(aiPreview({ tasks: [task("a", "benjaire-ops-monitor")] })).toMatchObject({ paidCapUsd: 0, freeOnly: true });
     expect(aiPreview(null)).toBeNull();
     expect(aiPreview({ tasks: [] })).toBeNull();
+    expect(aiPreview({ tasks: [task("g", "owner"), task("a", "benjaire-ops-monitor")] })!.rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor"]);
   });
 });

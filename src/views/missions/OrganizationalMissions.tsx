@@ -13,6 +13,7 @@ import { activeGoalChoices, goalLabel, noGoalFrom, pickedGoalLink } from "../../
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
+import { aiPreview } from "../../missions/aiPreview";
 import { readyMade } from "../../missions/readyMade";
 import { takeGoalMission, takeReadyMade, useGoalMissionRequest, useReadyMadeRequest } from "../../missions/readyMadeRequest";
 import {
@@ -26,6 +27,7 @@ import {
   notLiveYet,
   pendingApprovals,
   retryMissionTask,
+  setMissionFreeAiOnly,
   STARTERS,
   summariseMissions,
   useMissionDetail,
@@ -408,6 +410,57 @@ function HowItRunsBox({ h }: { h: HowItRuns | null }) {
   );
 }
 
+/**
+ * "AI and cost" (ATLAS-CTRL-001 Phase 4, Khaneil picked B on 2026-12-30): which AI each agent in the plan may
+ * use and the most it can cost, from the code ceiling, plus one switch that holds every paid AI step for this
+ * mission. The switch only narrows; the engine enforces it before anything is sent.
+ */
+function AiCostBox({ m, editable, busy, run }: { m: MissionView; editable: boolean; busy: boolean; run: Run }) {
+  const p = aiPreview(m.plan);
+  if (!p || TERMINAL_MISSION_STATES.has(m.state)) return null;
+  const on = m.freeAiOnly === true;
+  const hasPaid = p.rows.some((r) => r.kind === "paid");
+  return (
+    <div className="ai-cost" data-testid="ai-cost">
+      <h4 className="ai-cost-h">AI and cost</h4>
+      <ul className="ai-cost-list small">
+        {p.rows.map((r) => (
+          <li key={r.agentId}>
+            <span className="ai-cost-who">{who(r.agentId)}</span>
+            <span className="muted">{r.ai}{r.kind === "paid" && on ? " · held (Free AI only)" : ""}</span>
+            <span className={r.kind === "paid" ? "" : "ai-cost-free"}>{r.kind === "paid" ? `up to ${usd(r.monthlyCapUsd)} a month` : "$0"}</span>
+          </li>
+        ))}
+        <li className="ai-cost-total">
+          <span>Most this mission's AI can cost</span>
+          <span />
+          <span>
+            <b>{usd(on ? 0 : p.paidCapUsd)}</b> this month (agent caps)
+          </span>
+        </li>
+      </ul>
+      {hasPaid && (
+        <label className="ai-cost-switch small">
+          <input
+            type="checkbox"
+            checked={on}
+            disabled={!editable || busy || m.freeAiOnly === undefined}
+            onChange={(e) => {
+              const next = e.currentTarget.checked;
+              run(() => setMissionFreeAiOnly(m.id, next));
+            }}
+          />
+          <span>
+            <b>Free AI only for this mission</b>
+            <br />
+            <span className="muted">Steps that need Claude or GPT won't run live; nothing paid is spent. Applies from the next step and never widens an agent's setting.</span>
+          </span>
+        </label>
+      )}
+    </div>
+  );
+}
+
 const RESULT_LABEL: Record<NonNullable<MissionView["results"]>["status"], string> = {
   met: "Goal met",
   on_track: "On track",
@@ -474,10 +527,12 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
         <dd>{m.plan ? `${usd(m.plan.estimatedCostUsd)} · risk ${m.plan.risk.level}` : "—"}</dd>
       </dl>
 
+      {approvals.length === 0 && <AiCostBox m={m} editable={editable} busy={busy} run={run} />}
       {approvals.length > 0 && (
         <div className="org-approvals">
           <h3 className="exec-h">Waiting for you</h3>
           <HowItRunsBox h={howItRuns(m.plan)} />
+          <AiCostBox m={m} editable={editable} busy={busy} run={run} />
           <ul className="list exec-box">
             {approvals.map((a) => (
               <li key={a.approvalId} className="list-row">
