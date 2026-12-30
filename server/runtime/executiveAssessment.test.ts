@@ -241,6 +241,15 @@ describe("executive assessment: fixes from ATLAS-022's first live run (2026-12-3
     expect(system).toContain('"priorities": [{"gap": key, "next_action": string}]');
     expect(system).not.toContain('"impact"');
     expect(system).toMatch(/under 350 words/);
+    expect(system).toContain("valid_gap_keys");
+  });
+
+  it("gives both models the exact list of valid gap keys", async () => {
+    const { e, src } = env();
+    const m = models(GEMINI_ANSWER, { summary: "cut" }, "max_tokens");
+    await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    expect(m.seen.map((x) => x.host)).toEqual(["api.anthropic.com", "generativelanguage.googleapis.com"]);
+    for (const x of m.seen) expect(x.body).toMatch(/valid_gap_keys = incidents, ci_red, approved_idle/);
   });
 
   it("reports what a cut-off Claude call cost when Gemini answers after it", async () => {

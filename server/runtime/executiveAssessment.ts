@@ -502,7 +502,7 @@ export function execAggregate(f: ExecFacts): string {
 
 const RULES = [
   "Rank the gaps for Khaneil, most important first: weigh severity, how many records each covers, what blocks what, and what only Khaneil can unblock.",
-  "Use only gap keys from the data, each at most once. Don't invent gaps, numbers or events. If the data can't answer something, put it under unknowns.",
+  "Use only gap keys listed in valid_gap_keys, written exactly as listed, each at most once. Don't invent gaps, numbers or events. If the data can't answer something, put it under unknowns.",
   `For each ranked gap give a one-sentence problem statement, its business or technical impact, and a concrete next action. Owner, when you name one, is one of: ${OWNERS.join(", ")}.`,
   "You only recommend. Nothing is changed, started, approved or merged from this assessment.",
 ];
@@ -525,12 +525,16 @@ export const CLAUDE_SYSTEM = [
   'Answer with one JSON object and nothing else: {"summary": string (at most 2 sentences), "priorities": [{"gap": key, "next_action": string}] (at most 8), "unknowns": [string] (at most 3)}',
 ].join("\n");
 
+/** The exact keys a priority's "gap" must use; both models get the same list (anything else is dropped). */
+export const canonicalGapLine = (f: ExecFacts) => `valid_gap_keys = ${f.gaps.map((g) => gapKey(g.id)).join(", ")}`;
+
 export function claudePrompt(f: ExecFacts): string {
   return [
     `<facts read="${f.collectedAt}">`,
     ...f.facts.map((x) => `${x.id} | ${x.label}: ${x.value}`),
     ...f.gaps.map((x) => `gap ${gapKey(x.id)} | ${x.severity}, ${x.count} record(s): ${x.title}. ${x.detail}${x.dependsOn.length ? ` Blocked by ${x.dependsOn.map(gapKey).join(", ")}.` : ""}`),
     f.unavailable.length ? `Not readable: ${f.unavailable.join(", ")}` : "",
+    canonicalGapLine(f),
     "</facts>",
   ].filter(Boolean).join("\n");
 }
@@ -676,7 +680,7 @@ export async function execAssessInfer(env: ClaudeEnv & GeminiEnv, src: ExecSourc
       const g = await geminiInfer(env, {
         agent: EXEC_ASSESS_AGENT, missionType: "operations_review", runId: claudeLogged ? `${runId.slice(0, 113)}.gemini` : runId, call: 1, slot: "light",
         objective: "Rank Atlas's production gaps and say what to do about each.", instructions: GEMINI_INSTRUCTIONS,
-        context: [{ kind: "aggregate", source: `https://atlas.local/records/${job.id}`, text: `Atlas gaps, read ${facts.collectedAt.slice(0, 16)}Z:\n${execAggregate(facts)}` }],
+        context: [{ kind: "aggregate", source: `https://atlas.local/records/${job.id}`, text: `Atlas gaps, read ${facts.collectedAt.slice(0, 16)}Z:\n${execAggregate(facts)}\n${canonicalGapLine(facts)}` }],
         schema: "exec_assessment", priority: "normal", live,
       }, { fetcher: deps.fetcher, signal: AbortSignal.timeout(EXEC_GEMINI_BUDGET_MS), ...deps.gemini }, now);
       if (g.status === "dry_run") return { status: 200, body: { state: "dry_run", reason: g.reason, facts } };
