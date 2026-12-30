@@ -113,7 +113,8 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
     ? {
         at: done.task.finishedAt,
         missionCode: done.mission.code,
-        findings: done.task.state === "completed" ? done.task.findings.map(parseExecFinding) : [],
+        // The step's own results are in its completion report; mission_tasks.findings holds review findings only.
+        findings: done.task.state === "completed" ? (done.task.reportFindings ?? done.task.findings).map(parseExecFinding) : [],
         error: done.task.state === "failed" ? done.task.error ?? done.task.findings[0] ?? "The step failed without a reason." : null,
         failed: done.task.state === "failed",
       }

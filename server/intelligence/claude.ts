@@ -33,7 +33,7 @@ export interface ClaudeAsk {
 
 export type ClaudeAnswer =
   | { ok: true; text: string; model: string; logId: string; inputTokens: number; outputTokens: number; costUsd: number }
-  | { ok: false; state: "refused" | "dry_run" | "failed"; reason: string; logId?: string };
+  | { ok: false; state: "refused" | "dry_run" | "failed"; reason: string; logId?: string; /** Spent anyway, e.g. on an answer cut off at the output limit. */ costUsd?: number };
 
 const estimate = (s: string) => Math.ceil(s.length / 3.5);
 
@@ -79,10 +79,10 @@ export async function askClaude(env: ClaudeEnv, a: ClaudeAsk, fetcher: typeof fe
       const cached = Math.min(Number(body.usage?.cache_read_input_tokens ?? 0), inputTokens);
       const text = (body.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
       const truncated = body.stop_reason === "max_tokens";
-      await report(env, { id: r.id, outcome: text && !truncated ? "done" : "failed", model: body.model ?? r.model, inputTokens, cachedInputTokens: cached, outputTokens, searches: 0, attempts, error: truncated ? "truncated" : text ? undefined : "empty", memoryIds: [] }, now);
-      if (truncated) return { ok: false, state: "failed", reason: "Claude's answer was cut off at the output limit.", logId: r.id };
-      if (!text) return { ok: false, state: "failed", reason: "Claude answered with no text.", logId: r.id };
       const slot = r.slot as ModelSlot;
+      await report(env, { id: r.id, outcome: text && !truncated ? "done" : "failed", model: body.model ?? r.model, inputTokens, cachedInputTokens: cached, outputTokens, searches: 0, attempts, error: truncated ? "truncated" : text ? undefined : "empty", memoryIds: [] }, now);
+      if (truncated) return { ok: false, state: "failed", reason: "Claude's answer was cut off at the output limit.", logId: r.id, costUsd: costUsd(PROVIDER_MODELS.anthropic[slot], inputTokens, outputTokens, cached, 0) };
+      if (!text) return { ok: false, state: "failed", reason: "Claude answered with no text.", logId: r.id };
       return { ok: true, text, model: body.model ?? r.model, logId: r.id, inputTokens, outputTokens, costUsd: costUsd(PROVIDER_MODELS.anthropic[slot], inputTokens, outputTokens, cached, 0) };
     } catch (e) {
       last = e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network";

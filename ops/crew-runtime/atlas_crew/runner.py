@@ -72,9 +72,10 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
         except EvidenceError as e:
             events.append({"event": "evidence.refused", "url": str(url)[:300], "reason": str(e)})
         except Exception as e:  # noqa: BLE001 - a page that can't be read is just missing evidence
-            events.append({"event": "evidence.unreachable", "url": str(url)[:300], "reason": type(e).__name__})
+            events.append({"event": "evidence.unreachable", "url": str(url)[:300], "reason": why_unreadable(e)})
     if not ledger.sources:
-        return _fail(job, "No source could be read, so there is no evidence to research from. Nothing was sent to a model.", notes, events=events, guard=guard, ledger=ledger)
+        why = "; ".join(f"{_host(ev['url'])}: {ev['reason']}" for ev in events if ev["event"] in ("evidence.refused", "evidence.unreachable"))[:400]
+        return _fail(job, "No source could be read, so there is no evidence to research from. Nothing was sent to a model." + (f" Why: {why}." if why else ""), notes, events=events, guard=guard, ledger=ledger)
 
     from .crews import product_intelligence as pi  # imported here so stdlib-only tests don't need CrewAI
     from .llm import AtlasLLM
@@ -400,6 +401,23 @@ def _fail(job: dict, reason: str, notes: list[str], events: list | None = None, 
 
 
 MAX_PAGE_BYTES = 1_000_000
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlparse
+
+    return (urlparse(str(url)).hostname or str(url))[:100]
+
+
+def why_unreadable(e: BaseException) -> str:
+    """A short, safe reason a page couldn't be read: the HTTP status, or the kind of network error. Never the page body."""
+    import urllib.error
+
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}"
+    if isinstance(e, urllib.error.URLError):
+        return f"network error ({type(e.reason).__name__})"[:80]
+    return type(e).__name__[:80]
 
 
 def fetch_public(url: str) -> str:
