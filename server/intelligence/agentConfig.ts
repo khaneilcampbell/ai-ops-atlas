@@ -153,7 +153,7 @@ export async function agentConfigForApp(req: Request, env: AgentConfigEnv, rest:
   if (method === "GET") return agentConfigControl(new Request(req.url, { method, headers }), env, now);
   if (method !== "POST") return reply(405, { message: "Use GET or POST." });
   const text = await req.text();
-  let body: Record<string, unknown> = {};
+  let body: Record<string, unknown>;
   try {
     body = JSON.parse(text.slice(0, 4_000)) as Record<string, unknown>;
   } catch {
