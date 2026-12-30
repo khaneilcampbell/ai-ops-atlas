@@ -914,7 +914,7 @@ export function execAssess001(): MissionPlan {
     tasks,
     successCriteria: ["The assessment ran on the cloud worker, with its execution id recorded", "Every finding rests on a fact Atlas read, with its owner, approval and acceptance test", "Gemini free tier only: $0, recorded by the gateway"],
     deliverables: ["executive-assessment", "executive-report"],
-    estimatedCostUsd: 0,
+    estimatedCostUsd: 0.01,
     risk: {
       level: "low",
       items: [
