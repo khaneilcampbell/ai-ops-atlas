@@ -944,6 +944,8 @@ agents:
         event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): her first live model work. Audited docs/intelligence/gemini.md against the code and commit history through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, $0) and found 1 of the 7 known gaps (the pilot table misses Leila and Connor); graded 66.7 of 100 (not passed). Also gave two peer reviews; their main issues came from a runner defect that is now fixed. Review only: no edits. Still Level 0"
       - at: 2026-12-20
         event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Brand and Quality Assurance Specialist role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
+      - at: 2026-12-21
+        event: "Aire District launch (ATLAS-COM-002, Khaneil 2026-12-21): assigned Commercial QA (brand, claims, copyright and licensing review of each file before Khaneil sees it) for Benjaire's first consumer brand. No new agent and no new permission. Made so far, all $0: three logo concepts, the five-design Launch Collection and five rendered videos (campaign AD-001, QA passed, waiting on Khaneil's approval). Nothing is registered, listed, published or paid; accounts, domain, listings and launch need Khaneil's approval"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
