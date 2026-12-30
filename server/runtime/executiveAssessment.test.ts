@@ -6,7 +6,7 @@ import type { MissionEnvelope } from "../missions/engine";
 import type { RepoHealthEnv } from "./repoHealth";
 import { runIdOf } from "./repoHealth";
 import type { JobRow } from "./queue";
-import { collectExecFacts, execAggregate, execAssessInfer, validateExecAssessment, EXEC_ASSESS_AGENT, EXEC_ASSESS_WORK, EXEC_ROUTE, EXEC_TOOLS, OWNERS, type ExecFacts, type ExecSources } from "./executiveAssessment";
+import { CLAUDE_SYSTEM, collectExecFacts, execAggregate, normalGapKey, execAssessInfer, validateExecAssessment, EXEC_ASSESS_AGENT, EXEC_ASSESS_WORK, EXEC_ROUTE, EXEC_TOOLS, OWNERS, type ExecFacts, type ExecSources } from "./executiveAssessment";
 import { RUNTIME_ADAPTERS } from "../../src/missions/adapters";
 import { TEMPLATES } from "../../src/missions/templates";
 import { readyMade } from "../../src/missions/readyMade";
@@ -106,14 +106,14 @@ const GEMINI_ANSWER = {
 };
 
 /** One fetch fake for both providers; records where every call went. */
-function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "Claude ranking.", priorities: [{ gap: "incidents", text: "Incidents", severity: "high", impact: "i", next_action: "a" }], unknowns: [] }) {
+function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "Claude ranking.", priorities: [{ gap: "incidents", text: "Incidents", severity: "high", impact: "i", next_action: "a" }], unknowns: [] }, claudeStop = "end_turn") {
   const seen: { host: string; body: string }[] = [];
   const fetcher = (async (url: string, init: RequestInit) => {
     seen.push({ host: new URL(url).host, body: String(init.body) });
     if (new URL(url).host === "generativelanguage.googleapis.com") {
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(gemini) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 400, candidatesTokenCount: 200 }, modelVersion: "gemini-3.5-flash-lite", responseId: "r1" }), { status: 200 });
     }
-    return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(claude) }], model: "claude-haiku-5-5", usage: { input_tokens: 1_200, output_tokens: 500 }, stop_reason: "end_turn" }), { status: 200 });
+    return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(claude) }], model: "claude-haiku-5-5", usage: { input_tokens: 1_200, output_tokens: 500 }, stop_reason: claudeStop }), { status: 200 });
   }) as unknown as typeof fetch;
   return { fetcher, seen };
 }
@@ -223,6 +223,34 @@ describe("executive assessment: the answer is checked against the gaps", () => {
     expect(v.value.decisions.map((d) => d.gap)).toContain("G-approved-idle");
     expect(validateExecAssessment("not json", f)).toEqual({ ok: false, reason: expect.stringMatching(/JSON/) });
     expect(validateExecAssessment({ priorities: [] }, f)).toEqual({ ok: false, reason: expect.stringMatching(/summary/) });
+  });
+});
+
+describe("executive assessment: fixes from ATLAS-022's first live run (2026-12-30)", () => {
+  it("accepts the gap key the way a model echoes it from the data", async () => {
+    expect(["orphan_steps", "gaps.orphan_steps", "gap orphan_steps", "G-orphan-steps", "Orphan_Steps", "gaps.orphan_steps.count", "orphan-steps"].map(normalGapKey)).toEqual(Array(7).fill("orphan_steps"));
+    const { src } = env();
+    const f = (await collectExecFacts(src(), NOW)) as ExecFacts;
+    const v = validateExecAssessment({ summary: "s", priorities: [{ gap: "gaps.ci_red", next_action: "Fix it" }, { gap: "G-orphan-steps", next_action: "Close them" }, { gap: "gaps.made_up" }] }, f);
+    expect(v.ok && v.value.findings.slice(0, 2).map((x) => [x.id, x.rankedBy])).toEqual([["G-ci-red", "model"], ["G-orphan-steps", "model"]]);
+    expect(v.ok && v.value.dropped).toBe(1);
+  });
+
+  it("asks Claude for the compact shape only: key and next action, no restated facts", () => {
+    const system = CLAUDE_SYSTEM;
+    expect(system).toContain('"priorities": [{"gap": key, "next_action": string}]');
+    expect(system).not.toContain('"impact"');
+    expect(system).toMatch(/under 350 words/);
+  });
+
+  it("reports what a cut-off Claude call cost when Gemini answers after it", async () => {
+    const { e, src } = env();
+    const m = models(GEMINI_ANSWER, { summary: "cut" }, "max_tokens");
+    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    expect(r.body).toMatchObject({ state: "answered", model: "gemini-3.5-flash-lite", fallback: [expect.stringMatching(/cut off/)] });
+    const cost = (r.body as { usage: { cost_usd: number } }).usage.cost_usd;
+    expect(cost).toBeGreaterThan(0);
+    expect(cost).toBeLessThanOrEqual(0.01);
   });
 });
 
