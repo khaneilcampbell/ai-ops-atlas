@@ -15,10 +15,10 @@ const answer = (work: string[], extra: Record<string, unknown> = {}) =>
 describe("Ask Atlas AI fallback (Claude Haiku, Dec 22)", () => {
   beforeEach(() => ask.mockReset());
 
-  it("pays from Yusuf's own small Claude share, granted on purpose", () => {
+  it("pays from Yusuf's own Claude share, granted on purpose", () => {
     expect(authorize(UNDERSTAND_AGENT, "intelligence.reason").ok).toBe(true);
     expect(AGENT_INTELLIGENCE[UNDERSTAND_AGENT]).toMatchObject({ providers: ["anthropic"], frontier: false });
-    expect(AGENT_INTELLIGENCE[UNDERSTAND_AGENT].monthlyUsd.anthropic).toBeLessThanOrEqual(0.25);
+    expect(AGENT_INTELLIGENCE[UNDERSTAND_AGENT].monthlyUsd.anthropic).toBe(10); // Khaneil, 2026-12-30 2:07 PM ET: "update claude to 10 dollars a month"
   });
 
   it("asks one light classification call and keeps only work Atlas can plan from words", async () => {

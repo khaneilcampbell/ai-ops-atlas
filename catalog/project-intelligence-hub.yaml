@@ -610,7 +610,7 @@ agents:
     purpose: >-
       Keeps track of every Atlas agent and what to build next: keeps the Agent Registry sheet current and proposes at most one new agent a week for Khaneil to approve or reject. Since Phase 8 it also coordinates Khaneil's executive goals in Mission Control: it turns a goal into a plan of registered agents from fixed templates, checks the plan, and after Khaneil approves it creates the plan's Task Center tasks. It has no model of its own yet; it works through the automations it owns and Atlas's own rules.
     framework: Atlas owning agent (runs through its automations)
-    model: Claude Haiku through the intelligence gateway for his Ask Atlas reading ($0.25 a month, 40 runs a day); Claude Haiku first for his executive assessment too (one call, at most $0.01, inside the same $0.25), with Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) as its only backup; each automation it owns keeps its own model and cap
+    model: Claude Haiku through the intelligence gateway for his Ask Atlas reading ($10 a month since 2026-12-30, 40 runs a day); Claude Haiku first for his executive assessment too (one call, at most $0.01, inside the same $10), with Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) as its only backup; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
     trigger: Its automations run twice a day (registry), daily 6:30am (Compass reports) and Mondays 8am ET
@@ -691,7 +691,7 @@ agents:
           - atlas-step-runner
           - atlas-task-writer
         limitations:
-          - Acts only through the automations it owns and his read-only executive assessment; he has no schedule or credentials of his own. He uses Claude Haiku inside his $0.25 a month for Ask Atlas and the assessment, with Gemini's free tier as the assessment's backup
+          - Acts only through the automations it owns and his read-only executive assessment; he has no schedule or credentials of his own. He uses Claude Haiku inside his $10 a month for Ask Atlas and the assessment, with Gemini's free tier as the assessment's backup
           - New agents need Khaneil's approval
       goals:
         objective: Keep Atlas's agent workforce known, current and growing only with Khaneil's approval.
