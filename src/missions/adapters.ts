@@ -93,7 +93,7 @@ export interface RuntimeAdapter {
   modelCallsPerAttempt: number;
   /**
    * The providers this work actually reasons with, when narrower than the agent's grants. Yusuf's executive
-   * assessment uses Gemini's free tier only (server/runtime/executiveAssessment.ts EXEC_ROUTE; a test ties them).
+   * assessment uses Claude Haiku, then Gemini's free tier (server/runtime/executiveAssessment.ts EXEC_ROUTE; a test ties them).
    */
   providers?: readonly string[];
 }
@@ -114,7 +114,7 @@ export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   { work: "engineering.repo_health", provider: "oracle", job: "repo-health", modelCallsPerAttempt: 1 },
   // ATLAS-EXEC-002 (Khaneil, 2026-12-30): Yusuf's executive assessment. The site runs his read-only tools and makes
   // one Gemini free-tier call through the gateway (server/runtime/executiveAssessment.ts); the worker holds no key.
-  { work: "operations.executive_assessment", provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 1, providers: ["gemini"] },
+  { work: "operations.executive_assessment", provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 2, providers: ["anthropic", "gemini"] },
 ];
 
 export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));

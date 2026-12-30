@@ -23,13 +23,15 @@ describe("mission AI and cost preview (ATLAS-CTRL-001 Phase 4)", () => {
     expect(aiPreview({ tasks: [task("g", "owner"), task("a", "benjaire-ops-monitor")] })!.rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor"]);
   });
 
-  // Yusuf's executive assessment names its own route (Gemini free tier only), so it isn't paid even though his
-  // Ask Atlas grant is Claude; "Free AI only" must not block it. His other work still counts his Claude grant.
+  // A cloud job that names its own route is judged by that route. Yusuf's executive assessment uses Claude Haiku
+  // first since Dec 30 (EXEC_ROUTE), so it counts as paid and "Free AI only" holds it; a job whose route left
+  // Claude out would not.
   it("judges a cloud job with its own route by that route", () => {
-    expect(paidAiOf("agent-operations-lead", "operations.executive_assessment")).toBeNull();
+    expect(paidAiOf("agent-operations-lead", "operations.executive_assessment")).toBe("Claude");
     expect(paidAiOf("agent-operations-lead")).toBe("Claude");
+    expect(paidAiOf("benjaire-ops-monitor", "operations.cloud_review")).toBeNull();
     const p = aiPreview({ tasks: [{ key: "a", title: "Assess", agentId: "agent-operations-lead", work: "operations.executive_assessment" } as never] })!;
-    expect(p.rows[0]).toMatchObject({ ai: "Gemini free tier", kind: "free", monthlyCapUsd: 0 });
-    expect(p.freeOnly).toBe(true);
+    expect(p.rows[0]).toMatchObject({ kind: "paid" });
+    expect(p.freeOnly).toBe(false);
   });
 });

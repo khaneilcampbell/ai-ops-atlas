@@ -33,7 +33,7 @@ import { MISSION_COORDINATOR } from "../../src/missions/types";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
 import { recentFailures } from "./opsTools";
-import { EXEC_ASSESS_WORK, execAssessInfer, type ExecAssessDeps } from "./executiveAssessment";
+import { EXEC_ASSESS_WORK, EXEC_ROUTE, execAssessInfer, type ExecAssessDeps } from "./executiveAssessment";
 import { REPO_HEALTH_WORK, github, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
 import { n8nSnapshot, type N8nEnv } from "../n8n";
 import { engineeringEnabled, type ExecutiveEnv } from "../executive/api";
@@ -189,8 +189,8 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     if (job.work === "research.public_extract" || job.work === "qa.browser_verify") return reply(200, await executionContext(env, seams, d.db, job, now));
     if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env, job, now));
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
-    // Yusuf: Gemini's free tier only by default (EXEC_ROUTE; Khaneil, 2026-12-30: no paid provider without approval).
-    if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "gemini_free" } });
+    // Yusuf: Claude Haiku, then Gemini's free tier if Claude can't answer (EXEC_ROUTE; Khaneil, 2026-12-30).
+    if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: EXEC_ROUTE.length, provider: EXEC_ROUTE[0], route: EXEC_ROUTE } });
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
     const served = { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) };
     // Kept on the job so Atlas can rerun the same rules on these exact records when the report comes back (recheck.ts).

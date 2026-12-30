@@ -155,7 +155,7 @@ export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
   // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
-  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request). His executive assessment on the Oracle worker (EXEC-ASSESS-001) uses Gemini's free tier, not this share; plans nothing himself." },
+  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request). His executive assessment on the Oracle worker (EXEC-ASSESS-001) uses this share first (Claude Haiku, capped at $0.01 a step), with Gemini's free tier as the backup; plans nothing himself." },
   "repo-intelligence": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 2, frontier: false, note: "Samuel: repository health from GitHub facts, on the Oracle Cloud worker; never changes a repository." },
 };
 
@@ -244,8 +244,8 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   },
   // ATLAS-EXEC-002 (Khaneil, 2026-12-30: "grant gemini free too"): Yusuf's executive assessment tries Gemini's
   // free tier first with Atlas-computed counts and states only (server/runtime/executiveAssessment.ts
-  // execAggregate). Gemini free tier only: if Gemini refuses, is out of quota or fails, the step fails and says why;
-  // it never falls back to a paid model (EXEC_ROUTE).
+  // execAggregate). Since Dec 30 10:06 AM ET Claude Haiku answers first (EXEC_ROUTE); Gemini is the free backup.
+  // If both refuse or fail, the step fails and says why; Gemini never moves to a paid model.
   "agent-operations-lead": {
     slots: ["light"], maxClass: "aggregate", requestsPerDay: 4, maxContextTokens: 8_000,
     missionTypes: ["operations_review"],

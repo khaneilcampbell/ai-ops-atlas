@@ -114,7 +114,7 @@ Policy resolution (pure function in `src/intelligence/agentConfig.ts`, used by s
 |---|---|
 | `no_ai` | tier 0; the job runs only if its work kind is model-free, else it is refused with a reason |
 | `free_only` | Gemini free models only (`GEMINI_FREE_MODELS` ∩ the agent's `GEMINI_PILOT` slots); never a paid provider, even as fallback |
-| `balanced` | today's behavior: provider order from `AGENT_INTELLIGENCE`, routing tiers, frontier off |
+| `balanced` | today's behavior: provider order from `AGENT_INTELLIGENCE`, routing tiers, frontier off. Work the code routes to the free tier (`GEMINI_PILOT`) keeps its default free model (ATLAS-022) |
 | `performance` | same list, frontier slot allowed only if the code policy has `frontier: true` |
 | `manual` | exactly one `{provider, model}`; must be in the agent's providers and the provider's model list |
 

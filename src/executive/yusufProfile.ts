@@ -93,7 +93,7 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
       answers: [
         { label: "What is he doing", big: "Not known", why, tone: "" },
         { label: "What needs you", big: "Not known", why, tone: "" },
-        { label: "Is he safe", big: "Read-only", why: "His only cloud job reads records and writes nothing. Gemini free tier only, no paid model.", tone: "" },
+        { label: "Is he safe", big: "Read-only", why: "His only cloud job reads records and writes nothing. Claude Haiku, or Gemini's free tier if Claude can't answer.", tone: "" },
       ],
       latest: null,
       running: null,
@@ -138,7 +138,7 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
       : { label: "What needs you", big: "Nothing", why: `None of the ${plural(latest.findings.length, "finding")} needs your approval.`, tone: "good" };
   const safe: ProfileAnswer = stop
     ? { label: "Is he safe", big: "Stopped", why: `The emergency stop is on: ${stop}`, tone: "warn" }
-    : { label: "Is he safe", big: `Read-only, ${usd(spentUsd)}`, why: "Gemini free tier only, no paid fallback, no writes. Emergency stop off.", tone: "good" };
+    : { label: "Is he safe", big: `Read-only, ${usd(spentUsd)}`, why: "Claude Haiku within his $0.25 a month, Gemini free tier as backup, no writes. Emergency stop off.", tone: "good" };
 
   return {
     answers: [doing, needsYou, safe],

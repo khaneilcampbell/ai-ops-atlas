@@ -77,10 +77,11 @@ function YusufConsole() {
           <h4 className="ys-h">Models and limits</h4>
           <table className="ob-table ys-kv">
             <tbody>
-              <Row label="Assessment">Gemini free tier · 4 a day · counts and states only</Row>
-              <Row label="Ask Atlas">Claude Haiku · $0.25 a month</Row>
-              <Row label="Paid fallback">None</Row>
-              <Row label="Limits">1 model call and 1 attempt a run · 12 s model, 6 s per tool · no writes</Row>
+              <Row label="Assessment">Claude Haiku · at most $0.01 a run</Row>
+              <Row label="Backup">Gemini free tier, only if Claude can't answer · 4 a day · counts and states only</Row>
+              <Row label="Ask Atlas">Claude Haiku · $0.25 a month, shared with the assessment</Row>
+              <Row label="Paid fallback">None beyond Claude</Row>
+              <Row label="Limits">1 answer a run (at most 2 model calls) · 1 attempt · 12 s Gemini, 6 s per tool · no writes</Row>
             </tbody>
           </table>
           <p className="muted small">His grants and limits change only in a reviewed pull request.</p>

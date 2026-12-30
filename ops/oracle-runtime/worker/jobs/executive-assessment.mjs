@@ -1,6 +1,6 @@
 // Yusuf Demir's executive assessment (ATLAS-EXEC-002, YUSUF-001 step 2), run on the cloud worker so it needs no
 // Mac. The worker holds no database credential or model key: the site runs Yusuf's read-only tools, computes the
-// gaps, makes the one reasoning call through the intelligence gateway (Gemini's free tier by default), checks
+// gaps, makes the one reasoning call through the intelligence gateway (Claude Haiku, then Gemini's free tier), checks
 // the answer against the gaps, and answers here. This module only asks for that answer and writes it up.
 // It changes nothing: no task, mission, approval or setting.
 
