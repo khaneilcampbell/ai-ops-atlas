@@ -120,14 +120,16 @@ function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "C
 const quick = { gemini: { sleep: async () => {} } };
 
 describe("executive assessment: wiring and permissions", () => {
-  it("is an Oracle-only, template-only work kind for Yusuf, Gemini free only, with no chip or schedule", () => {
+  it("is an Oracle-only, template-only work kind for Yusuf, Gemini free only, started only by hand from its Ready-made chip, never on a schedule", () => {
     expect(RUNTIME_ADAPTERS.find((a) => a.work === EXEC_ASSESS_WORK)).toMatchObject({ provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 1 });
     expect(workKind(EXEC_ASSESS_WORK)).toMatchObject({ department: "agent_operations", lead: EXEC_ASSESS_AGENT, evidence: true });
     expect(workKind(EXEC_ASSESS_WORK)?.signals.test("rank the production gaps")).toBe(false);
     const t = TEMPLATES["EXEC-ASSESS-001"];
     expect(t.budgetUsd).toBeLessThanOrEqual(0.1);
     expect(t.build().tasks.find((x) => x.work === EXEC_ASSESS_WORK)?.agentId).toBe(EXEC_ASSESS_AGENT);
-    expect(readyMade().map((r) => r.template)).not.toContain("EXEC-ASSESS-001");
+    // The chip only fills the New mission form (PR #871): Khaneil still plans and approves it, and no template
+    // signal or schedule can start it (signals test above; Atlas has no schedule for EXEC-ASSESS-001).
+    expect(readyMade().map((r) => r.template)).toContain("EXEC-ASSESS-001");
     // No paid provider switched on: the route is Gemini's free tier only (Khaneil, 2026-12-30).
     expect(EXEC_ROUTE).toEqual(["gemini_free"]);
     // Intel > Cloud shows what the work really uses, read from the adapter; keep the two in step.
