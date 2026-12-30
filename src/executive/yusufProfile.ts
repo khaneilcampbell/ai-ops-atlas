@@ -138,7 +138,7 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
       : { label: "What needs you", big: "Nothing", why: `None of the ${plural(latest.findings.length, "finding")} needs your approval.`, tone: "good" };
   const safe: ProfileAnswer = stop
     ? { label: "Is he safe", big: "Stopped", why: `The emergency stop is on: ${stop}`, tone: "warn" }
-    : { label: "Is he safe", big: `Read-only, ${usd(spentUsd)}`, why: "Claude Haiku within his $0.25 a month, Gemini free tier as backup, no writes. Emergency stop off.", tone: "good" };
+    : { label: "Is he safe", big: `Read-only, ${usd(spentUsd)}`, why: "Claude Haiku within his $10 a month, Gemini free tier as backup, no writes. Emergency stop off.", tone: "good" };
 
   return {
     answers: [doing, needsYou, safe],
