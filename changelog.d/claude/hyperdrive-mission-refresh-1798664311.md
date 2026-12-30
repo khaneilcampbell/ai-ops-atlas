@@ -1,0 +1,1 @@
+- 2026-12-30 · Mission Control loads its missions with about 8 database queries instead of about 250, and the Ask palette checks running missions every 30 seconds instead of 10, so Atlas stays well inside the site's daily database allowance. Mission Control still refreshes every minute (#881)
