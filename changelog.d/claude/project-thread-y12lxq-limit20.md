@@ -1,0 +1,1 @@
+- 2026-12-30 · A live mission may now make 20 model calls instead of 16, so Leila's crew has room for three full tries. (#PR)
