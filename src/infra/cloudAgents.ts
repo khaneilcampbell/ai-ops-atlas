@@ -45,7 +45,7 @@ function build(): CloudAgent[] {
         missions: [code],
         role: "Lead",
         modelCalls: RUNTIME_ADAPTERS.find((a) => a.work === task.work)?.modelCallsPerAttempt ?? 0,
-        providers: providersOf(task.agentId),
+        providers: [...(RUNTIME_ADAPTERS.find((a) => a.work === task.work)?.providers ?? providersOf(task.agentId))],
       });
     }
   }

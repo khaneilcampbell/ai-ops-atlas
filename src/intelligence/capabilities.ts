@@ -98,7 +98,9 @@ const GATEWAY_FULL = ["intelligence.reason", "intelligence.research", "intellige
 export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // intelligence.reason (Khaneil, 2026-12-22, card "Claude Haiku fallback"): Yusuf reads an Ask Atlas
   // request the word rules can't, one light Claude call that only names department work (server/missions/understandModel.ts).
-  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read", "intelligence.reason"],
+  // intelligence.gemini_free: Khaneil, 2026-12-30 ("grant gemini free too"), for his executive assessment on the
+  // Oracle worker (EXEC-ASSESS-001). Counts and states only, like the Andre + Connor crew; Claude Haiku stays the fallback.
+  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read", "intelligence.reason", "intelligence.gemini_free"],
   "benjaire-product-lab-research": [...RESEARCHER, "research.opportunity_report"],
   "benjaire-product-lab-customers": RESEARCHER,
   "benjaire-product-lab-competitors": RESEARCHER,

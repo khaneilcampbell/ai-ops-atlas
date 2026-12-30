@@ -12,12 +12,15 @@
 //                   (research.product_intelligence, ATLAS-INTEL-001), run by the site through the gateway (crew.ts)
 //   POST infer      {worker_id, job_id, live}  for engineering.repo_health: the site reads GitHub and asks
 //                   Claude once (repoHealth.ts); the worker gets the checked facts and assessment back
+//   POST infer      {worker_id, job_id, live}  for operations.executive_assessment: the site reads Atlas's records,
+//                   computes the gaps and asks Claude Haiku once to rank them (executiveAssessment.ts, ATLAS-EXEC-002)
 //
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.
 
 import { DbUnavailable, type Db } from "../data/db";
 import { healthReport, type HealthEnv } from "../health";
+import type { HealthReport } from "../../src/observability/health";
 import { dataHealth } from "../data/health";
 import { reply } from "../http";
 import { bearerOk } from "../live";
@@ -30,7 +33,10 @@ import { MISSION_COORDINATOR } from "../../src/missions/types";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
 import { recentFailures } from "./opsTools";
-import { REPO_HEALTH_WORK, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
+import { EXEC_ASSESS_WORK, execAssessInfer, type ExecAssessDeps } from "./executiveAssessment";
+import { REPO_HEALTH_WORK, github, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
+import { n8nSnapshot, type N8nEnv } from "../n8n";
+import { engineeringEnabled, type ExecutiveEnv } from "../executive/api";
 import { keepServedContext, recheckReport } from "./recheck";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
@@ -58,6 +64,8 @@ export interface RuntimeSeams extends Seams {
   fileImage?: (env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, base64: string) => Promise<string | null>;
   /** GitHub and Anthropic for Samuel's repository health job; tests replace them. */
   repoHealth?: RepoHealthDeps;
+  /** Anthropic for Yusuf's executive assessment job; tests replace it. */
+  execAssess?: ExecAssessDeps;
   /** What the job's model calls cost, from the gateway's log; tests replace it. */
   spend?: (env: RuntimeApiEnv, job: JobRow) => Promise<number>;
 }
@@ -141,6 +149,16 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
             const r = await repoHealthInfer(env as RepoHealthEnv, job, b.live, seams.repoHealth, now());
             return reply(r.status, r.body);
           }
+          if (job.work === EXEC_ASSESS_WORK) {
+            const r = await execAssessInfer(env as unknown as RepoHealthEnv & GeminiEnv, {
+              // Yusuf's read-only tools: the site's own GET-only GitHub key, n8n's read API, its health checks and the engineering switch.
+              db: d.db, live: env.LIVE, gh: github(env as RepoHealthEnv),
+              n8n: () => n8nSnapshot(env as N8nEnv, null),
+              health: () => (seams.health ? (seams.health() as Promise<HealthReport>) : healthReport(env, null)),
+              engineeringEnabled: engineeringEnabled(env as ExecutiveEnv),
+            }, job, b.live, seams.execAssess, now());
+            return reply(r.status, r.body);
+          }
           if (!CREW_WORKS.includes(job.work)) return reply(409, { message: `This job is ${job.work}; it makes no crew calls.` });
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
@@ -171,6 +189,8 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     if (job.work === "research.public_extract" || job.work === "qa.browser_verify") return reply(200, await executionContext(env, seams, d.db, job, now));
     if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env, job, now));
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
+    // Yusuf: Gemini's free tier only by default (EXEC_ROUTE; Khaneil, 2026-12-30: no paid provider without approval).
+    if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "gemini_free" } });
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
     const served = { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) };
     // Kept on the job so Atlas can rerun the same rules on these exact records when the report comes back (recheck.ts).
@@ -231,7 +251,7 @@ async function opsRecords(env: RuntimeApiEnv, seams: RuntimeSeams, db: Db, now: 
 /** Live spend the gateway recorded for this job's run (sum of finished calls). */
 async function runSpend(env: RuntimeApiEnv, job: JobRow): Promise<number> {
   if (!env.LIVE) return 0;
-  const row = (await env.LIVE.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM intelligence_log WHERE live = 1 AND agent = ? AND run_id = ? AND state IN ('done', 'failed')").bind(job.agent_id, runIdOf(job)).all<{ usd: number }>()).results[0];
+  const row = (await env.LIVE.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM intelligence_log WHERE live = 1 AND agent = ? AND (run_id = ? OR run_id = ?) AND state IN ('done', 'failed')").bind(job.agent_id, runIdOf(job), `${runIdOf(job).slice(0, 113)}.claude`).all<{ usd: number }>()).results[0];
   return Math.round(Number(row?.usd ?? 0) * 1_000_000) / 1_000_000;
 }
 
@@ -279,7 +299,7 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       execution_id: executionId,
       // Free-tier jobs cost $0. Claude calls (repository health) are priced from the gateway's own log for this
       // run, never from the worker's word.
-      cost_usd: job.work === REPO_HEALTH_WORK ? await (seams.spend ?? runSpend)(env, job).catch(() => 0) : 0,
+      cost_usd: job.work === REPO_HEALTH_WORK || job.work === EXEC_ASSESS_WORK ? await (seams.spend ?? runSpend)(env, job).catch(() => 0) : 0,
       model_calls: Math.max(0, Math.min(10, Math.floor(Number(b.model_calls) || 0))),
       sent_at: new Date(now).toISOString(),
     };

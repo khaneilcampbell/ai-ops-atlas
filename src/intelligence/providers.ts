@@ -155,7 +155,7 @@ export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
   // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
-  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request); plans nothing himself." },
+  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request). His executive assessment on the Oracle worker (EXEC-ASSESS-001) uses Gemini's free tier, not this share; plans nothing himself." },
   "repo-intelligence": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 2, frontier: false, note: "Samuel: repository health from GitHub facts, on the Oracle Cloud worker; never changes a repository." },
 };
 
@@ -241,6 +241,16 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
     schemas: ["crew_niche_scout", "crew_market_analysis", "crew_niche_scout_step", "crew_market_analysis_step", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
     review: "Khaneil reviews every research report and launch plan; nothing is published, priced, bought or sent without his approval.",
     note: "Leila Haddad, Product Innovation Lead: six-specialist CrewAI product research crew from public pages (ATLAS-INTEL-001).",
+  },
+  // ATLAS-EXEC-002 (Khaneil, 2026-12-30: "grant gemini free too"): Yusuf's executive assessment tries Gemini's
+  // free tier first with Atlas-computed counts and states only (server/runtime/executiveAssessment.ts
+  // execAggregate); if Gemini refuses, is out of quota or fails, the same job falls back to Claude Haiku.
+  "agent-operations-lead": {
+    slots: ["light"], maxClass: "aggregate", requestsPerDay: 4, maxContextTokens: 8_000,
+    missionTypes: ["operations_review"],
+    schemas: ["exec_assessment"],
+    review: "Advice only: Khaneil decides; nothing is started, approved or changed from the assessment.",
+    note: "Yusuf Demir, Chief of Staff: ranks the production gaps Atlas computes from its own records.",
   },
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,
