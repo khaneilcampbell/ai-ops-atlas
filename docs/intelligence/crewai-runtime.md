@@ -377,3 +377,22 @@ calls 4-7. The other four specialists make one call each, 8-11. At most 5 search
   across the job and lists each search. Snippets are the pages' own claims, not verified facts.
 - **Checks and one retry** as in section 14. Leila's Gemini cap is 22 calls a day (two runs' worth).
 
+
+## 15. A free limit that resets is a wait, not a failure (ATLAS-AGENT-STD-001 Phase 2A, 2026-12-30)
+
+Before: when the site answered a crew call `deferred` (a free Gemini limit used up, nothing run), the crew
+runner raised, the worker reported the job failed, and the engine counted a failed attempt and sent the task
+again about a minute later, three times per Retry (ATLAS-021, Dec 30: 14 such jobs). Now, with no migration:
+
+- The site's infer route records its own `deferred` answer on the job row (`site_deferral` in the job's
+  envelope, `noteDeferral` in `server/runtime/queue.ts`), only while that worker holds the claim. The worker
+  can't set it; text in its report changes nothing.
+- When that job's failure report arrives, the engine (`deferAttempt` in `server/missions/engine.ts`) puts the
+  task back to `ready` with the attempt handed back and `lease_until` at the limit's reset (at least 5 minutes
+  away). The dispatcher sends nothing before then. The next send is a new job with a new idempotency key.
+- The job closes as `cancelled` with an error starting "Deferred:", which the Cloud tab shows as "Deferred",
+  not counted with failures.
+- After 3 deferrals of one task, or when the reset is after the mission's deadline, it fails the normal way
+  ("needs a fix first"), so it stays visible and can't loop. Real failures are unchanged.
+- No worker or crew change, so no Oracle rebuild. Tests: `server/runtime/runtime.e2e.test.ts`
+  ("a free limit that resets is a wait, not a failure").
