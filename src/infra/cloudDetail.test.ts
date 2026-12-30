@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLOUD_AGENTS, CLOUD_AGENT_IDS } from "./cloudAgents";
-import { cloudChart, cloudPage, jobAi, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
+import { MISSION_COORDINATOR } from "../missions/types";
+import { cloudChart, cloudDispatcher, cloudPage, jobAi, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
 
 const NOW = Date.parse("2026-12-21T04:00:00Z");
 const hours = (cpu: (i: number) => number | null): NonNullable<RuntimeDetail["history"]> =>
@@ -98,6 +99,29 @@ describe("cloud page", () => {
     expect(p.machine.find((m) => m.label === "Shape")!.value).toContain("E2.1.Micro");
     expect(p.machine.find((m) => m.label === "Crews")!.value).toBe("On");
     expect(p.safety[0]!.value).toMatch(/^On/);
+  });
+});
+
+describe("Yusuf as the worker's dispatcher (layout B, 2026-12-28)", () => {
+  const j = (id: string, state: string, hoursAgo: number) => ({ ...detail().jobs[0]!, id, state, createdAt: new Date(NOW - hoursAgo * 3_600_000).toISOString() });
+
+  it("is the mission coordinator, who is not one of the agents that run here", () => {
+    const p = cloudPage(status(detail()), nameOf, NOW);
+    expect(p.dispatcher.agentId).toBe(MISSION_COORDINATOR);
+    expect(CLOUD_AGENT_IDS).not.toContain(MISSION_COORDINATOR);
+    expect(p.dispatcher.note).toMatch(/no model calls/);
+  });
+
+  it("counts sent, waiting, failed and the last send from the job records only", () => {
+    const d = cloudDispatcher(detail({ jobs: [j("a", "queued", 1), j("b", "failed", 30), j("c", "expired", 100), j("d", "failed", 200), j("e", "reported", 5)] }), NOW);
+    expect(Object.fromEntries(d.stats.map((s) => [s.label, s.value]))).toEqual({ "sent, last 24 h": "2", waiting: "1", "failed, last 7 days": "2", "since last sent": expect.stringMatching(/1 ?h|hour/) });
+    expect(d.stats.find((s) => s.label.startsWith("failed"))?.tone).toBe("bad");
+    expect(d.note).toContain("newest 5 jobs");
+  });
+
+  it("says so when the site sent no records, and shows no made-up counts", () => {
+    expect(cloudDispatcher(undefined, NOW)).toMatchObject({ stats: [] });
+    expect(cloudDispatcher(detail({ jobs: [] }), NOW).stats.find((s) => s.label === "since last sent")?.value).toBe("none yet");
   });
 });
 

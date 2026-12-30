@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
 import type { Actor } from "../../tasks/types";
 import {
-  BRAND, CAMPAIGNS, MARKETING_ROLES, MARKETING_TEAM, PAUSE_OFF, PLATFORMS, advance, canPublish, connectionState, contentProblems, extraScopes,
+  AIRE_DISTRICT, BRAND, BRANDS, CAMPAIGNS, MARKETING_ROLES, MARKETING_TEAM, PAUSE_OFF, PLATFORMS, advance, canPublish, connectionState, contentProblems, extraScopes,
   memoryAccess, notConnected, postMetrics, setPause, summarize, total, unavailable, verified, estimate,
   type CampaignPackage, type Connection, type ContentPackage, type PublishInput,
 } from ".";
@@ -181,6 +181,47 @@ describe("brand profile and campaign MKT-001", () => {
       expect(canPublish(input({ pkg: { ...p, sha256: "f".repeat(64) } })).mode).toBe("blocked");
     }
   });
+});
+
+describe("Aire District (ATLAS-COM-002)", () => {
+  it("is a proposed brand of Benjaire LLC with no accounts, domain or live product", () => {
+    expect(BRANDS.map((b) => b.name)).toEqual(["Benjaire", "Aire District"]);
+    expect(AIRE_DISTRICT).toMatchObject({ parent: "Benjaire LLC", legalName: "Benjaire LLC", status: "proposed", channels: [] });
+    expect(AIRE_DISTRICT.products.every((p) => p.status !== "on_sale" && p.url === null)).toBe(true);
+    expect(AIRE_DISTRICT.colors.map((c) => c.hex)).toEqual(["#0B0D12", "#7950F2", "#B8BEC9", "#00D9FF"]);
+    for (const c of AIRE_DISTRICT.claims) expect(contentProblems(c.text)).toEqual([]);
+    for (const r of BRAND.restrictions) expect(AIRE_DISTRICT.restrictions).toContain(r);
+    // NS-001 is recorded once (Benjaire) until Khaneil decides where it sells: no second copy here.
+    expect(AIRE_DISTRICT.products.some((p) => p.id === "ns-001")).toBe(false);
+  });
+
+  it("AD-001: 14 QA-passed files, all approved by Khaneil and bound to each delivered file", () => {
+    const c = CAMPAIGNS.find((x) => x.id === "AD-001")!;
+    expect(c.brand).toBe("Aire District");
+    expect(CAMPAIGNS[0].id).toBe("MKT-001");
+    expect(summarize(c)).toMatchObject({ packages: 14, waitingOnFounder: 0, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 14 } });
+    expect(new Set(c.packages.map((p) => p.sha256)).size).toBe(14);
+    // V002, V004 and V005 were replaced by the before/after clips V006-V008: no stale package stays.
+    expect(c.packages.some((p) => ["AD-V002", "AD-V004", "AD-V005"].includes(p.id))).toBe(false);
+    // Four posts a week: no two packages share a day.
+    expect(new Set(c.packages.map((p) => p.slot?.slice(0, 10))).size).toBe(14);
+    for (const p of c.packages as CampaignPackage[]) {
+      expect(p.qa?.passed && p.qa.sha256 === p.sha256).toBe(true);
+      expect(p.aiAssisted).toBe(true);
+      expect(p.durationS >= 10 && p.durationS <= 30).toBe(true);
+      expect(contentProblems(`${p.title} ${p.hook} ${p.cta}`)).toEqual([]);
+      expect(p.stage).toBe("scheduled");
+      expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
+      // QA came before the approval it supports.
+      expect(Date.parse(p.qa!.at) <= Date.parse(p.approval!.at)).toBe(true);
+      // No account is connected, so the only path is Khaneil posting by hand from the package.
+      expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("manual");
+      // A swapped file loses the approval.
+      expect(canPublish(input({ pkg: { ...p, sha256: "f".repeat(64) } })).mode).toBe("blocked");
+    }
+  });
+
+
 });
 
 describe("measurements", () => {

@@ -111,6 +111,8 @@ for (const [name, viewport] of [["desktop", { width: 1512, height: 900 }], ["pho
       await expect(main).toContainText("Memory is above it");
       await expect(main.getByRole("table").nth(0)).toContainText("Repository health report");
       await expect(main).toContainText("inside Andre's job");
+      await expect(main.locator(".cloud-dispatcher")).toContainText("Dispatched by Yusuf");
+      await expect(main.locator(".cloud-dispatcher")).toContainText("no model calls");
       await expect(main.getByRole("button", { name: "Open in Library" })).toHaveCount(2);
       await expect(main).toContainText("Falls back to your Macs");
       await page.screenshot({ path: `${OUT}/${name}-cloud-top.png` });

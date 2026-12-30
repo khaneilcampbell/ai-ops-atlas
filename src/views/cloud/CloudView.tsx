@@ -83,6 +83,25 @@ export function CloudView() {
               </div>
             </section>
 
+            <div className="cloud-stack-col">
+            <section className="card cloud-dispatcher" aria-labelledby="cloud-dispatcher">
+              {(() => {
+                const y = identityFor(page.dispatcher.agentId, catalog.agents);
+                return (
+                  <>
+                    <div className="card-head"><h2 className="grow cloud-agent" id="cloud-dispatcher"><AgentAvatar identity={y} size={24} />Dispatched by {y.name}</h2><span className="muted small">{y.role} · no AI</span></div>
+                    <div className="card-foot">
+                    <p className="muted small">{page.dispatcher.note}</p>
+                    {page.dispatcher.stats.length ? (
+                      <div className="cloud-dispatch-stats">
+                        {page.dispatcher.stats.map((s) => <div key={s.label}><strong className={s.tone === "bad" ? "run-failure" : undefined}>{s.value}</strong><span className="muted small">{s.label}</span></div>)}
+                      </div>
+                    ) : null}
+                    </div>
+                  </>
+                );
+              })()}
+            </section>
             <section className="card" aria-labelledby="cloud-agents">
               <div className="card-head"><h2 className="grow" id="cloud-agents">Agents that run here</h2><span className="muted small">{page.agents.length}</span></div>
               <table className="table cloud-table cloud-stack">
@@ -103,6 +122,7 @@ export function CloudView() {
                 </tbody>
               </table>
             </section>
+            </div>
           </div>
 
           <section className="card" aria-labelledby="cloud-jobs">
