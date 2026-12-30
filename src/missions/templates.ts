@@ -224,8 +224,9 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "operations.crew_health": 0,
   // One Claude call (Sonnet, at most about $0.06 worst case); the gateway's caps still apply.
   "engineering.repo_health": 0.1,
-  // One Claude Haiku call (about $0.001); the gateway's caps and Yusuf's $0.25 monthly share still apply.
-  "operations.executive_assessment": 0.02,
+  // One Gemini free-tier call ($0, Khaneil 2026-12-30). Kept above zero only as the step's cap if a paid
+  // provider is ever put on Yusuf's route on purpose (EXEC_ROUTE); the gateway's caps still apply.
+  "operations.executive_assessment": 0.01,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -893,7 +894,7 @@ export function engRepo001(): MissionPlan {
 export const EXEC_ASSESS_001 = "EXEC-ASSESS-001";
 
 /**
- * EXEC-ASSESS-001: Executive assessment (ATLAS-EXEC-002, YUSUF-001; Khaneil's card 2026-12-30: Claude Haiku).
+ * EXEC-ASSESS-001: Executive assessment (ATLAS-EXEC-002, YUSUF-001 step 2; Khaneil 2026-12-30: Gemini free tier).
  * Yusuf reads Atlas's own records through the site on the Oracle Cloud worker: missions, steps, cloud jobs,
  * incidents, approvals, the emergency stop and model calls. The gaps are computed in code; one Claude Haiku call
  * ranks them and names an owner for each, citing the facts. Read-only: nothing is created or changed.
@@ -901,24 +902,24 @@ export const EXEC_ASSESS_001 = "EXEC-ASSESS-001";
 export function execAssess001(): MissionPlan {
   const tasks: T[] = [
     task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
-    task({ key: "assess", title: "Yusuf ranks Atlas's production gaps from its records", kind: "work", department: "agent_operations", work: "operations.executive_assessment", agentId: MISSION_COORDINATOR, dependsOn: ["plan"], maxCostUsd: 0.02, deliverables: ["executive-assessment"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Facts and gaps computed in code from Atlas's records", "Every priority cites a fact or gap and names an owner Atlas has", "Nothing created or changed"] }),
+    task({ key: "assess", title: "Yusuf ranks Atlas's production gaps from its records", kind: "work", department: "agent_operations", work: "operations.executive_assessment", agentId: MISSION_COORDINATOR, dependsOn: ["plan"], maxCostUsd: 0.01, deliverables: ["executive-assessment"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Gaps computed in code by read-only tools, each with evidence, impact, action, owner, approval and acceptance", "Each ranked gap is one Atlas computed, at most once; owners are agents Atlas has", "Gemini free tier only; nothing created or changed"] }),
     task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["assess"], deliverables: ["executive-report"], acceptance: ["Links Yusuf's assessment and the cloud execution evidence"] }),
   ];
   return {
     schema: "atlas-mission-plan/1",
     template: EXEC_ASSESS_001,
     classification: "business",
-    summary: "Yusuf reads Atlas's own records through the site (read-only), on the Oracle Cloud worker, and Claude Haiku ranks the production gaps found in code, naming who should act on each. Nothing is created or changed.",
+    summary: "Yusuf reads Atlas's own records through the site (read-only), on the Oracle Cloud worker, and Gemini's free tier ranks the production gaps found in code, naming who should act on each. Nothing is created or changed.",
     departments: ["agent_operations"],
     tasks,
-    successCriteria: ["The assessment ran on the cloud worker, with its execution id recorded", "Every priority cites a fact or gap from Atlas's records", "Spend inside the step cap, recorded by the gateway"],
+    successCriteria: ["The assessment ran on the cloud worker, with its execution id recorded", "Every finding rests on a fact Atlas read, with its owner, approval and acceptance test", "Gemini free tier only: $0, recorded by the gateway"],
     deliverables: ["executive-assessment", "executive-report"],
-    estimatedCostUsd: 0.02,
+    estimatedCostUsd: 0,
     risk: {
       level: "low",
       items: [
-        { risk: "Claude invents gaps or owners", mitigation: "Priorities that cite no known fact or name an unknown owner are dropped and counted" },
-        { risk: "Spend runs past the cap", mitigation: "The gateway's per-call cap, Yusuf's $0.25 monthly share and the Anthropic stop; the emergency stop halts it" },
+        { risk: "The model invents gaps or owners", mitigation: "Priorities that cite no known fact or name an unknown owner are dropped and counted" },
+        { risk: "A paid model is used", mitigation: "Yusuf's route is Gemini's free tier only (EXEC_ROUTE); Gemini refuses any non-free model; the emergency stop halts it" },
         { risk: "The cloud worker is offline", mitigation: "The step is marked unavailable; it never falls back to Khaneil's computers" },
       ],
     },

@@ -64,33 +64,39 @@ Reads only: GitHub API (PRs, CI), Context Bridge pack (ChatGPT, /mcp off)
 Overlaps: PR #865 (agent AI settings), PR #860 (dispatcher card), PR #846/#851/#852 (agent spec), continuous missions thread
 ```
 
-## 4. Recommended runtime architecture (no new framework)
+## 4. Runtime architecture (built, YUSUF-001 step 2)
 
-Reuse the pull worker exactly as Samuel's repository health report does (ENG-REPO-001). Built on this
-branch after Khaneil's card on 2026-12-30 ("Use Claude Haiku"): work kind
-`operations.executive_assessment`, mission template `EXEC-ASSESS-001`, on `atlas.runtime_jobs`:
+Reuse the pull worker exactly as Samuel's repository health report does (ENG-REPO-001). Work kind
+`operations.executive_assessment`, mission template `EXEC-ASSESS-001`, on `atlas.runtime_jobs`. Model:
+Gemini's free tier (Khaneil 2026-12-30, "grant gemini free too"), which replaced the Haiku version first built.
 
 1. Khaneil files the mission by its template code. There is no Ready-made chip (a screen change, so
    mockups first) and no schedule (needs his approval).
-2. The worker claims the job with its existing key and calls `infer` once, with no retry. The site
-   (`server/runtime/executiveAssessment.ts`) reads Atlas's records itself with SELECT only: missions,
-   steps, cloud worker and jobs, engineering incidents, approvals, the emergency stop and model calls.
-   It computes the facts and the gaps in code, then makes one Claude Haiku call through the gateway on
-   Yusuf's existing grant to rank them and name an owner. The worker never holds a model key or a
-   database credential.
-3. Priorities that cite no fact or gap, or name an owner Atlas doesn't have, are dropped and counted.
-   The report is the step's result: ranked priorities, decisions for Khaneil, the gaps, the facts and
-   the cost from the gateway's own log.
-4. Limits that already exist: lease and deadline per job, concurrency 1, Yusuf's $0.25 a month and 40
-   runs a day, the Anthropic stop, the emergency stop and the autonomy ceiling. A tool-choosing loop
-   (CrewAI) is left for later; one call is enough to rank gaps computed in code.
+2. The worker claims the job with its existing key and calls `infer` once, with no retry. The worker
+   holds no model key, no database credential and no GitHub or n8n key.
+3. The site (`server/runtime/executiveAssessment.ts`) runs 12 read-only tools itself (section 11), each
+   with a 6-second limit. A tool that fails or is not connected is recorded as such; it never stops the
+   others, and it is never reported as healthy.
+4. The gaps are computed in code from those facts (rules in `GAP_RULES`). Each gap carries an id,
+   problem, severity, evidence (fact ids), impact, recommended action, owner, the approval it needs,
+   acceptance criteria and what blocks it.
+5. One Gemini free call ranks them, with counts and states only (gap keys, severity, counts, approval
+   needed; no names, ids, titles or record text), schema `exec_assessment`, 12-second limit. Gemini may
+   only order the gaps and suggest wording. Code refuses unknown gaps and repeats (counted), and the
+   approval and acceptance always come from code, never from the model. A gap the model leaves out is
+   still reported, marked "ranked by code".
+6. If there are no gaps, no model is called. If Gemini is off, over its daily limit or answers badly,
+   the step fails and says why. **The route is Gemini only**: Claude support stays in the code for a
+   later decision, but it is not on the route, so no paid model can run as a fallback.
+7. The report is the step's result: findings, decisions for Khaneil, the tool results, the facts,
+   unknowns, and the cost from the gateway's own log ($0).
 
 ## 5. Model access and cost
 
 | Provider | Access verified | Use for Yusuf | Cost per assessment (estimate) |
 |---|---|---|---|
-| Gemini (free tier) | Yes: 74 live calls done, 14 failed, 10 stuck "reserved" since Dec 24 (cleaned up by PR #865) | Routine triage and the daily briefing | $0 (free tier daily limits apply) |
-| Claude Haiku | Yes: site key reached the API on Dec 22 (billed $0.0003) | Classification (already granted) | about $0.0007 (4k in, 600 out) |
+| Gemini (free tier) | Yes: 74 live calls done, 14 failed, 10 stuck "reserved" since Dec 24 (cleaned up by PR #865) | **Granted 2026-12-30**: the executive assessment (4 calls a day, counts only) | $0 (free tier daily limits apply) |
+| Claude Haiku | Yes: site key reached the API on Dec 22 (billed $0.0003) | Ask Atlas classification only (already granted); not on the assessment route | about $0.0007 (4k in, 600 out) |
 | Claude Sonnet | Same key; not granted to Yusuf | Engineering diagnosis | about $0.04 (8k in, 2k out) |
 | Claude Opus | Same key; not granted to Yusuf | Code changes, through the existing Engineer only | not proposed |
 | OpenAI | **Not verified**: 0 calls ever through the gateway; off unless the Pages variable is set | Second opinion only (Khaneil's Dec 15 rule) | not proposed |
@@ -125,7 +131,7 @@ Every row maps to a gate that already exists in code; nothing here relies on ins
 
 | Phase | Depends on | Acceptance (measured) | Boundary | Rollback | Status |
 |---|---|---|---|---|---|
-| YUSUF-001 Executive intelligence | none | Assessment above; his one AI path completes a call; `operations.executive_assessment` job runs on Oracle with one Claude Haiku call and stores a ranked gap list | No new grant, no schedule, no chip | Revert the PR; the worker ignores unknown kinds | Step 1 (fix + this file) and step 2 (the job, Haiku per Khaneil's card 2026-12-30) built on this branch, not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
+| YUSUF-001 Executive intelligence | none | Assessment above; his Ask Atlas call completes; `operations.executive_assessment` runs on Oracle with one Gemini free call and stores the findings (section 13) | One grant (`intelligence.gemini_free`, counts only), no schedule, no chip, no writes | Revert the PR; the worker ignores unknown kinds | Steps 1 and 2 built on this branch (draft PR #866), not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
 | YUSUF-002 Tool integration | 001, PR #865 | Every tool Yusuf can call listed with purpose, scope, auth, limit and log, from code, in his profile | Read tools only | Revert | Not started |
 | YUSUF-003 Remediation | 002 | Detected gaps (G-9 style) become a ranked queue; each engineering one gets a draft PR with checks, never merged | Engineering switch stays Khaneil's | Switch off Engineering; revert | Not started |
 | YUSUF-004 Workforce leadership | 003 | Delegation uses Academy grades; reassignment recorded with reason; deliverables checked against acceptance | Existing approvals | Revert | Not started |
@@ -142,7 +148,74 @@ grant, same model, same monthly share; the worst-case call goes from $0.0003 to 
 
 ## 9. Decisions for Khaneil
 
-1. Decided 2026-12-30: Claude Haiku on his existing grant, not Gemini. Built on this branch. After merge, one Oracle rebuild, then start `EXEC-ASSESS-001` once to prove it live (about $0.001).
+1. Decided 2026-12-30: Gemini's free tier for the assessment ("grant gemini free too"), replacing the Haiku version. Built on this branch. After merge, one Oracle rebuild, then start `EXEC-ASSESS-001` once to prove it live ($0).
 2. Close ATLAS-007's open steps (12 in all, 2 of them Yusuf's) and fix the reject path (G-9). The code fix is a draft PR; the data clean-up is a production write.
 3. Start or schedule ATLAS-018 and ATLAS-019, approved 2026-12-28 and waiting since.
 4. Pick a layout for Yusuf's profile (mockups first, before any screen is built).
+
+## 10. Capability matrix after step 2
+
+| Capability | Before | After | Where it is enforced |
+|---|---|---|---|
+| Ask Atlas classification (Claude Haiku) | Granted, failed by truncation | Granted, fixed | `AGENT_INTELLIGENCE`, gateway monthly share $0.25 |
+| Gemini free tier | None | `intelligence.gemini_free`, slot light, 4 calls a day, 8k tokens, mission type `operations_review`, schema `exec_assessment`, counts only | `capabilities.ts`, `GEMINI_PILOT`, `server/intelligence/gemini.ts` |
+| Executive assessment job | None | `operations.executive_assessment` on the Oracle worker, 1 model call per attempt, 1 attempt | `src/missions/adapters.ts`, `templates.ts`, worker `JOBS` |
+| Read production records | `status.read` (in app) | 12 site tools, SELECT and GET only | `executiveAssessment.ts`, tested to contain no write statements |
+| Write anything, remediate, schedule | None | None | No such tool exists; `client.test.ts` allows his department only this work kind |
+| Paid model fallback | n/a | None | `EXEC_ROUTE = ["gemini_free"]`; test fails if a paid provider is added |
+| Change his own grants or limits | Not possible | Not possible | Grants and limits are code, changed only by a reviewed PR |
+
+## 11. Read-only tool inventory
+
+| Tool | Reads | Auth (held by the site) | Gaps it can raise |
+|---|---|---|---|
+| mission_board | missions, mission steps | Database binding | approved missions idle over 24 h, orphan steps on closed missions, recurring failed steps |
+| cloud_runtime | cloud workers, cloud jobs | Database binding | worker silent over 30 min, recurring failed jobs |
+| engineering_incidents | open engineering incidents, the engineering switch | Database binding, site setting | open incidents, automatic repair off while incidents are open |
+| github_ci | open PRs, latest `main` CI runs | `GITHUB_TOKEN` (read) | `main` CI red, 5+ drafts untouched 14 days |
+| n8n_executions | workflows, recent executions | `N8N_API_KEY` (read) | failing workflows, published workflows silent |
+| integration_health | the site's own health checks, by state | none new | integrations down |
+| approvals | pending approvals | Database binding | approvals waiting over 48 h |
+| compass_objectives | goal counts only (wording stays private) | Database binding | active goals with no owner agent |
+| agent_competency | Academy assessments, counts | Database binding | none yet (facts only) |
+| operational_memory | memory items, verified or not | Database binding | none yet (facts only) |
+| controls | emergency stop | D1 | emergency stop on |
+| model_calls | gateway call log | D1 | stuck reservations, recurring failed live calls |
+
+Not built, said plainly: no CrewAI loop (one bounded call is enough to rank gaps computed in code); Compass
+alignment is counts only; Academy has no per-agent breakdown; n8n failure detail is names only; no Context
+Bridge or memory search tool.
+
+## 12. Security validation
+
+Checked by tests on this branch (`server/runtime/executiveAssessment.test.ts`, `client.test.ts`,
+`gemini.test.ts`, worker `executive-assessment.test.mjs`):
+- Every tool statement is SELECT and every outside call is GET; no write grant is added.
+- The context sent to Gemini contains no identifiers, names or free text, only gap keys, counts and states.
+- The emergency stop refuses the call before any fetch.
+- Gemini off gives an explicit failure with no Anthropic call; a paid provider runs only if someone adds it
+  to the route in a reviewed PR.
+- Unknown gaps and owners from the model are refused; approval and acceptance come from code.
+- Wrong work kind or agent is refused (409); a dry run spends nothing; slow or unreachable tools are recorded.
+- The worker report shows every finding, tool result, unknown and the cost, so nothing is hidden.
+
+Not proven yet: none of this has run live. Unit tests are not proof of production behavior.
+
+## 13. First-run verification plan (after Khaneil merges)
+
+1. Confirm the Pages variables `INTELLIGENCE_GEMINI=on`, `GEMINI_API_KEY`, `GEMINI_FREE_TIER=confirmed`,
+   `N8N_API_KEY` and `GITHUB_TOKEN` are set (missing ones show as "not connected", not as failures).
+2. One Oracle rebuild (new worker code); check `runtime_workers.version` names the merge commit.
+3. Khaneil files and starts `EXEC-ASSESS-001` once.
+4. Pass when: one job reaches `reported`; `intelligence_log` has exactly one Gemini row for that run,
+   $0, and no Anthropic or OpenAI row; the report lists all 12 tools with their state; every finding
+   has evidence, owner, approval and acceptance; the ATLAS-007 orphans and ATLAS-018/019 idle show up
+   if still true; no database row other than the job and its step changed.
+5. Fail and roll back (revert the PR) if any paid row appears or any record is changed.
+
+## 14. Readiness for YUSUF-002
+
+Ready to start once step 2 is proven live (section 13). YUSUF-002 then lists Yusuf's tools, scopes, auth,
+limits and logs in his profile from this code, which needs Khaneil's layout pick first (decision 4), and
+builds on PR #865's saved per-agent model settings. Overlaps: PR #860 is merged (dispatcher card); PR #865
+looks up a job's model calls by its exact run id, which matches this job's Gemini row (same run id).

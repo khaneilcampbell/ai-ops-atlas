@@ -148,7 +148,9 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
     answer: card.answers[1].answer,
     detail: last ? `Last: ${[last.missionCode, nameOf(last.agentId)].filter(Boolean).join(", ")}, ${formatDay(last.finishedAt ?? last.createdAt, { month: "short", day: "numeric" })}` : card.answers[1].detail,
   };
-  const shares = CLOUD_AGENTS.reduce((sum, a, i, all) => (all.findIndex((b) => b.agentId === a.agentId) === i ? sum + Object.values(AGENT_INTELLIGENCE[a.agentId]?.monthlyUsd ?? {}).reduce((x, y) => x + (y ?? 0), 0) : sum), 0);
+  // Paid shares of agents whose cloud work can reach a paid provider (Yusuf's assessment is Gemini free only).
+  const paid = CLOUD_AGENTS.filter((a) => a.providers.some((p) => p !== "gemini"));
+  const shares = paid.reduce((sum, a, i, all) => (all.findIndex((b) => b.agentId === a.agentId) === i ? sum + Object.values(AGENT_INTELLIGENCE[a.agentId]?.monthlyUsd ?? {}).reduce((x, y) => x + (y ?? 0), 0) : sum), 0);
   const spend: CloudAnswer = d?.spend
     ? { question: "AI spend on cloud jobs", answer: money(d.spend.monthUsd), detail: `This month · paid shares ${money(shares)} a month · Gemini is free tier` }
     : { question: "AI spend on cloud jobs", answer: "Not recorded", detail: "The gateway's spend log couldn't be read." };

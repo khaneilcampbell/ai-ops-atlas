@@ -51,7 +51,7 @@ describe("cloud agents", () => {
     );
     expect(CLOUD_AGENTS).toHaveLength(8);
     expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor", "agent-operations-lead"]));
-    expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 1, providers: ["anthropic"] });
+    expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 1, providers: ["gemini"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "qa.browser_verify")).toMatchObject({ missions: ["EXEC-001"], modelCalls: 0 });
     expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "operations.cloud_review")).toMatchObject({ modelCalls: 0 });
@@ -68,7 +68,7 @@ describe("cloud page", () => {
       ["AI spend on cloud jobs", "$0.00"],
     ]);
     expect(p.answers[1].detail).toBe("Last: ATLAS-011, Andre Thompson, Dec 19");
-    expect(p.answers[3].detail).toContain("paid shares $0.50 a month");
+    expect(p.answers[3].detail).toContain("paid shares $0.25 a month");
   });
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
@@ -79,7 +79,7 @@ describe("cloud page", () => {
     expect(rows[1]!.work).toContain("Public web evidence");
     expect(rows[2]).toMatchObject({ work: "Browser verification of the product page", lastRun: "not run yet", ai: "None" });
     expect(rows[3]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
-    expect(rows[4]).toMatchObject({ work: "Executive assessment of production gaps", lastRun: "not run yet", ai: "Claude", role: "Lead" });
+    expect(rows[4]).toMatchObject({ work: "Executive assessment of production gaps", lastRun: "not run yet", ai: "Gemini free tier", role: "Lead" });
     expect(rows[5]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
   });
 
