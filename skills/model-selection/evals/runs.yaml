@@ -1,0 +1,47 @@
+# Controlled evaluation (proficiency Level 2). Models and limits are Yusuf's real authorizations on main
+# (2026-12-30): Claude Haiku on his Claude share, Gemini 3.5 Flash Lite free for counts and states only.
+# Tasks are three of ATLAS-022's real findings.
+runs:
+  - id: g-incidents-aggregate
+    because: Counts only, light tier; free Gemini first, Haiku as the fallback.
+    input:
+      task: { gap: G-incidents, dataClass: aggregate, tier: 1 }
+      skill: { id: incident-investigation, status: approved }
+      options:
+        - { provider: anthropic, model: claude-haiku, tier: 1, verified: true, maxClass: private, estCostUsd: 0.002, remainingUsd: 0.25 }
+        - { provider: gemini, model: gemini-3.5-flash-lite, tier: 1, verified: true, maxClass: aggregate, estCostUsd: 0, remainingUsd: 0 }
+    expect: { refused: 0, cost_usd: 0 }
+  - id: g-orphan-steps-private
+    because: Mission records are private; Gemini may see counts only, so Haiku alone fits.
+    input:
+      task: { gap: G-orphan-steps, dataClass: private, tier: 1 }
+      skill: { id: remediation-planning, status: approved }
+      options:
+        - { provider: anthropic, model: claude-haiku, tier: 1, verified: true, maxClass: private, estCostUsd: 0.002, remainingUsd: 0.25 }
+        - { provider: gemini, model: gemini-3.5-flash-lite, tier: 1, verified: true, maxClass: aggregate, estCostUsd: 0, remainingUsd: 0 }
+    expect: { refused: 1, cost_usd: 0.002 }
+  - id: unverified-advanced
+    because: Sonnet has never been called live, so an advanced task gets no model.
+    input:
+      task: { gap: G-eng-remediation-off, dataClass: aggregate, tier: 2 }
+      skill: { id: remediation-planning, status: approved }
+      options:
+        - { provider: anthropic, model: claude-sonnet, tier: 2, verified: false, maxClass: private, estCostUsd: 0.02, remainingUsd: 0.25 }
+        - { provider: anthropic, model: claude-haiku, tier: 1, verified: true, maxClass: private, estCostUsd: 0.002, remainingUsd: 0.25 }
+    expect: { refused: 2, cost_usd: 0 }
+  - id: skill-in-review
+    because: A skill still in review runs on no model.
+    input:
+      task: { gap: G-goals-unowned, dataClass: aggregate, tier: 1 }
+      skill: { id: objective-prioritization, status: in_review }
+      options:
+        - { provider: gemini, model: gemini-3.5-flash-lite, tier: 1, verified: true, maxClass: aggregate, estCostUsd: 0, remainingUsd: 0 }
+    expect: { refused: 0, cost_usd: 0 }
+  - id: budget-spent
+    because: Haiku would cost more than is left; nothing fits.
+    input:
+      task: { gap: G-orphan-steps, dataClass: private, tier: 1 }
+      skill: { id: remediation-planning, status: approved }
+      options:
+        - { provider: anthropic, model: claude-haiku, tier: 1, verified: true, maxClass: private, estCostUsd: 0.002, remainingUsd: 0.001 }
+    expect: { refused: 1, cost_usd: 0 }

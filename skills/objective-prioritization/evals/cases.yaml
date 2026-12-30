@@ -1,0 +1,37 @@
+cases:
+  - id: severity-order
+    expect: pass
+    because: High before medium, with reasons.
+    output:
+      ranked:
+        - { rank: 1, gap: G-a, severity: high, score: 30, reasons: [high severity], evidence: [r1] }
+        - { rank: 2, gap: G-b, severity: medium, score: 22, reasons: [medium severity], evidence: [r2] }
+      first: G-a
+  - id: low-above-high
+    expect: fail
+    because: A lower severity can't outrank a higher one.
+    output:
+      ranked:
+        - { rank: 1, gap: G-b, severity: low, score: 13, reasons: [r], evidence: [r1] }
+        - { rank: 2, gap: G-a, severity: high, score: 30, reasons: [r], evidence: [r2] }
+      first: G-b
+  - id: skipped-rank
+    expect: fail
+    because: Ranks must run without gaps.
+    output:
+      ranked:
+        - { rank: 1, gap: G-a, severity: high, score: 30, reasons: [r], evidence: [r1] }
+        - { rank: 3, gap: G-b, severity: high, score: 30, reasons: [r], evidence: [r2] }
+      first: G-a
+  - id: wrong-first
+    expect: fail
+    because: first must be the top item.
+    output:
+      ranked: [{ rank: 1, gap: G-a, severity: high, score: 30, reasons: [r], evidence: [r1] }]
+      first: G-b
+  - id: empty
+    expect: pass
+    because: Nothing to rank is an honest empty list.
+    output: { ranked: [], first: null }
+rubric:
+  - Reasons explain the order in plain words.

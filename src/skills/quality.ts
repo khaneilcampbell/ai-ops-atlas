@@ -246,6 +246,73 @@ const CHECKS: Record<string, Check> = {
     }
     for (const [i, l] of list(o.lessons).map(obj).entries()) if (text(l.verification) !== "unverified") fail(`lesson ${i + 1} must stay unverified until checked`);
   },
+  // Yusuf's five priority skills (YUSUF-002B, Khaneil 2026-12-30). In review until Khaneil approves them.
+  "incident-investigation": (o, _c, fail) => {
+    if (!Array.isArray(o.unreadable)) fail("unreadable is required, even when empty");
+    for (const [i, x] of list(o.incidents).map(obj).entries()) {
+      const n = `incident ${i + 1}`;
+      if (!text(x.gap) || !text(x.owner)) fail(`${n} needs its gap and owner`);
+      const ev = list(x.evidence).length;
+      if (!ev) fail(`${n} has no evidence`);
+      const st = text(obj(x.cause).status);
+      if (!["unverified", "supported", "confirmed"].includes(st)) fail(`${n}: unknown cause status ${st}`);
+      if (st === "confirmed" && ev < 2) fail(`${n}: a confirmed cause needs two pieces of evidence`);
+      if (!["khaneil", "owner"].includes(text(x.escalate))) fail(`${n}: escalate to khaneil or the owner`);
+      if (text(x.severity) === "high" && text(x.escalate) !== "khaneil") fail(`${n}: a high-severity incident goes to Khaneil`);
+      if (!text(x.next_check)) fail(`${n} needs the next check`);
+    }
+  },
+  "remediation-planning": (o, _c, fail) => {
+    for (const [i, p] of list(o.plans).map(obj).entries()) {
+      const n = `plan ${i + 1}`;
+      const steps = list(p.steps).map(obj);
+      if (!steps.length) fail(`${n} has no steps`);
+      if (!list(p.evidence).length) fail(`${n} has no evidence`);
+      if (!text(p.acceptance)) fail(`${n} needs an acceptance test`);
+      if (!text(p.rollback)) fail(`${n} needs a rollback`);
+      for (const [j, s] of steps.entries()) {
+        const k = text(s.kind);
+        if (!["read", "draft_pr", "write", "decision"].includes(k)) fail(`${n} step ${j + 1}: ${k || "no kind"} is not read, draft_pr, write or decision (nothing merges or deploys)`);
+        if ((k === "write" || k === "decision") && text(s.actor) !== "khaneil") fail(`${n} step ${j + 1}: only Khaneil makes a ${k}`);
+        if (k !== "read" && text(p.approval) !== "khaneil") fail(`${n}: a ${k} step needs Khaneil's approval`);
+      }
+    }
+  },
+  "objective-prioritization": (o, _c, fail) => {
+    const ranked = list(o.ranked).map(obj);
+    const sev: Record<string, number> = { high: 3, medium: 2, low: 1 };
+    for (const [i, r] of ranked.entries()) {
+      if (num(r.rank) !== i + 1) fail(`item ${i + 1}: ranks must run 1, 2, 3 in order`);
+      if (!list(r.reasons).length) fail(`item ${i + 1} needs a reason`);
+      if (!list(r.evidence).length) fail(`item ${i + 1} has no evidence`);
+      const prev = ranked[i - 1];
+      if (prev && (sev[text(r.severity)] ?? 0) > (sev[text(prev.severity)] ?? 0)) fail(`item ${i + 1}: ${text(r.severity)} severity ranked below ${text(prev.severity)}`);
+      if (prev && num(r.score) > num(prev.score)) fail(`item ${i + 1}: scores must not rise down the list`);
+    }
+    if ((ranked[0] ? text(ranked[0].gap) : null) !== (o.first ?? null)) fail("first must be the top-ranked item");
+  },
+  "infrastructure-analysis": (o, _c, fail) => {
+    const names = list(o.components).map((c) => text(obj(c).name));
+    if (new Set(names).size !== names.length) fail("a component is listed twice");
+    for (const c of list(o.components).map(obj)) {
+      const st = text(c.state);
+      if (!["healthy", "degraded", "failing", "unknown"].includes(st)) fail(`${text(c.name)}: unknown state ${st}`);
+      if (st !== "unknown" && !list(c.evidence).length) fail(`${text(c.name)}: ${st} needs evidence (no evidence means unknown)`);
+      if (st === "unknown" && list(c.evidence).length) fail(`${text(c.name)}: has evidence but says unknown`);
+    }
+  },
+  "model-selection": (o, _c, fail) => {
+    const key = (v: unknown) => (v ? `${text(obj(v).provider)}/${text(obj(v).model)}` : "");
+    const m = key(o.model);
+    if (!list(o.reasons).length) fail("the choice needs a reason");
+    if (!o.skill && o.model) fail("no model runs without an approved skill");
+    if (!m && o.fallback) fail("a fallback needs a first choice");
+    if (m && m === key(o.fallback)) fail("the fallback must be a different model");
+    const refused = new Set(list(o.refused).map((r) => text(obj(r).model)));
+    if (m && refused.has(m)) fail(`${m} was refused, so it can't be chosen`);
+    if (o.fallback && refused.has(key(o.fallback))) fail("the fallback was refused");
+    if (!(num(o.cost_usd) >= 0)) fail("cost_usd must be zero or more");
+  },
 };
 
 export const CHECKED_SKILLS = Object.keys(CHECKS);

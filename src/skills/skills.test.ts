@@ -28,6 +28,9 @@ function digest(folder: string): string {
 }
 
 const approved = SKILL_REGISTRY.skills.filter((s) => s.status === "approved");
+/** Written and tested, waiting for Khaneil's review: they have packages and checks but never run. */
+const inReview = SKILL_REGISTRY.skills.filter((s) => s.status === "in_review");
+const built = [...approved, ...inReview];
 const ctx = {
   workKinds: new Set(WORK_KINDS.map((w) => w.id)),
   mayRun: (agentId: string, skillId: string) => agentId === "authorized-agent" && skillId === "deep-research",
@@ -38,16 +41,17 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills, Andre's 4 business skills, approved, and 50 planned departmental skills", () => {
-    expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
+  it("holds the 10 foundational skills, Andre's 4 business skills, approved, Yusuf's 5 in review and 47 planned departmental skills", () => {
+    expect(built.map((s) => s.id).sort()).toEqual(folders.sort());
+    expect(inReview.map((s) => s.id).sort()).toEqual(["incident-investigation", "infrastructure-analysis", "model-selection", "objective-prioritization", "remediation-planning"]);
     expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
     expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual(["commercial-viability-assessment", "outcome-evaluation", "profitability-modeling", "revenue-performance-analysis"]);
     expect(approved).toHaveLength(14);
-    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(50);
+    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(47);
   });
 
   it("pins every package to its latest history entry (edit a skill => add a version)", () => {
-    for (const s of approved) {
+    for (const s of built) {
       const last = s.history[s.history.length - 1];
       expect({ id: s.id, sha256: digest(s.id) }).toEqual({ id: s.id, sha256: last.sha256 });
       expect(new Set(s.history.map((h) => h.version)).size).toBe(s.history.length);
@@ -65,7 +69,7 @@ describe("skill registry", () => {
   });
 
   it("every skill serves at least one program and budgets match the model tier", () => {
-    for (const s of approved) {
+    for (const s of built) {
       expect(s.objectives.length, s.id).toBeGreaterThan(0);
       if (s.modelTier === 0) expect(s.budget?.perRunUsd, s.id).toBe(0);
       else expect(s.budget!.perRunUsd, s.id).toBeGreaterThan(0);
@@ -92,8 +96,8 @@ describe("SKILL.md format (Agent Skills)", () => {
 
 describe("eval cases", () => {
   it("every approved skill has deterministic checks and at least four cases, passing and failing", () => {
-    expect(CHECKED_SKILLS.sort()).toEqual(approved.map((s) => s.id).sort());
-    for (const s of approved) {
+    expect(CHECKED_SKILLS.sort()).toEqual(built.map((s) => s.id).sort());
+    for (const s of built) {
       const doc = yaml.load(readFileSync(join(skillsDir, s.id, "evals/cases.yaml"), "utf8")) as { cases: { expect: string }[]; rubric: string[] };
       expect(doc.cases.length, s.id).toBeGreaterThanOrEqual(4);
       expect(doc.cases.some((c) => c.expect === "pass"), s.id).toBe(true);
@@ -156,12 +160,14 @@ describe("pilot assignments in the catalog", () => {
     expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor", "agent-operations-lead"].sort());
   });
 
-  it("lets Yusuf run only the approved skills his existing grants cover; his executive skills stay planned and grant nothing", () => {
+  it("lets Yusuf run only the approved skills his existing grants cover; his executive skills stay planned or in review and grant nothing", () => {
     const ids = assignedIds(catalog.agents.find((x) => x.id === "agent-operations-lead")!.registry?.skills);
     const runnable = ids.filter((s) => authorizeSkill({ agentId: "agent-operations-lead", skillId: s, assigned: ids }).ok).sort();
     expect(runnable).toEqual(["collaboration-delegation", "evidence-validation", "mission-decomposition", "risk-security-awareness"]);
-    for (const s of ["objective-prioritization", "mission-orchestration", "cross-department-coordination", "organizational-performance-analysis"]) {
-      expect(skillById(s)?.status, s).toBe("planned");
+    for (const s of ["mission-orchestration", "cross-department-coordination", "organizational-performance-analysis"]) expect(skillById(s)?.status, s).toBe("planned");
+    for (const s of ["objective-prioritization", "incident-investigation", "remediation-planning", "infrastructure-analysis", "model-selection", "mission-orchestration", "cross-department-coordination", "organizational-performance-analysis"]) {
+      expect(ids, s).toContain(s);
+      if (s !== "mission-orchestration" && !s.startsWith("cross") && !s.startsWith("organizational")) expect(skillById(s)?.status, s).toBe("in_review");
       expect(authorizeSkill({ agentId: "agent-operations-lead", skillId: s, assigned: ids, provider: "anthropic" }).ok, s).toBe(false);
     }
   });

@@ -1,0 +1,24 @@
+# Controlled evaluation (proficiency Level 2). The first run is Yusuf's real ATLAS-022 assessment
+# (2026-12-30, Oracle worker, Khaneil accepted it): its seven finding lines, copied as saved.
+runs:
+  - id: atlas-022-real-findings
+    because: The seven production findings from Yusuf's first live assessment.
+    input:
+      source: ATLAS-022
+      findings:
+        - "G-incidents · high · needs Khaneil: Engineering incidents open. 4 incident(s) open, oldest from 2026-12-05. (owner development-hub-lead)"
+        - "G-orphan-steps · medium · needs Khaneil: Closed missions still have open steps. 12 step(s) stay open on ATLAS-007; the records disagree with the mission state. (owner agent-operations-lead)"
+        - "G-jobs-failing · medium · no approval: Cloud jobs failing. 22 cloud jobs failed in 7 days. (owner atlas-health-monitor)"
+        - "G-eng-remediation-off · medium · needs Khaneil: Engineering auto-repair is off while incidents are open. ATLAS_ENGINEERING_ENABLED is off, so CI incidents are escalated to Khaneil instead of repaired. (owner khaneil)"
+        - "G-n8n-silent · low · no approval: Scheduled n8n workflows with no recent run. 2 scheduled workflow(s) have no run in the recent window: Andre · Monthly Benjaire memo, Elijah · Monthly learning plan. (owner atlas-health-monitor)"
+        - "G-goals-unowned · low · needs Khaneil: Active goals with no owning agent. 4 active Compass goal(s) have no owning agent. (owner agent-operations-lead)"
+        - "G-reservations · low · needs Khaneil: Model calls stuck as reserved. 10 call(s) never closed; they hold daily allowance. (owner atlas-health-monitor)"
+    expect: { incidents: 4, escalated: 3, unreadable: 0 }
+  - id: unreadable-line
+    because: A line in an older format is reported, not guessed at.
+    input: { source: T1, findings: ["Something broke somewhere", "G-a · medium · no approval: Jobs slow. (owner atlas-health-monitor)"] }
+    expect: { incidents: 1, escalated: 0, unreadable: 1 }
+  - id: only-low
+    because: Low findings are not incidents.
+    input: { source: T2, findings: ["G-b · low · no approval: Minor. (owner atlas-health-monitor)"] }
+    expect: { incidents: 0, escalated: 0, unreadable: 0 }

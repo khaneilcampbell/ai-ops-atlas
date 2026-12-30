@@ -273,7 +273,42 @@ skills:
   - { id: strategic-decision-making, name: Strategic decision making, category: executive, status: planned, objectives: [frontier] }
   - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, status: planned, objectives: [frontier] }
   - { id: resource-allocation, name: Resource allocation, category: executive, status: planned, objectives: [frontier] }
-  - { id: objective-prioritization, name: Objective prioritization, category: executive, status: planned, objectives: [frontier] }
+  - id: objective-prioritization
+    name: Objective prioritization
+    category: executive
+    version: 0.1.0
+    status: in_review
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, status.read]
+    providers: []
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 0.1.0, sha256: 4fef0246a3395603471da7e67774cf220a64ca7d05e98ebd070a25ae9f18162b, date: "2026-12-30" }
+  - id: model-selection
+    name: Intelligent model and skill selection
+    category: executive
+    version: 0.1.0
+    status: in_review
+    objectives: [frontier]
+    risk: medium
+    tools: [status.read]
+    providers: []
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [risk-security-awareness]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 0.1.0, sha256: 05148c4181b5e4d2c9c7c4af99a7502da574982b42d268c580c630b9aa73b77b, date: "2026-12-30" }
   - { id: mission-orchestration, name: Mission orchestration, category: executive, status: planned, objectives: [frontier] }
   - { id: cross-department-coordination, name: Cross department coordination, category: executive, status: planned, objectives: [frontier] }
   - { id: risk-opportunity-analysis, name: Risk and opportunity analysis, category: executive, status: planned, objectives: [frontier] }
@@ -289,9 +324,44 @@ skills:
   # AI Engineering (planned: built in priority order, Genesis first)
   - { id: software-architecture, name: Software architecture, category: engineering, status: planned, objectives: [frontier] }
   - { id: code-review, name: Code review, category: engineering, status: planned, objectives: [frontier] }
+  - id: remediation-planning
+    name: Engineering remediation planning
+    category: engineering
+    version: 0.1.0
+    status: in_review
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, status.read, improvement.propose]
+    providers: []
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [incident-investigation, risk-security-awareness]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 0.1.0, sha256: bdee54da05cc0e60ede650bea8caabb6479f34edb34f0e26930e1ccf5d97a4d8, date: "2026-12-30" }
   - { id: debugging-rca, name: Debugging and root cause analysis, category: engineering, status: planned, objectives: [frontier] }
   - { id: api-integration, name: API integration, category: engineering, status: planned, objectives: [frontier] }
-  - { id: infrastructure-analysis, name: Infrastructure analysis, category: engineering, status: planned, objectives: [frontier] }
+  - id: infrastructure-analysis
+    name: Production diagnostics
+    category: engineering
+    version: 0.1.0
+    status: in_review
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, status.read]
+    providers: []
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 0.1.0, sha256: 9931ec76e53f7bd50112d58fafe213c88a7cfd597ff787d25f737489c1688b4a, date: "2026-12-30" }
   - { id: automated-testing, name: Automated testing, category: engineering, status: planned, objectives: [frontier] }
   - { id: performance-optimization, name: Performance optimization, category: engineering, status: planned, objectives: [frontier] }
   - { id: release-engineering, name: Release engineering, category: engineering, status: planned, objectives: [frontier] }
@@ -312,7 +382,24 @@ skills:
   - { id: threat-modeling, name: Threat modeling, category: security, status: planned, objectives: [frontier] }
   - { id: security-posture-assessment, name: Security posture assessment, category: security, status: planned, objectives: [frontier] }
   - { id: vulnerability-analysis, name: Vulnerability analysis, category: security, status: planned, objectives: [frontier] }
-  - { id: incident-investigation, name: Incident investigation, category: security, status: planned, objectives: [frontier] }
+  - id: incident-investigation
+    name: Incident investigation
+    category: security
+    version: 0.1.0
+    status: in_review
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, status.read]
+    providers: []
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [evidence-validation, risk-security-awareness]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 0.1.0, sha256: 0ef73ea58086914af6d3ae25aa667b8c77dee18927fca9b8c2ba2a093842431d, date: "2026-12-30" }
   - { id: security-configuration-review, name: Security configuration review, category: security, status: planned, objectives: [frontier] }
   - { id: ai-agent-security, name: AI agent security, category: security, status: planned, objectives: [frontier] }
   - { id: data-governance-privacy, name: Data governance and privacy, category: security, status: planned, objectives: [frontier] }

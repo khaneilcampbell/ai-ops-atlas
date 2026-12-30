@@ -5,6 +5,7 @@ import { assignedIds, authorizeSkill } from "./authorize";
 import { proficiency, type Proficiency, type SkillRunEvidence } from "./proficiency";
 import { checkOutput } from "./quality";
 import { SKILL_REGISTRY, skillById, skillsOf } from "./registry";
+import { incidentInvestigation, infrastructureAnalysis, modelSelection, objectivePrioritization, parseFindingInput, parseModelSelectionInput, remediationPlanning } from "./runners/executive";
 import { synthesize, type MemoryInput } from "./runners/knowledgeSynthesis";
 import { outcomeEvaluation, parseOutcomeInput, parseProfitabilityInput, profitabilityModel } from "./runners/profitabilityModel";
 import type { SkillRegistry } from "./types";
@@ -21,6 +22,11 @@ export const EXECUTORS: Readonly<Record<string, Executor>> = {
   "knowledge-synthesis": (input) => synthesize(input as MemoryInput[]),
   "profitability-modeling": (input) => profitabilityModel(parseProfitabilityInput(input)),
   "outcome-evaluation": (input) => outcomeEvaluation(parseOutcomeInput(input)),
+  "incident-investigation": (input) => incidentInvestigation(parseFindingInput(input)),
+  "remediation-planning": (input) => remediationPlanning(parseFindingInput(input)),
+  "objective-prioritization": (input) => objectivePrioritization(parseFindingInput(input)),
+  "infrastructure-analysis": (input) => infrastructureAnalysis(parseFindingInput(input)),
+  "model-selection": (input) => modelSelection(parseModelSelectionInput(input)),
 };
 
 interface ControlledRun {

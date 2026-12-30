@@ -649,7 +649,7 @@ agents:
     registry:
       skills:
         foundational: [mission-decomposition, collaboration-delegation, evidence-validation, risk-security-awareness]
-        departmental: [objective-prioritization, mission-orchestration, cross-department-coordination, organizational-performance-analysis]
+        departmental: [objective-prioritization, mission-orchestration, cross-department-coordination, organizational-performance-analysis, incident-investigation, remediation-planning, infrastructure-analysis, model-selection]
         specialized: []
       identity:
         display_name: Yusuf Demir

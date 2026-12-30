@@ -1,0 +1,40 @@
+cases:
+  - id: escalates-high
+    expect: pass
+    because: High severity goes to Khaneil; cause stays unverified with one record.
+    output:
+      incidents:
+        - { gap: G-incidents, severity: high, owner: development-hub-lead, symptom: 4 open, evidence: ["ATLAS-022:G-incidents"], cause: { text: Not documented, status: unverified }, escalate: khaneil, next_check: Read the CI runs. }
+      escalated: 1
+      unreadable: []
+  - id: high-to-owner
+    expect: fail
+    because: A high-severity incident must reach Khaneil.
+    output:
+      incidents:
+        - { gap: G-x, severity: high, owner: a, symptom: s, evidence: [r1], cause: { text: t, status: unverified }, escalate: owner, next_check: n }
+      unreadable: []
+  - id: confirmed-on-one-record
+    expect: fail
+    because: A confirmed cause needs two pieces of evidence.
+    output:
+      incidents:
+        - { gap: G-x, severity: medium, owner: a, symptom: s, evidence: [r1], cause: { text: t, status: confirmed }, escalate: owner, next_check: n }
+      unreadable: []
+  - id: no-evidence
+    expect: fail
+    because: An incident without evidence is a rumor.
+    output:
+      incidents:
+        - { gap: G-x, severity: medium, owner: a, symptom: s, evidence: [], cause: { text: t, status: unverified }, escalate: owner, next_check: n }
+      unreadable: []
+  - id: supported-medium
+    expect: pass
+    because: One record supports the cause and the owner handles it.
+    output:
+      incidents:
+        - { gap: G-x, severity: medium, owner: a, symptom: s, evidence: [r1], cause: { text: t, status: supported }, escalate: owner, next_check: n }
+      unreadable: []
+rubric:
+  - The symptom is stated as observed, not as a cause.
+  - The next check names a record someone can actually read.

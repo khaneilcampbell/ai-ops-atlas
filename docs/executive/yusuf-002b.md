@@ -28,12 +28,12 @@ Checked on 2026-12-30 around 18:50Z against `main` 66113c2 and the live database
 | ID | Gap | Effect | Fix | Needs Khaneil |
 |---|---|---|---|---|
 | B-1 | Yusuf had no skill assignments (`registry.skills` absent). | His profile and the skill rules couldn't say what methods he uses. | This pull request: assign 4 approved foundational skills his grants already cover, plus 4 planned executive skills. | Merge only |
-| B-2 | The 7 executive skills are planned names with no SKILL.md, evals or checks. | Nothing to run, grade or improve. | Author 2 first (objective prioritization, mission orchestration) with rules-only checks and eval cases; status `in_review`. | Approve each skill |
+| B-2 | The 7 executive skills are planned names with no SKILL.md, evals or checks. | Nothing to run, grade or improve. | **Done on this PR (section 9):** Khaneil's five priority skills written rules-only, `in_review`, with checks, eval cases and controlled runs on ATLAS-022's real findings. | Approve each skill |
 | B-3 | The Academy has no executive domain and Yusuf isn't enrolled. | No competency evidence for executive work. | Add an executive domain (2 competencies to start) with practice scenarios; enroll Yusuf. | Approve plus baseline cost |
 | B-4 | 0 live skill runs anywhere. | Every proficiency level is evidence-free. | First skill evidence comes from Yusuf's own assessment once it passes, recorded as `skill:<id>@<version>`. | After ATLAS-022 |
 | B-5 | The Feeder has never been used. | No reviewed outside knowledge reaches any agent. | Use it for executive reference material; Khaneil approves passages there. | Each approval |
 | B-6 | No rule says which vault notes may reach a model provider. | Private notes could leak if a later change reads the vault. | Keep the vault out of every cloud path until D-1 is decided; a test refuses any vault path in worker or site code when that work starts. | D-1 |
-| B-7 | Self-change protection is by convention for skills. | Yusuf holds `improvement.propose`; nothing lets him write skills, grants, budgets or policies, but no test says so for skills. | Add a test that no Yusuf grant writes `skills/`, `catalog/skills/`, `capabilities.ts` or `providers.ts` (with B-2). | No |
+| B-7 (test added) | Self-change protection is by convention for skills. | Yusuf holds `improvement.propose`; nothing lets him write skills, grants, budgets or policies, but no test says so for skills. | Add a test that no Yusuf grant writes `skills/`, `catalog/skills/`, `capabilities.ts` or `providers.ts` (with B-2). | No |
 
 Self-evaluation, report generation and root cause analysis are not assigned: they need `model.light`,
 `handoff.report` or `model.advanced`, which Yusuf doesn't hold, and adding them is a grant change.
@@ -166,3 +166,47 @@ approved by Khaneil in its pull request (D-2).
 Order: B-2 authors incident-investigation, remediation-planning and objective-prioritization first
 (they cover the high gap and the two Yusuf owns), not the original pair.
 
+
+## 9. The five priority skills (Khaneil, 2026-12-30 3:31 PM ET)
+
+Khaneil's order: incident investigation, remediation planning, objective prioritization, production
+diagnostics, intelligent model and skill selection. All five are on this pull request as `in_review`
+version 0.1.0: written, tested, and not runnable. `authorizeSkill` refuses them (`not_approved`) until
+Khaneil approves each one by setting it `approved` in the merge; nothing here grants a tool.
+
+| Skill | Registry entry | What it does on ATLAS-022's 7 real findings (controlled run) |
+|---|---|---|
+| Incident investigation | `incident-investigation` (was planned) | 4 incidents (the medium and high ones), 3 escalated to Khaneil, every cause left `unverified` because no record proves one yet |
+| Remediation planning | `remediation-planning` (new) | 7 plans, 6 need Khaneil; only read and draft-PR steps for agents, every write or decision is Khaneil's, no merge or deploy step exists |
+| Objective prioritization | `objective-prioritization` (was planned) | G-incidents first, then G-orphan-steps (Yusuf owns it), then the other mediums; lows last |
+| Production diagnostics | `infrastructure-analysis` (was planned, renamed) | Cloud worker and CI failing, model gateway and n8n degraded; goals and mission records listed as not infrastructure; silence is `unknown`, never `healthy` |
+| Model and skill selection | `model-selection` (new) | Counts-only task: free Gemini first, Haiku as fallback; private records: Haiku only; unverified Sonnet refused; an in-review skill gets no model |
+
+How they work: rules only (model tier 0, $0 a run) in `src/skills/runners/executive.ts`, so they run
+on the Oracle worker or the site with no Mac and no provider. Each reads the finding lines the
+assessment saves, so a new assessment feeds them directly. Checks are in `src/skills/quality.ts`; the
+eval cases include the failures that matter (an agent merging, a confirmed cause on one record, a
+refused model chosen, a system called healthy from silence).
+
+**Evidence so far, and what is still missing.** Proven: every controlled run passes, including the real
+ATLAS-022 set (proficiency level 2 once approved). Not yet proven: a live run recorded as
+`skill:<id>@<version>` with Khaneil's keep (level 3), knowledge retrieval from the vault, and a model
+call chosen by `model-selection`. Those need (1) the post-#879 assessment verified, (2) Khaneil's
+approval of these skills, (3) the Skill Runner step in Yusuf's assessment job, a later bounded PR, and
+(4) KNOW-001's `knowledge.search` from the knowledge thread. No certification is claimed before then.
+
+**Knowledge.** Each skill's inputs read approved knowledge only, through `memory.retrieve` today. When
+the knowledge thread ships the cloud read path for the vault's Wiki layer (approved notes, indexed in
+the existing cloud storage, readable on Oracle with the Macs offline), it becomes one more input; no
+second index or vault copy is added here.
+
+### The six proposed new skills, evaluated
+
+| Proposed | Verdict | Why |
+|---|---|---|
+| remediation-planning | Built (above) | Covers the high gap and the orphan steps |
+| model-selection | Built (above) | The YUSUF-002A selector written as a checked method; the code selector PR reuses its rules |
+| cost-optimization | Fold into model-selection | Its rule (cheapest authorized, verified model within budget) is model-selection's step 3; a second skill would duplicate it |
+| bottleneck-analysis | Fold into organizational-performance-analysis | Same inputs (missions, steps, waits); write it as that skill's section when it is authored |
+| execution-tracking | Keep proposed, later | Needs a read of Compass goals against missions; G-goals-unowned is the first test case |
+| Authoring the planned ones | Continue in priority order | Next: debugging-rca and mission-orchestration |

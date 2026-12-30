@@ -1,0 +1,20 @@
+# Controlled evaluation (proficiency Level 2). The first run is Yusuf's real ATLAS-022 assessment
+# (2026-12-30, Oracle worker, Khaneil accepted it): its seven finding lines, copied as saved.
+runs:
+  - id: atlas-022-real-findings
+    because: The seven production findings from Yusuf's first live assessment.
+    input:
+      source: ATLAS-022
+      findings:
+        - "G-incidents · high · needs Khaneil: Engineering incidents open. 4 incident(s) open, oldest from 2026-12-05. (owner development-hub-lead)"
+        - "G-orphan-steps · medium · needs Khaneil: Closed missions still have open steps. 12 step(s) stay open on ATLAS-007; the records disagree with the mission state. (owner agent-operations-lead)"
+        - "G-jobs-failing · medium · no approval: Cloud jobs failing. 22 cloud jobs failed in 7 days. (owner atlas-health-monitor)"
+        - "G-eng-remediation-off · medium · needs Khaneil: Engineering auto-repair is off while incidents are open. ATLAS_ENGINEERING_ENABLED is off, so CI incidents are escalated to Khaneil instead of repaired. (owner khaneil)"
+        - "G-n8n-silent · low · no approval: Scheduled n8n workflows with no recent run. 2 scheduled workflow(s) have no run in the recent window: Andre · Monthly Benjaire memo, Elijah · Monthly learning plan. (owner atlas-health-monitor)"
+        - "G-goals-unowned · low · needs Khaneil: Active goals with no owning agent. 4 active Compass goal(s) have no owning agent. (owner agent-operations-lead)"
+        - "G-reservations · low · needs Khaneil: Model calls stuck as reserved. 10 call(s) never closed; they hold daily allowance. (owner atlas-health-monitor)"
+    expect: { plans: 7, needs_khaneil: 6, unreadable: 0 }
+  - id: unknown-gap
+    because: A gap with no known shape gets read steps only.
+    input: { source: T1, findings: ["G-new · low · no approval: Something new. (owner atlas-health-monitor)"] }
+    expect: { plans: 1, needs_khaneil: 0, unreadable: 0 }
