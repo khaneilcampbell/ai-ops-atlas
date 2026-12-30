@@ -10,6 +10,9 @@ const list = (items, fmt) => (Array.isArray(items) && items.length ? items.flatM
 const approvalText = (a) => (a === "khaneil" ? "Khaneil approves" : "No approval needed (recommendation only)");
 
 /** Turns the site's answer into the report the worker hands back. Pure, so it can be tested offline. */
+/** One finding as a mission finding line. Yusuf's profile (src/executive/yusufProfile.ts parseExecFinding) reads this shape back. */
+export const findingLine = (x) => `${x.id} · ${x.severity} · ${x.approval === "khaneil" ? "needs Khaneil" : "no approval"}: ${x.problem} (owner ${x.owner})`;
+
 export function toExecReport(answer, meta = {}) {
   const calls = answer?.state === "dry_run" || answer?.state === "refused" || !answer?.model ? 0 : 1;
   if (answer?.state !== "answered") {
@@ -63,7 +66,7 @@ export function toExecReport(answer, meta = {}) {
   const high = findings.filter((x) => x.severity === "high").length;
   const ranked = findings.filter((x) => x.rankedBy === "model").length;
   const summary = `Executive assessment: ${findings.length} finding(s) (${high} high), ${ranked} ranked by ${answer.model ?? "no model"}, ${usd(u.cost_usd)}, on cloud worker ${meta.workerId ?? "?"}.`;
-  return { summary, findings: findings.slice(0, 20).map((x) => `${x.id}: ${x.problem} (owner ${x.owner})`), markdown: lines.join("\n"), model_calls: answer.model ? 1 : 0 };
+  return { summary, findings: findings.slice(0, 20).map(findingLine), markdown: lines.join("\n"), model_calls: answer.model ? 1 : 0 };
 }
 
 export async function executiveAssessment({ job, api, meta }) {

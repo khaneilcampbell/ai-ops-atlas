@@ -109,11 +109,14 @@ describe("cloud page", () => {
 describe("Yusuf as the worker's dispatcher (layout B, 2026-12-28)", () => {
   const j = (id: string, state: string, hoursAgo: number) => ({ ...detail().jobs[0]!, id, state, createdAt: new Date(NOW - hoursAgo * 3_600_000).toISOString() });
 
-  it("is the mission coordinator, who is not one of the agents that run here", () => {
+  // Since ATLAS-EXEC-002 (2026-12-30) Yusuf also runs his own read-only assessment here, so he is listed with
+  // the agents too; dispatching itself still makes no model calls.
+  it("is the mission coordinator; dispatching makes no model calls, and his own assessment is listed with the agents", () => {
     const p = cloudPage(status(detail()), nameOf, NOW);
     expect(p.dispatcher.agentId).toBe(MISSION_COORDINATOR);
-    expect(CLOUD_AGENT_IDS).not.toContain(MISSION_COORDINATOR);
-    expect(p.dispatcher.note).toMatch(/no model calls/);
+    expect(CLOUD_AGENT_IDS).toContain(MISSION_COORDINATOR);
+    expect(p.dispatcher.note).toMatch(/handing out work makes no model calls/);
+    expect(p.dispatcher.note).toMatch(/executive assessment/);
   });
 
   it("counts sent, waiting, failed and the last send from the job records only", () => {

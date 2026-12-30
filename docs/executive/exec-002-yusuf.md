@@ -151,7 +151,7 @@ grant, same model, same monthly share; the worst-case call goes from $0.0003 to 
 1. Decided 2026-12-30: Gemini's free tier for the assessment ("grant gemini free too"), replacing the Haiku version. Built on this branch. After merge, one Oracle rebuild, then start `EXEC-ASSESS-001` once to prove it live ($0).
 2. Close ATLAS-007's open steps (12 in all, 2 of them Yusuf's) and fix the reject path (G-9). The code fix is a draft PR; the data clean-up is a production write.
 3. Start or schedule ATLAS-018 and ATLAS-019, approved 2026-12-28 and waiting since.
-4. Pick a layout for Yusuf's profile (mockups first, before any screen is built).
+4. Decided 2026-12-30: layout A, "Journey in Overview". Built on this branch (`src/components/YusufDashboard.tsx`, logic `src/executive/yusufProfile.ts`), in his Overview on the Agents page and in the agent panel, read-only, from the shared missions overview. No Start button: starting a run from the app is a new action and waits for approval.
 
 ## 10. Capability matrix after step 2
 

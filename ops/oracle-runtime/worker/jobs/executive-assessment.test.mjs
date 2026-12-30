@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { JOBS } from "../worker.mjs";
-import { executiveAssessment, toExecReport } from "./executive-assessment.mjs";
+import { executiveAssessment, findingLine, toExecReport } from "./executive-assessment.mjs";
 
 // The worker side of EXEC-ASSESS-001 (ATLAS-EXEC-002): it asks the site once (no retry, so no second model call)
 // and writes the report. The site side is tested in server/runtime/executiveAssessment.test.ts.
@@ -34,6 +34,11 @@ const answered = {
 };
 
 describe("executive-assessment job (EXEC-ASSESS-001)", () => {
+  it("writes finding lines in the shape Yusuf's profile reads (src/executive/yusufProfile.test.ts)", () => {
+    expect(findingLine({ id: "G-approved-idle", severity: "high", approval: "khaneil", problem: "Approved missions never started", owner: "khaneil" })).toBe("G-approved-idle · high · needs Khaneil: Approved missions never started (owner khaneil)");
+    expect(findingLine({ id: "G-goals-unowned", severity: "low", approval: "none", problem: "Active goals with no owner agent", owner: "agent-operations-lead" })).toBe("G-goals-unowned · low · no approval: Active goals with no owner agent (owner agent-operations-lead)");
+  });
+
   it("is the worker's job for operations.executive_assessment", () => {
     expect(JOBS["operations.executive_assessment"]).toBe(executiveAssessment);
   });
@@ -42,7 +47,7 @@ describe("executive-assessment job (EXEC-ASSESS-001)", () => {
     const r = toExecReport(answered, { workerId: "atlas-cloud-runtime-01", executionId: "oci-x" });
     expect(r.model_calls).toBe(1);
     expect(r.summary).toBe("Executive assessment: 2 finding(s) (0 high), 1 ranked by gemini-3.5-flash-lite, $0.0000, on cloud worker atlas-cloud-runtime-01.");
-    expect(r.findings).toEqual(["G-orphan-steps: ATLAS-007 still has open steps (owner agent-operations-lead)", "G-goals-unowned: Active goals with no owning agent (owner agent-operations-lead)"]);
+    expect(r.findings).toEqual(["G-orphan-steps · medium · needs Khaneil: ATLAS-007 still has open steps (owner agent-operations-lead)", "G-goals-unowned · low · needs Khaneil: Active goals with no owning agent (owner agent-operations-lead)"]);
     expect(r.markdown).toContain("by 1 of 2 read-only tools. Run on cloud worker atlas-cloud-runtime-01, execution oci-x, never on Khaneil's computers. Nothing was changed.");
     for (const line of ["### 1. G-orphan-steps · Medium", "- Evidence: F-orphans (Open steps on closed missions: ATLAS-007 (CANCELLED) 12)", "- Impact: Pending work is overstated.", "- Recommended action: Fix the reject path", "- Owner: agent-operations-lead", "- Approval: Khaneil approves", "- Done when: No closed mission has an open step.", "- Ranked by: Atlas (not ranked by the model)"]) expect(r.markdown).toContain(line);
     expect(r.markdown).toContain("- github_ci (GitHub): not_connected, not connected, 0 ms");

@@ -82,8 +82,8 @@ export interface CloudJobRow {
 
 /**
  * Yusuf (the mission coordinator) hands every mission step to this worker and picks who runs it (Khaneil picked
- * "Show him as Oracle's dispatcher", layout B, 2026-12-28). Counted from the recent jobs the site sends; he makes
- * no model calls, so nothing here is AI use.
+ * "Show him as Oracle's dispatcher", layout B, 2026-12-28). Counted from the recent jobs the site sends. Handing out
+ * work makes no model calls; his own executive assessment (ATLAS-EXEC-002) is a job of its own, listed with the agents.
  */
 export interface CloudDispatcher {
   agentId: string;
@@ -168,7 +168,7 @@ export function cloudDispatcher(d: RuntimeDetail | undefined, now = Date.now()):
       { label: "failed, last 7 days", value: String(failed), ...(failed ? { tone: "bad" as const } : {}) },
       { label: "since last sent", value: last ? relative(last, now) : "none yet" },
     ],
-    note: `Yusuf hands every mission step to this worker and picks the agent who runs it. He makes no model calls.${jobs.length ? ` Counted from the newest ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}.` : ""}`,
+    note: `Yusuf hands every mission step to this worker and picks the agent who runs it; handing out work makes no model calls. His own executive assessment runs here as a job, listed with the agents (Gemini free tier).${jobs.length ? ` Counted from the newest ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}.` : ""}`,
   };
 }
 
