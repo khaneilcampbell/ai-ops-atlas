@@ -41,7 +41,7 @@ const run = (over: Partial<ExamRun> = {}): ExamRun => ({
 describe("role competency framework", () => {
   it("has no problems: catalog agents, mandatory foundations, a security competency, own ids", () => {
     expect(frameworkProblems()).toEqual([]);
-    expect(ROLE_FRAMEWORKS.map((f) => f.agentId).sort()).toEqual(["atlas-release-manager", "benjaire-ops-monitor", "career-studio-lead", "documentation-lead", "soc-detection-lead"]);
+    expect(ROLE_FRAMEWORKS.map((f) => f.agentId).sort()).toEqual(["atlas-release-manager", "benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead", "soc-detection-lead"]);
   });
 
   it("roles have different requirements, and boundaries come from the catalog contract", () => {

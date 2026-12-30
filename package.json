@@ -15,6 +15,7 @@
     "validate:catalog": "vitest run src/catalog",
     "inventory": "ATLAS_INVENTORY_OUT=${ATLAS_INVENTORY_OUT:-atlas-inventory.json} vitest run src/inventory/mapInventory.test.ts",
     "context:snapshot": "ATLAS_CONTEXT_SNAPSHOT=${ATLAS_CONTEXT_SNAPSHOT:-dist/context-bridge/snapshot.json} vitest run src/contextBridge/export.test.ts",
+    "agent:spec": "vitest run src/organization/agentSpec.print.test.ts --silent=false",
     "context:export": "ATLAS_CONTEXT_OUT=${ATLAS_CONTEXT_OUT:-atlas-context} vitest run src/contextBridge/export.test.ts",
     "tauri": "tauri",
     "lint": "eslint .",

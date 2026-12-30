@@ -35,7 +35,7 @@ describe("pilot budgets", () => {
     expect(PROVIDER_BUDGETS.openai.platformLimitUsd).toBe(5);
     // Minimal OpenAI usage (Khaneil, 2026-12-15): Claude first wherever an agent has a Claude share.
     for (const a of Object.values(AGENT_INTELLIGENCE)) if (a.monthlyUsd.anthropic) expect(a.providers[0]).toBe("anthropic");
-    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["agent-operations-lead", "atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research", "repo-intelligence"]);
+    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["agent-operations-lead", "atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "market-research", "repo-intelligence"]);
   });
 });
 
@@ -55,7 +55,7 @@ describe("intelligence gateway: reserve", () => {
   it("refuses agents outside the pilot, ungranted modes, and private data", async () => {
     const e = env();
     expect(await reserve(e, ask({ agent: "soc-detection-lead" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't in the intelligence gateway pilot") });
-    expect(await reserve(e, ask({ agent: "documentation-lead", mode: "research", searches: 1 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't authorised") });
+    expect(await reserve(e, ask({ agent: "atlas-release-manager", mode: "research", searches: 1 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't authorised") });
     expect(await reserve(e, ask({ sensitivity: "confidential" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("never goes to an outside model") });
     expect(await reserve(e, ask({ taskType: "approval" }), NOW)).toMatchObject({ allow: false });
   });
@@ -72,8 +72,8 @@ describe("intelligence gateway: reserve", () => {
     expect(await reserve(e, ask({ agent: "development-hub-lead", mode: "validation", runId: "v1", call: 2, avoidProvider: "anthropic" }), NOW)).toMatchObject({ allow: true, provider: "openai" });
     expect(await reserve(e, ask({ agent: "development-hub-lead", mode: "validation", runId: "v1", call: 3 }), NOW)).toMatchObject({ allow: false });
     // two runs a day for the review-only agents (minimal OpenAI use)
-    for (let i = 0; i < 2; i++) expect((await reserve(e, ask({ agent: "documentation-lead", runId: `d${i}` }), NOW)).allow).toBe(true);
-    expect(await reserve(e, ask({ agent: "documentation-lead", runId: "d5" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("limit 2") });
+    for (let i = 0; i < 2; i++) expect((await reserve(e, ask({ agent: "atlas-release-manager", runId: `d${i}` }), NOW)).allow).toBe(true);
+    expect(await reserve(e, ask({ agent: "atlas-release-manager", runId: "d5" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("limit 2") });
   });
 
   it("hands back the same reservation when n8n retries a node, never a second one", async () => {
@@ -104,7 +104,7 @@ describe("intelligence gateway: reserve", () => {
   it("falls back to the next allowed provider, and holds when none is left", async () => {
     const e = env({ INTELLIGENCE_OPENAI: undefined });
     expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: true, provider: "anthropic" });
-    const d = await reserve(e, ask({ agent: "documentation-lead" }), NOW);
+    const d = await reserve(e, ask({ agent: "atlas-release-manager" }), NOW);
     expect(d).toMatchObject({ allow: false, reason: expect.stringContaining("INTELLIGENCE_OPENAI") });
   });
 
@@ -133,7 +133,7 @@ describe("intelligence gateway: reserve", () => {
     await opsControl(ctl({ active: false }), e, NOW);
     const sw = await (await providerControl(ctl({ provider: "openai", enabled: false, reason: "odd output" }), e, NOW)).json();
     expect(sw.switches.find((s: { provider: string }) => s.provider === "openai")).toMatchObject({ enabled: false, by: "owner@example.com" });
-    expect(await reserve(e, ask({ agent: "documentation-lead" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("switched off in Atlas (odd output)") });
+    expect(await reserve(e, ask({ agent: "atlas-release-manager" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("switched off in Atlas (odd output)") });
     expect((await providerControl(ctl({ provider: "mistral", enabled: false }), e, NOW)).status).toBe(400);
     // Gemini (INTEL-001) has its own switch: the emergency off for that one provider.
     expect((await providerControl(ctl({ provider: "gemini", enabled: false, reason: "check" }), e, NOW)).status).toBe(200);

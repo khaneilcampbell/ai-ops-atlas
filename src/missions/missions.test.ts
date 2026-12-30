@@ -595,6 +595,14 @@ describe("operational readiness", () => {
       NOW,
     );
     expect(r.drift.length).toBe(1);
+    // Connor holds every tool his Security work needs since ATLAS-FACTORY-001 F-2 (2026-12-26), so the
+    // published workflow makes him operationally ready; the drift is still reported.
+    expect(r.level).toBe("operationally_ready");
+    expect(r.blockers.some((b) => /not granted/.test(b))).toBe(false);
+  });
+  it("keeps a published lead below ready while its mission tools aren't granted", () => {
+    const agents: CatalogAgentFacts[] = [{ id: "site-builder", status: "active", n8nWorkflowIds: ["pub"], saysDraft: true }];
+    const r = assessLead("Website", { agentId: "site-builder", person: "Nina" }, agents, n8n, NOW);
     expect(r.level).toBe("workflow_verified");
     expect(r.blockers.some((b) => /not granted/.test(b))).toBe(true);
   });

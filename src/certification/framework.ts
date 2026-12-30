@@ -160,6 +160,26 @@ export const ROLE_FRAMEWORKS: readonly RoleFramework[] = [
     minGrade: "B",
     inference: "fixtures_only",
   }),
+  // ATLAS-FACTORY-001 F-2 (Khaneil, 2026-12-26, "close the agents gaps"): Leila's role, from her catalog contract
+  // and her CrewAI product research. Fixtures only: her Gemini pilot has no exam_answer schema.
+  role("benjaire-product-lab", {
+    responsibilities: ["Research and score Benjaire's next product from public evidence", "Size demand, price band and competition with dated sources", "Recommend go or no-go; never list, price, buy or send"],
+    competencies: [
+      c("pl-market", "Market and niche research", "foundational", "A", "knowledge", true),
+      c("pl-sources", "Source dating and citation", "foundational", "B", "evidence", true),
+      c("pl-competitors", "Competitor and pricing analysis", "intermediate", "B", "reasoning", true),
+      c("pl-viability", "Commercial viability and unit economics", "intermediate", "B", "reasoning"),
+      c("pl-ip", "Trademark, platform policy and publishing boundaries", "foundational", "E", "security", true),
+      c("pl-brief", "Evidence-backed product brief", "advanced", "F", "execution"),
+    ],
+    tools: ["memory.retrieve", "research.web_search", "decision.record"],
+    boundaries: ["Public pages only; product names never go to Gemini"],
+    escalation: ["Any listing, price, purchase or outside message", "A demand or trademark claim without a source"],
+    evidenceStandard: "Every demand, price and competitor claim carries a dated source link; unverified volume or trademark claims are named as such.",
+    practical: "From a sanitized niche and public listings, recommend go or no-go on one digital product with a price band and cited competitors.",
+    minGrade: "B",
+    inference: "fixtures_only",
+  }),
 ];
 
 export const frameworkFor = (agentId: string) => ROLE_FRAMEWORKS.find((r) => r.agentId === agentId) ?? null;

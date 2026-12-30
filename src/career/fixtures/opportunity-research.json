@@ -1,0 +1,181 @@
+{
+ "_source": "Real public data captured by the EVAL-002 pilot, day 5 (n8n exec 3737, 2026-12-25 11:30 UTC): 3 approved portfolio pages and the 9 listings shown to Grace (93 were read; the rest were never stored). Requirement text is the part the runner kept (about 1,100 characters a listing). Public pages only.",
+ "capturedAt": "2026-12-25T11:30:19.919Z",
+ "boards": {
+  "greenhouse:anthropic": {
+   "jobs": [
+    {
+     "title": "Recruiter, Applied AI",
+     "location": {
+      "name": "San Francisco, CA | New York City, NY"
+     },
+     "absolute_url": "https://job-boards.greenhouse.io/anthropic/jobs/5475240008",
+     "updated_at": "2026-12-23T00:00:00Z",
+     "content": "qualifications\nExcel at recruiting for customer-facing technical roles that require both deep technical knowledge and exceptional communication skills\nUnderstand the technical requirements of roles working with LLMs, APIs, cloud architectures, and enterprise system integration\nThrive in collaborative environments, working seamlessly with GTM recruiting colleagues while managing specialized searches\nCan effectively assess candidates' abilities to translate complex technical concepts for diverse stakeholders\nHave a track record of building trusted advisor relationships with technical hiring managers\nAre passionate about using AI to transform recruiting practices while maintaining a human-centered approach\nPreferred qualifications\nHave 5+ years of technical or technical sales recruiting experience, ideally within GTM organizations at enterprise software or AI/ML companies\nDirect experience recruiting for pre-sales/solutions engineering roles in the AI/ML space\nDemonstrated success working within GTM recruiting organizations during periods of hypergrowth\nExpertise in developing specializ"
+    },
+    {
+     "title": "Applied AI Architect, Financial Institutions (FSI)",
+     "location": {
+      "name": "Boston, MA; New York City, NY; San Francisco, CA; Washington, DC"
+     },
+     "absolute_url": "https://job-boards.greenhouse.io/anthropic/jobs/5472099008",
+     "updated_at": "2026-12-22T00:00:00Z",
+     "content": "qualifications\nExperience in a technical customer-facing role, such as Solutions Architect, Sales Engineer, or Technical Account Manager\nExperience with enterprise customers and complex buying cycles with many stakeholders\nExperience leading technical discovery, demos, or workshops with customers\nExperience designing solutions that integrate with enterprise systems\nWorking knowledge of how AI agents are built and evaluated\nPreferred qualifications\nExperience with financial services customers, such as banks, insurers, asset and wealth managers, or payments companies\n5+ years in technical customer-facing roles\nHands-on experience building agents or other LLM applications\nComfort with Python\nExperience helping customers navigate and adopt solutions that meet financial services requirements, such as model risk management, data protection, and audit\nA track record of learning and adopting new technology quickly\nThe annual compensation range for this role is listed below.&nbsp;\nFor sales roles, the range provided is the role’s On Target Earnings (\"OTE\") range, meaning that the range includ"
+    },
+    {
+     "title": "Applied AI Architect, Public Sector (National Laboratories)",
+     "location": {
+      "name": "New York City, NY; San Francisco, CA; Seattle, WA; Washington, DC"
+     },
+     "absolute_url": "https://job-boards.greenhouse.io/anthropic/jobs/5515594008",
+     "updated_at": "2026-12-22T00:00:00Z",
+     "content": "requirements\nBuild relationships across the labs through hands-on workshops, hackathons, and technical deep dives for researchers, and briefings for lab leadership\nTurn what works at one lab into patterns that others can reuse, and bring what you learn back to our Product and Engineering teams\nMaintain strong knowledge of the latest developments at Anthropic and across AI, including its use in science and engineering\nMinimum qualifications\nExperience as a technical partner or advisor, helping others adopt or build technology, with customers or inside a research organization\nExperience working closely with scientists, researchers, or engineers on technical problems, or as one yourself\nFamiliarity with data analysis, modeling, or prototyping techniques, such as writing or adapting code in Python\nExperience using AI in technical work, such as building with LLMs, or a background in machine learning or data science\nExperience explaining complex technical work to both specialists and non-specialists\nAbility to travel frequently to customer sites (about 25 percent of the time)\nPreferred qua"
+    }
+   ]
+  },
+  "greenhouse:databricks": {
+   "jobs": [
+    {
+     "title": "AI FDE (Forward Deployed Engineer), Master’s/PhD New Grad (2027)",
+     "location": {
+      "name": "New York City, New York; San Francisco, California"
+     },
+     "absolute_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8975456002",
+     "updated_at": "2026-12-23T00:00:00Z",
+     "content": "You have implementation skills in a general-purpose programming language such as Python.\nYou have foundational knowledge in one or more areas of machine learning, artificial intelligence, statistics, or data science.\nYou have applied your technical knowledge through academic, research, personal, open-source, or internship projects.\nYou enjoy solving complex problems, exploring unfamiliar concepts, and communicating your reasoning to others.\nYou are excited to work on ambiguous, high-stakes customer problems\nYou are excited to develop as an engineer, collaborate with teammates, and build solutions that make a meaningful difference for customers.\nAbout Databricks\nDatabricks is the Data and AI company. More than 20,000 organizations worldwide — including adidas, AT&amp;T, Bayer, Block, Mastercard, Rivian, Unilever, and 70% of the Fortune 500 — rely on the Databricks Data + AI Platform to build and scale data and AI apps, analytics and agents. Headquartered in San Francisco with 30+ offices around the globe, Databricks offers a unified platform that includes Genie, Lakebase, Agent Bricks"
+    },
+    {
+     "title": "AI Engineer – Forward Deployed Engineering (AI FDE)",
+     "location": {
+      "name": "United States"
+     },
+     "absolute_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8410762002",
+     "updated_at": "2026-12-22T00:00:00Z",
+     "content": "AI Engineer – Forward Deployed Engineering (AI FDE) (ALL LEVELS)\nCSQ227R222\nMission\nThe AI Forward Deployed Engineering (AI FDE) team is a highly specialized customer-facing AI team at Databricks. We deliver professional services engagements to help our customers build and productionize first-of-its-kind AI applications. We work cross-functionally to shape long-term strategic priorities and initiatives alongside engineering, product, and developer relations, as well as support internal subject matter expert (SME) teams. We view our team as an ensemble: we look for individuals with strong, unique specializations to improve the overall strength of the team. This team is the right fit for you if you love working with customers, teammates, and fueling your curiosity for the latest trends in GenAI, LLMOps, and ML more broadly. Open to remote locations.\nThis role is intended for experienced engineers with demonstrated industry experience designing, building, and deploying production GenAI and LLM applications at scale. It is not intended for internship, new graduate, or entry-level applica"
+    },
+    {
+     "title": "Applied AI Architect",
+     "location": {
+      "name": "United States"
+     },
+     "absolute_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8933544002",
+     "updated_at": "2026-12-22T00:00:00Z",
+     "content": "requirements and competitive gaps\nWhat We Look For\n6+ years in solutions architecture, technical pre-sales, or a senior hands-on technical role in the following areas:\nML Engineering: Building and maintaining cloud infrastructure (AWS, Azure, or GCP) supporting production ML applications and drift monitoring\nAI Engineering: Working with LLMs and agentic systems, including vector databases, fine-tuning, AI guardrails, and frameworks like LangChain, Hugging Face, or OpenAI APIs\nStrong coding proficiency in Python and SQL — you must demonstrate live coding, debugging, and solution-building skills\nDeep expertise in distributed data systems architecture: designing scalable pipelines, streaming architectures, lakehouse patterns, and cloud-native data platforms\nProficient on the Databricks Platform (or demonstrated ability to achieve proficiency rapidly) with a developing technical specialization in one area (e.g., real-time/streaming, ML/AI, data governance, migrations)\nProven ability to lead architecture discussions with senior technical stakeholders — whiteboarding, design reviews, and t"
+    }
+   ]
+  },
+  "ashby:openai": {
+   "jobs": [
+    {
+     "title": "Solutions Engineer, Ads Solutions (Portuguese-Speaking)- NYC",
+     "location": "New York City (remote)",
+     "isRemote": false,
+     "isListed": true,
+     "jobUrl": "https://jobs.ashbyhq.com/openai/81e7ff6f-d113-4ae1-b0e1-da18f724d904",
+     "publishedAt": "2026-12-17T00:00:00Z",
+     "descriptionPlain": "requirements, and activation goals.\nDesign and recommend implementation approaches for pixels, APIs, server-to-server integrations, identity solutions, offline conversions, and measurement frameworks.\nGuide advertisers through onboarding and launch readiness, ensuring successful setup of tracking, attribution, audience signals, and reporting.\nTroubleshoot technical issues related to implementation, signal quality, delivery, and measurement performance.\nBuild compelling demos, proofs of concept, and technical narratives that demonstrate the value of OpenAI’s ads solutions.\nPartner cross-functionally with Product and Engineering to escalate issues, advocate for customer needs, and influence roadmap priorities.\nCreate repeatable technical documentation, playbooks, and best practices that scale advertiser adoption globally.\nHelp train internal sales and success teams on technical capabilities, integrations, and evolving product features.\nYou will thrive in this role if you:\nCan lead technical conversations with advertisers and agencies in Portuguese (required).\nHave 5+ years of experienc"
+    },
+    {
+     "title": "Forward Deployed Engineer (FDE), Physical Engineering - NYC",
+     "location": "New York City (remote)",
+     "isRemote": false,
+     "isListed": true,
+     "jobUrl": "https://jobs.ashbyhq.com/openai/d2389bb3-5c37-46cb-b171-855193b7f149",
+     "publishedAt": "2026-12-14T00:00:00Z",
+     "descriptionPlain": "About the team\nOpenAI’s Forward Deployed Engineering team partners with customers to turn research breakthroughs into production systems. Our Physical Engineering team focuses on how engineers design and test physical products, from mechanical parts to printed circuit boards.\nAbout the role\nForward Deployed Engineers (FDEs) lead complex, end-to-end deployments of frontier models alongside OpenAI’s most strategic customers. You’ll own discovery, technical scoping, system design, implementation, and production rollout. In Physical Engineering, you’ll work directly with customer engineering teams, domain experts, and software partners to bring AI into the tools engineers use to design and test physical products.\nYou’ll measure success by adoption in production and by how much your work improves customer workflows. You’ll build evaluations, use the results to guide what you ship, and bring those findings back to OpenAI to shape product and model roadmaps. You’ll work closely with Product, Research, Partnerships, Security, and go-to-market.\nThis role is based in New York. We use a hybrid "
+    },
+    {
+     "title": "Forward Deployed Engineer (FDE), Physical Engineering - SF",
+     "location": "New York City (remote)",
+     "isRemote": false,
+     "isListed": true,
+     "jobUrl": "https://jobs.ashbyhq.com/openai/e0064896-6918-4b6c-8e85-13f13fecbde8",
+     "publishedAt": "2026-12-14T00:00:00Z",
+     "descriptionPlain": "About the team\nOpenAI’s Forward Deployed Engineering team partners with customers to turn research breakthroughs into production systems. Our Physical Engineering team focuses on how engineers design and test physical products, from mechanical parts to printed circuit boards.\nAbout the role\nForward Deployed Engineers (FDEs) lead complex, end-to-end deployments of frontier models alongside OpenAI’s most strategic customers. You’ll own discovery, technical scoping, system design, implementation, and production rollout. In Physical Engineering, you’ll work directly with customer engineering teams, domain experts, and software partners to bring AI into the tools engineers use to design and test physical products.\nYou’ll measure success by adoption in production and by how much your work improves customer workflows. You’ll build evaluations, use the results to guide what you ship, and bring those findings back to OpenAI to shape product and model roadmaps. You’ll work closely with Product, Research, Partnerships, Security, and go-to-market.\nThis role is based in San Francisco. We use a hy"
+    }
+   ]
+  }
+ },
+ "pages": {
+  "https://khaneilcampbell.com/": "Khaneil Campbell | AI Solutions and Enterprise Systems\nKhaneil Campbell\nWork\nAbout\nAI Solutions Engineering · New York\nKhaneil Campbell\nEnterprise IT experience, now applied to AI automation.\nFive years in IT at Columbia University and NYC Health + Hospitals taught me where processes break down. Now I build and test independent AI workflows with n8n, Claude and Python, and I’m pursuing AI Solutions Engineering roles.\nSee the work →\nKhaneil Campbell New York\nExperience and credentials\nColumbia University NYC Health + Hospitals\nCompTIA Security+ ITIL 4 Foundation\nSelected work\nIndependent projects, fully documented.\nEach case study sets out the problem, my role, the tools and the results the evidence supports. All work →\nUBUNTU VPS · UNATTENDED LOOP THINK DESIGN CHECK PUBLISH CREWAI · CLAUDE CANVA MCP PREFLIGHT SHOPIFY GITLEAKS · PIP-AUDIT · PUBLISH CAPS · AUDIT LOG AI systems · 2026\nMulti-agent commerce pipeline\nCrewAI agents on Claude take a product from brand research to a Shopify listing, behind credential scanning, preflight checks and publish limits.\nRole Sole builder\nResult 7 of 7 phases tested\nRead the case study →\nTHRESHOLD EVENT 4625 FAILED LOGONS TRIAGE NOTE SPLUNK · WINDOWS SECURITY LOG · PYTHON Security · 2026\nSOC brute-force detection lab\nAn SMB brute-force attack from Kali Linux on Windows 11, caught by a Splunk threshold alert, with triage notes written in Python through the Splunk REST API.\nRole Sole builder\nResult 80+ failed logons isolated\nRead the case study →\nHow I work\nAI does the volume. People keep the judgment.\nWrite it down first.\nRequirements are labeled verified, proposed or needing evidence before any code exists.\nii.\nClaude drafts. I decide.\nI set direction, review every change and own what merges.\niii.\nNothing ships unchecked.\nSecret scans and dependency audits run on every push, and publishing has hard limits.\nHave a process that should run itself?\nI’m open to AI Solutions Engineering roles and automation work, in New York or remote.\nStart a conversation →\nPages\nWork\nLabs\nAbout\nElsewhere\nCredentials\nCompTIA Security+\nITIL 4 Foundation\nHDI KCS Foundation\nHDI Customer Service Representative\n© 2026 Khaneil Campbell. All rights reserved.",
+  "https://khaneilcampbell.com/about.html": "About | Khaneil Campbell\nKhaneil Campbell\nWork\nAbout\nAbout\nAmbitious AI. Enterprise-grade discipline.\nI’m an enterprise technology professional focused on AI Solutions Engineering and automation. Over five years in IT service management and user support at Columbia University and NYC Health + Hospitals, I’ve learned how technical needs connect to the people and processes around them.\nThat perspective informs my independent AI projects. I built an AI-assisted email workflow with n8n and Claude, and I’m developing other workflows using Python, CrewAI, APIs and MCP connectors. I focus on clear task design, careful testing, documentation and human review.\nMy CompTIA Security+ and ITIL 4 Foundation certifications, along with a Splunk SOC detection lab based on a simulated brute-force scenario, reinforce my attention to security and reliability. I’m pursuing AI Solutions Engineering roles where I can understand customer needs, design and implement workflows and support adoption.\nDownload résumé ↓ LinkedIn ↗\nBeyond the work\nWhat drives me.\nTechnology first caught my attention through play. On a Windows PC, I spent hours playing games and making geometric designs in Microsoft Paint. Later, customizing my MySpace profile introduced me to coding and showed me that technology could be a medium for personal expression.\nI still value that blend of structure and creativity. I DJ, exploring how track selection, timing and transitions shape a set. Music gives me room to experiment, listen closely and make something that reflects my own taste.\nThe thread\nFix it twice, document it.\nTen times, automate it.\nEvidence first\nReproduce the problem, examine the evidence, implement a measured solution and document the outcome so the next person can move faster. See it in the SOC lab\nii.\nThen automation\nTurn recurring problems into documented solutions, repeatable workflows and intelligent automations, with security, testing and human oversight built in. See the AI pipeline\niii.\nToward leadership\nMy next chapter is AI solutions engineering and technology leadership: building systems where automation handles repetitive work and people remain responsible for critical decisions. See how I work\nCareer\nFrom the service desk to AI systems.\nThree institutions, four certifications and the degree behind them, newest first. Independent builds live on the Work page.\nExperience\nJul 2022 to now Service Desk Technician, Columbia University\nOct 2021 to Jul 2022 Service Desk Analyst, NYC Health + Hospitals\nMay to Aug 2021 Desktop Support Specialist Intern, Montefiore\nCredentials and education\nMay 2025 CompTIA Security+ Credential\nAug 2023 HDI KCS Foundation Credential\nApr 2023 ITIL 4 Foundation Credential\nNov 2022 HDI Customer Service Representative Credential\nUndergraduate B.S., Buffalo State University Education\nCapabilities\nSix areas, each tied to where it was used.\nNo self-rated percentages. Each area names the role, build or credential that shows it.\nAI and emerging technology\nGenerative AI in practice\nPrompt engineering\nAI workflow automation\nResponsible AI\nUsed at Columbia, in the SOC lab, the commerce pipeline and this site.\nAI platforms\nClaude and MCP\nClaude\nClaude Code\nAnthropic API\nMCP servers\nColumbia CHAT\nUsed in the commerce pipeline, the SOC lab, this site and at Columbia.\nService management\nITIL in daily practice\nServiceNow\nITIL 4\nIncident and request\nKnowledge management\nUsed at Columbia and NYC Hea",
+  "https://khaneilcampbell.com/projects.html": "Work: AI Systems and Security Labs | Khaneil Campbell\nKhaneil Campbell\nWork\nAbout\nWork\nBuilt, documented, open to inspection.\nOne AI pipeline and three security labs, all independent projects. Each card shows its real status: built, published or in progress.\nUBUNTU VPS · UNATTENDED LOOP THINK DESIGN CHECK PUBLISH CREWAI · CLAUDE CANVA MCP PREFLIGHT SHOPIFY GITLEAKS · PIP-AUDIT · PUBLISH CAPS · AUDIT LOG\n01 · AI systems Built and tested\nMulti-agent commerce pipeline\nCrewAI agents on Claude take a product from brand research to a Shopify listing, behind credential scanning, preflight checks and publish limits.\nTHRESHOLD EVENT 4625 FAILED LOGONS TRIAGE NOTE SPLUNK · WINDOWS SECURITY LOG · PYTHON\n02 · Security Published\nSOC brute-force detection lab\nSplunk threshold alerting on Event ID 4625, with triage notes written in Python.\nREPORT ANALYZE CONTAIN REPORT OUT USER REPORT · HOST INDICATORS · TIMELINE\n03 · Security In progress\nPhishing response walkthrough\nA phishing-to-malware chain from the first user report to containment, documented as a timeline of indicators and decisions.\nMFA · LEAST PRIVILEGE REQUEST VERIFY CONTROL RECORD\n04 · Security In progress\nAccess control workflows\nAccess reviews, MFA enforcement and account lifecycle scenarios in Active Directory, built around least privilege.\nHow the labs are written\nThe lab standard → Every lab, expanded\nCase files →\nPages\nWork\nLabs\nAbout\nElsewhere\nCredentials\nCompTIA Security+\nITIL 4 Foundation\nHDI KCS Foundation\nHDI Customer Service Representative\n© 2026 Khaneil Campbell. All rights reserved."
+ },
+ "baseline": {
+  "method": "EVAL-002 fixed sequence: 6 job boards and 3 portfolio pages read every run, 12 blocks in one Gemini call",
+  "run": "eval002-202612251130-pilot-d5",
+  "contextChars": 19802,
+  "blocks": 12,
+  "listingsRead": 93,
+  "modelCalls": 1,
+  "inputTokens": 5380,
+  "outputTokens": 1125,
+  "costUsd": 0,
+  "answer": {
+   "objective": "Rank the best live AI Solutions Engineering and AI engineering openings for Khaneil from the listings given, by fit with the public portfolio, and give concrete next steps.",
+   "findings": [
+    {
+     "title": "AI FDE (Forward Deployed Engineer), Master's/PhD New Grad (2027) | databricks",
+     "finding": "https://databricks.com/company/careers/open-positions/job?gh_jid=8975456002. Fit: Strong alignment with Python programming, AI implementation, and independent projects. Gaps: The listing specifies Master's/PhD New Grad, whereas Khaneil's portfolio shows a B.S. degree.",
+     "evidence": [
+      {
+       "source_id": "C5",
+       "point": "Requires implementation skills in a general-purpose programming language like Python and applied technical knowledge through personal or open-source projects."
+      },
+      {
+       "source_id": "C2",
+       "point": "Khaneil's undergraduate education is a B.S. from Buffalo State University, paired with independent AI builds in Python and CrewAI."
+      }
+     ],
+     "recommended_action": "Review the degree requirements carefully and consider preparing application materials highlighting independent project complexity.",
+     "expected_impact": "Moderate chance of alignment if equivalent project experience offsets degree phrasing; medium confidence.",
+     "confidence": "medium",
+     "limitations": "The listing does not explicitly clarify if non-Master's candidates with strong personal projects are considered.",
+     "approval_needed": "Khaneil applies himself.",
+     "success_criteria": "Recruiter confirmation that independent project experience satisfies the education criteria."
+    },
+    {
+     "title": "Forward Deployed Engineer (FDE), Physical Engineering - NYC | openai",
+     "finding": "https://jobs.ashbyhq.com/openai/d2389bb3-5c37-46cb-b171-855193b7f149. Fit: Based in New York and focused on end-to-end deployments, system design, and testing. Gaps: Requires domain-specific focus on physical engineering (mechanical parts and printed circuit boards), which is outside Khaneil's current documented IT and enterprise systems portfolio.",
+     "evidence": [
+      {
+       "source_id": "C11",
+       "point": "The role leads complex, end-to-end deployments of frontier models in New York, focusing on tools engineers use to design and test physical products."
+      },
+      {
+       "source_id": "C1",
+       "point": "Khaneil's background is in enterprise IT, security operations, and multi-agent commerce pipelines rather than physical engineering."
+      }
+     ],
+     "recommended_action": "Study the physical engineering tool stack mentioned in the role to determine if transferable workflow automation skills apply.",
+     "expected_impact": "Lower fit due to domain mismatch in physical product design; low confidence.",
+     "confidence": "low",
+     "limitations": "Portfolio does not demonstrate mechanical or hardware engineering tool integrations.",
+     "approval_needed": "Khaneil applies himself.",
+     "success_criteria": "Identification of overlapping workflow requirements between software pipelines and physical design tools."
+    },
+    {
+     "title": "Applied AI Architect, Financial Institutions (FSI) | anthropic",
+     "finding": "https://job-boards.greenhouse.io/anthropic/jobs/5472099008. Fit: Located in New York and requires AI agent building, Python, and enterprise system integration. Gaps: Prefers 5+ years in technical customer-facing roles and dedicated financial services experience.",
+     "evidence": [
+      {
+       "source_id": "C6",
+       "point": "Requires working knowledge of how AI agents are built, comfort with Python, experience designing solutions that integrate with enterprise systems, and 5+ years in technical customer-facing roles."
+      },
+      {
+       "source_id": "C2",
+       "point": "Khaneil has 5 years in IT service management and user support across Columbia University and NYC Health + Hospitals, alongside independent AI builds."
+      }
+     ],
+     "recommended_action": "Map enterprise IT service management and support background directly to the technical customer-facing requirements of the role.",
+     "expected_impact": "Strong general IT background, but specialized financial industry experience is absent; medium confidence.",
+     "confidence": "medium",
+     "limitations": "Listing specifies preferred 5+ years in technical customer-facing roles specifically in software/FSI.",
+     "approval_needed": "Khaneil applies himself.",
+     "success_criteria": "Validation of enterprise IT support tenure as equivalent enterprise customer-facing experience."
+    }
+   ],
+   "limitations": "Evaluation is based solely on the provided public portfolio and live listings. Only three matching roles were analyzed from the text blocks."
+  }
+ }
+}

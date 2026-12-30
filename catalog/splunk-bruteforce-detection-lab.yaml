@@ -335,10 +335,18 @@ agents:
         event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the security step (itops.security): rules out or confirms an attack behind the outage, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
       - at: 2026-12-19
         event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): security reviewer in Atlas's first two-agent CrewAI crew, led by Andre Thompson on the Oracle cloud worker (OPS-CREW-001). Khaneil's card granted free Gemini (intelligence.gemini_free) for this review, with Atlas-computed counts and states only. Read-only; only a $0 test run with scripted answers so far"
+      - at: 2026-12-26
+        event: "Agent Spec gaps closed (ATLAS-FACTORY-001 F-2, Khaneil 2026-12-26, \"close the agents gaps\"): assigned the approved skills evidence-validation, risk-security-awareness and root-cause-analysis, and granted status.read and decision.record in src/intelligence/capabilities.ts for his review.access work and root-cause-analysis. Read and recommend only, no web or write tools. Not used yet: review.access still has no live adapter"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'CrewAI operations crew: free Gemini (intelligence.gemini_free) for one security review call a run, Atlas-computed counts and states only (Khaneil''s card 2026-12-19). No live call yet'
+      - 'Atlas missions: reads Atlas status (status.read) and records a recommendation (decision.record) for access reviews; changes nothing (ATLAS-FACTORY-001, 2026-12-26)'
     registry:
+      # ATLAS-FACTORY-001 F-2 (Khaneil, 2026-12-26): assigned, not yet proven. Every tool they need is granted.
+      skills:
+        foundational: [evidence-validation, risk-security-awareness, root-cause-analysis]
+        departmental: []
+        specialized: []
       identity:
         display_name: Connor Walsh
         accent: "#38BDF8"
