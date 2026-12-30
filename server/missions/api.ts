@@ -62,6 +62,7 @@ import {
   tickAll,
   receiveMessage,
   recordMissionEvent,
+  setFreeAiOnly,
   type Deps,
   type MissionAdapter,
 } from "./engine";
@@ -422,6 +423,12 @@ async function ownerRoute(
       }
       if (parts.length !== 2)
         return reply(404, { message: "Unknown mission action." });
+      if (parts[1] === "free-ai-only") {
+        if (typeof body.value.on !== "boolean") return reply(400, { message: "Say on: true or false." });
+        const on = body.value.on;
+        await withDeps(env, seams, (d) => setFreeAiOnly(d, id, owner, on));
+        return reply(200, { ok: true, freeAiOnly: on });
+      }
       if (parts[1] === "schedule") {
         const schedule = await withDeps(env, seams, (d) =>
           scheduleMission(d, id, owner, { startAt: body.value.startAt, startBy: body.value.startBy }),
@@ -455,7 +462,7 @@ async function ownerRoute(
 
 const MAX_MESSAGE = 64_000;
 
-const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]);
+const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance", "free-ai-only"]);
 
 /**
  * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed

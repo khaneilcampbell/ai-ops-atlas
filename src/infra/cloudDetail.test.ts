@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLOUD_AGENTS, CLOUD_AGENT_IDS } from "./cloudAgents";
 import { MISSION_COORDINATOR } from "../missions/types";
-import { cloudChart, cloudDispatcher, cloudPage, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
+import { cloudChart, cloudDispatcher, cloudPage, jobAi, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
 
 const NOW = Date.parse("2026-12-21T04:00:00Z");
 const hours = (cpu: (i: number) => number | null): NonNullable<RuntimeDetail["history"]> =>
@@ -152,5 +152,16 @@ describe("span", () => {
     expect(span("2026-12-21T00:00:00Z", "2026-12-21T00:04:00Z")).toBe("4 min");
     expect(span("2026-12-21T00:00:00Z", "2026-12-21T02:05:00Z")).toBe("2 h 5 min");
     expect(span(null, "2026-12-21T00:00:00Z")).toBe("—");
+  });
+});
+
+describe("cloud jobs: AI used (ATLAS-CTRL-001 Phase 2)", () => {
+  it("names the models and the setting revision, and says when the log wasn't read", () => {
+    expect(jobAi(null)).toBe("Not recorded");
+    expect(jobAi(undefined)).toBe("Not recorded");
+    expect(jobAi({ calls: 0, models: [], configRev: null })).toBe("No model");
+    expect(jobAi({ calls: 2, models: ["gemini-2.5-flash"], configRev: 3 })).toBe("gemini-2.5-flash · 2 calls · setting rev 3");
+    expect(jobAi({ calls: 1, models: ["gemini-2.5-flash-lite"], configRev: 0 })).toBe("gemini-2.5-flash-lite · 1 call · default setting");
+    expect(jobAi({ calls: 1, models: ["claude-haiku"], configRev: null })).toBe("claude-haiku · 1 call · setting not recorded");
   });
 });

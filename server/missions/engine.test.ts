@@ -5,7 +5,10 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
+import { paidAiOf } from "../../src/missions/aiPreview";
 import {
+  FREE_AI_ONLY_EVENT,
+  setFreeAiOnly,
   saveMissionLesson,
   acceptMission,
   missionLearning,
@@ -337,6 +340,35 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "consolidate", "customer", "economics", "finance-review", "fulfillment", "launch-drafts", "market", "viability"]);
     // The make step stays blocked until the n8n make step is published and listed in LIVE_ADAPTERS.
     expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["launch-assets"]);
+  });
+
+  it("Free AI only holds a paid AI step instead of sending it, logs who switched it, and refuses a repeat (ATLAS-CTRL-001 Phase 4)", async () => {
+    const sent: { agent_id: string }[] = [];
+    const adapter = { configured: true, supports: () => true, dispatch: async (e: { agent_id: string }) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...ATLAS001, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    await setFreeAiOnly(d, m.id, OWNER, true);
+    await expect(setFreeAiOnly(d, m.id, OWNER, true)).rejects.toThrow(/already on/);
+    expect((await view(m.id)).freeAiOnly).toBe(true);
+    for (let i = 0; i < 12; i++) {
+      await approvePending();
+      await db.query("UPDATE atlas.mission_tasks SET state = 'completed', finished_at = now() WHERE mission_id = $1 AND state IN ('dispatching', 'running')", [m.id]);
+      await advance(d, m.id);
+    }
+    const tasks = (await view(m.id)).tasks;
+    const held = tasks.filter((t) => paidAiOf(t.agentId) && t.kind !== "approval_gate");
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.filter((t) => t.state === "blocked").map((t) => t.blockedReason)).toContainEqual(expect.stringMatching(/Free AI only is on/));
+    expect(sent.filter((e) => paidAiOf(e.agent_id))).toEqual([]);
+    const [ev] = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE kind = $1", [FREE_AI_ONLY_EVENT]);
+    expect(ev).toEqual({ actor: OWNER, detail: "on" });
+    await setFreeAiOnly(d, m.id, OWNER, false);
+    expect((await view(m.id)).freeAiOnly).toBe(false);
+    await cancelMission(d, m.id, OWNER);
+    await expect(setFreeAiOnly(d, m.id, OWNER, true)).rejects.toThrow(/already CANCELLED/);
   });
 
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
@@ -977,7 +1009,7 @@ describe("owner routes", () => {
     expect(appMissionRoute("POST", "tick")).toBe("tick");
     expect(appMissionRoute("POST", "understand")).toBe("understand");
     expect(appMissionRoute("GET", "understand")).toBeNull();
-    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
+    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance", "free-ai-only"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
     expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
     expect(appMissionRoute("GET", `${id.toUpperCase()}/receipt`)).toBe(`${id}/receipt`);
     expect(appMissionRoute("GET", "learning")).toBe("learning");

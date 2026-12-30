@@ -29,6 +29,8 @@ export interface RuntimeDetail {
     finishedAt: string | null;
     error: string | null;
     memUsedMb: number | null;
+    /** Model calls the job made (intelligence_log by run id) and the saved setting revision they used; null = log unread. Older sites leave it out. */
+    ai?: { calls: number; models: string[]; configRev: number | null } | null;
   }[];
   agents: { agentId: string; at: string; state: string }[];
   spend: { monthUsd: number; byAgent: Record<string, number> } | null;
@@ -74,6 +76,8 @@ export interface CloudJobRow {
   when: string;
   error: string | null;
   report: boolean;
+  /** "No model", "Gemini 2.5 Flash-Lite · setting rev 3", or "Not recorded". */
+  ai: string;
 }
 
 /**
@@ -219,6 +223,7 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
       when: relative(j.finishedAt ?? j.createdAt, now),
       error: j.error,
       report: j.state === "reported",
+      ai: jobAi(j.ai),
     };
   });
 
@@ -252,4 +257,13 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
     machine,
     safety,
   };
+}
+
+/** What AI a job used, from the gateway's log: models and the saved setting revision (0 = Atlas's default). */
+export function jobAi(ai: RuntimeDetail["jobs"][number]["ai"]): string {
+  if (!ai) return "Not recorded";
+  if (!ai.calls) return "No model";
+  const models = ai.models.length ? ai.models.join(", ") : "Model not recorded";
+  const rev = ai.configRev == null ? "setting not recorded" : ai.configRev === 0 ? "default setting" : `setting rev ${ai.configRev}`;
+  return `${models} · ${ai.calls} call${ai.calls === 1 ? "" : "s"} · ${rev}`;
 }

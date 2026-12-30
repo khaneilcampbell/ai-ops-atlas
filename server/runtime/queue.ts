@@ -250,3 +250,6 @@ export async function runtimeStatus(db: Db, env: RuntimeEnv, now: number): Promi
     lastReport: last[0]?.at ? { missionCode: last[0].mission_code ?? null, title: last[0].title ?? null, agentId: last[0].agent_id, at: new Date(last[0].at).toISOString() } : null,
   };
 }
+
+/** The run id a job's model calls are logged under (intelligence_log.run_id): its idempotency key, made safe. */
+export const runIdFromKey = (key: string) => key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120);

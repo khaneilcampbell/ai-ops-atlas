@@ -432,6 +432,8 @@ export interface MissionView {
   spentUsd: number;
   deadline: string | null;
   constraints: string[];
+  /** Khaneil's "Free AI only for this mission" switch (ATLAS-CTRL-001 Phase 4): paid AI steps are held. Older sites leave it out. */
+  freeAiOnly?: boolean;
   partial: boolean;
   plan: MissionPlan | null;
   planProblems: string[];
