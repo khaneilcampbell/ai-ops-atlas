@@ -43,8 +43,9 @@ Self-evaluation, report generation and root cause analysis are not assigned: the
 | Track | Item | State | Gate |
 |---|---|---|---|
 | YUSUF-001 | Executive assessment (EXEC-ASSESS-001) | Built and merged (#866, #869, #871, #873) | — |
-| YUSUF-001 | ATLAS-022 first live run | BLOCKED; fix is #874 (Claude Haiku first, Gemini free backup, Balanced keeps the free model) | Khaneil merges #874, then Retry |
-| YUSUF-001 | Section 13 verification | Not started | After the Retry |
+| YUSUF-001 | ATLAS-022 first live run | Ran on Oracle 2026-12-30 2:29 PM ET after #874 (e709a6c): 12 of 12 tools read, 7 findings, no writes, $0.000676. Claude cut off at 1,000 tokens; Gemini answered but its ranking was dropped. Khaneil accepted it at 2:39 PM ET | — |
+| YUSUF-001 | Fixes from that run | Draft #879: compact Claude answer, canonical gap keys, total cost, profile reads report findings, cloud-worker send label | Khaneil merges #879 |
+| YUSUF-001 | Section 13 verification | Partial (cloud run, tools, report, no writes proven; model ranking not yet) | A new EXEC-ASSESS-001 run after #879 |
 | YUSUF-001B | Bounded agentic investigation | Paused | ATLAS-022 verified |
 | YUSUF-002A | Multi-model Auto mode, PRs 1 to 5 (selector, wiring, scorecard, Auto UI, verify and escalate). Layout B tabs with a Policy tab as simple as layout A (Khaneil, 18:51Z). The selector weighs objective, required skills, retrieved knowledge, tools, data sensitivity, expected quality, past results and cost, over operationally verified models only | Planned | ATLAS-022 verified |
 | YUSUF-002A | Scoped Gemini advanced free-tier grant | To prepare as a draft for review | Khaneil approves |
@@ -54,12 +55,15 @@ Self-evaluation, report generation and root cause analysis are not assigned: the
 | YUSUF-002B | B-3 Academy executive domain and enrollment | After B-2 | Khaneil approves the baseline |
 | YUSUF-002B | B-4 first skill evidence | After ATLAS-022 | — |
 | YUSUF-002B | Vault access (D-1) | Off | Khaneil decides |
+| ATLAS-KNOW-001 (own thread) | Vault Raw, Wiki, Outputs; shared skill card (#878, `src/skills/card.ts`); cloud knowledge read path (`skills.list`, then `knowledge.search` with a data class field) | In progress there | That thread's PRs |
+| YUSUF-002B | Wire Yusuf to `skills.list` and `knowledge.search` | After KNOW-001 ships them | Verified assessment |
+| YUSUF-003 | Controlled remediation, the 7 ATLAS-022 gaps as test cases (section 8) | Not started | 001B and 002A verified |
 
 ## 4. Shortest path
 
 1. Khaneil merges #874, presses Retry on ATLAS-022, and its run is verified (doc `exec-002-yusuf.md` §13).
 2. B-1, this pull request: data and docs only. It grants nothing and runs nothing.
-3. B-2: two executive SKILL.md files with eval cases and rules-only checks, plus the B-7 test.
+3. B-2: three SKILL.md files (incident-investigation, remediation-planning, objective-prioritization; section 8) with eval cases and rules-only checks, plus the B-7 test.
 4. B-3: Academy executive domain, Yusuf enrolled, practice scenarios only. A baseline run is a paid
    step and waits for Khaneil's OK with its cost stated first.
 5. B-4: Yusuf's assessment names the approved skill method it used, so skill and Academy evidence come
@@ -98,3 +102,67 @@ OpenAI models have never been called.
 
 The selector only picks from models that are granted, verified and within budget. It never falls back
 to a paid model on its own.
+
+## 8. Khaneil's full skill list (brief of 2026-12-30 14:50 ET) mapped to the existing library
+
+The Skill Library already has 65 entries (15 approved, 50 planned). Most of the 39 skills in the brief
+are already there under another name, so they are reused, not added. "Approved" means a SKILL.md with
+evals exists; whether Yusuf may run it still depends on his grants (an assigned skill grants nothing).
+
+| Brief group | Skill in the brief | Existing skill (status) |
+|---|---|---|
+| Executive | Strategic objective interpretation | objective-prioritization (planned, assigned in B-1) |
+| Executive | Mission planning | mission-decomposition (approved, runnable); mission-orchestration (planned, assigned) |
+| Executive | Workforce coordination | cross-department-coordination (planned, assigned) |
+| Executive | Competency-based delegation | collaboration-delegation (approved, runnable); delegation weighs Academy evidence once B-3 lands |
+| Executive | Executive decision support | strategic-decision-analysis (approved, needs model.advanced, not held); strategic-decision-making (planned) |
+| Executive | Resource allocation | resource-allocation (planned) |
+| Engineering | Production diagnostics | infrastructure-analysis (planned) |
+| Engineering | Root-cause analysis | root-cause-analysis (approved, needs model.advanced); debugging-rca (planned) |
+| Engineering | Incident triage | incident-investigation (planned) |
+| Engineering | Engineering remediation planning | **New**: remediation-planning (proposed) |
+| Engineering | CI/CD failure investigation | debugging-rca, release-engineering (planned); reuses the `atlas-ci` procedure and atlas-engineer |
+| Engineering | Pull request coordination | release-engineering, code-review (planned); Yusuf coordinates, never merges |
+| Engineering | Deliverable verification | evidence-validation (approved, runnable); outcome-evaluation (approved) |
+| AI | Intelligent model selection, multi-model orchestration | **New**: model-selection (proposed), the YUSUF-002A selector written as a method |
+| AI | Tool selection | Part of mission-decomposition today; covered by model-selection's tool step |
+| AI | Knowledge retrieval, operational memory retrieval | memory-enrichment, information-synthesis (planned); reads KNOW-001's `knowledge.search` |
+| AI | Agent task decomposition | mission-decomposition (approved) |
+| AI | Reasoning evaluation | self-evaluation (approved, needs model.light) |
+| AI | Cost optimization | **New**: cost-optimization (proposed) |
+| Knowledge | Knowledge ingestion | knowledge-classification (planned); the Intelligence Feeder is the intake path |
+| Knowledge | Wiki synthesis | knowledge-synthesis (approved; KNOW-001 owns the Wiki layer) |
+| Knowledge | Documentation maintenance | technical-documentation (planned) |
+| Knowledge | Evidence validation | evidence-validation (approved, runnable) |
+| Knowledge | Continuous improvement | organizational-learning (planned) |
+| Business | Business performance analysis | organizational-performance-analysis (planned, assigned); revenue-performance-analysis (approved) |
+| Business | Opportunity identification | risk-opportunity-analysis (planned) |
+| Business | Commercial mission planning | commercial-viability-assessment (approved) |
+| Business | Operational bottleneck analysis | **New**: bottleneck-analysis (proposed), or a section of organizational-performance-analysis |
+| Business | Strategic execution tracking | **New**: execution-tracking (proposed), reads Compass goals and missions |
+| Security | Permission evaluation | ai-agent-security (planned) |
+| Security | Risk classification | risk-security-awareness (approved, runnable) |
+| Security | Safety verification | security-configuration-review (planned) |
+| Security | Incident escalation | incident-investigation (planned) |
+| Security | Approval routing, budget enforcement | **Not skills.** These stay code controls (approval gates, gateway caps, emergency stop) that no skill or model can change. A skill can describe when to ask; only code enforces |
+
+So: 33 reuse an existing entry, 6 are proposed new (remediation-planning, model-selection,
+cost-optimization, bottleneck-analysis, execution-tracking, plus authoring the planned ones), and 2
+stay code controls on purpose. Every new skill starts `planned`, then `in_review` with evals, and is
+approved by Khaneil in its pull request (D-2).
+
+**Priority for production remediation**, matched to ATLAS-022's 7 gaps:
+
+| Gap | Skills Yusuf would use | Who does the work |
+|---|---|---|
+| G-incidents (high) | incident-investigation, debugging-rca, remediation-planning | development-hub-lead / atlas-engineer, draft PR, Khaneil merges |
+| G-eng-remediation-off | risk-security-awareness, strategic-decision-analysis | Khaneil decides (switch) |
+| G-orphan-steps | root-cause-analysis, remediation-planning | Draft PR for the reject path; data clean-up needs Khaneil's OK |
+| G-jobs-failing | debugging-rca, evidence-validation | atlas-health-monitor groups errors; a fix PR per cause |
+| G-n8n-silent | infrastructure-analysis | atlas-health-monitor reads executions |
+| G-goals-unowned | objective-prioritization, collaboration-delegation | Yusuf proposes owners; Khaneil confirms in Compass |
+| G-reservations | evidence-validation | Close stale reservations (a write, needs Khaneil's OK) |
+
+Order: B-2 authors incident-investigation, remediation-planning and objective-prioritization first
+(they cover the high gap and the two Yusuf owns), not the original pair.
+
