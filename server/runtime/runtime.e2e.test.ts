@@ -7,7 +7,7 @@ import { rosterFromFiles } from "../executive/roster";
 import { advance, cancelMission, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
 import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, noteDeferral, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
-import { MAX_DEFERRALS } from "../missions/engine";
+import { MAX_DEFERRALS, retryTask } from "../missions/engine";
 import { runtimeDetail } from "./detail";
 import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import { CLOUD_001, ENG_REPO_001, EXEC_001, EXEC_001_TARGETS } from "../../src/missions/templates";
@@ -473,6 +473,11 @@ describe("cloud runtime: a free limit that resets is a wait, not a failure", () 
     expect(t.state).toBe("failed");
     expect(t.error).toMatch(/deferred 3 times already/);
     expect(await jobs()).toHaveLength(MAX_DEFERRALS + 1);
+    // Khaneil's Retry starts the count again: the next deferral waits instead of failing at once.
+    await retryTask(d, m.id, t.id, OWNER);
+    await advance(d, m.id);
+    await deferOnce(clock + HOUR);
+    expect(await task(m.id)).toMatchObject({ state: "ready", attempts: 0 });
   });
 
   it("fails now when the limit resets after the mission's deadline", async () => {

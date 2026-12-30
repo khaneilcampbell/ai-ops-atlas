@@ -2687,13 +2687,15 @@ async function deferAttempt(d: Deps, db: Db, m: MissionRow, t: TaskRow, x: Defer
   const now = nowOf(d);
   const at = new Date(Math.max(Date.parse(x.retryAt) || 0, now + MIN_DEFER_MS));
   const prior = await db.query<{ n: number }>(
-    "SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.deferred'",
+    // Counted since Khaneil's last Retry, so a Retry gets the full allowance again.
+    `SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.deferred'
+        AND id > COALESCE((SELECT max(id) FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.state' AND detail LIKE 'Retried by Khaneil%'), 0)`,
     [t.id],
   );
   const n = (prior[0]?.n ?? 0) + 1;
   const deadline = m.deadline ? Date.parse(String(ts(m.deadline))) : NaN;
   if (n > MAX_DEFERRALS)
-    return failAttempt(d, db, m, t, `${summary} It was deferred ${MAX_DEFERRALS} times already, so Atlas stopped waiting.`, false, true);
+    return failAttempt(d, db, m, t, `${summary} It was deferred ${MAX_DEFERRALS} times already, so Atlas stopped waiting; press Retry after the limit resets to wait again.`, false, true);
   if (Number.isFinite(deadline) && at.getTime() >= deadline)
     return failAttempt(d, db, m, t, `${summary} The limit resets after this mission's deadline, so it can't wait for it.`, false, true);
   const when = at.toISOString();
