@@ -14,6 +14,7 @@ import { removeCollection, saveCollection, splitPinned, updatePrefs, VIEW_MODES,
 import { FORMAT_LABEL, FORMATS, sizeLabel, STORAGE_LABEL, type OutputFormat, type OutputSummary } from "../../library/model";
 import { ReportCoverage } from "./ReportCoverage";
 import { KnowledgeReview } from "./KnowledgeReview";
+import { useVaultSync, vaultLine } from "../../lib/obsidianSync";
 import { ApprovalPill, BundleRow, FormatIcon, OutputDetailPane, OutputRow, type LibraryList, type Sort, type StatusFilter } from "./LibraryParts";
 
 // The full-screen Intelligence Library, opened from the Output Library drawer's "Full library"
@@ -40,6 +41,8 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask, a
   const [home, setHome] = useState(!filtered);
   // Knowledge review (Intelligence Evolution Phase 2): its own page in the results panel, not a filter.
   const [knowledge, setKnowledge] = useState(false);
+  // Obsidian vault refresh (KNOW-001, option B): Mac app only; setup details live in Settings.
+  const vault = useVaultSync();
   // On a phone the navigation is a panel opened from the header; on a desktop it stays open unless hidden.
   const [phoneNav, setPhoneNav] = useState(false);
   const navOpen = phone ? phoneNav : !prefs.navCollapsed;
@@ -117,6 +120,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask, a
         <div className="ilib-titles">
           <div className="lib-eyebrow">Atlas Library</div>
           <h2 id="ilib-title">Intelligence Library</h2>
+          {vault.available && <div className="ilib-vault-line" role="status">{vault.error ?? vaultLine(vault.status)}</div>}
         </div>
         <div className="lib-search ilib-search">
           <Icon name="search" size={15} />
@@ -129,6 +133,12 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask, a
             </button>
           ))}
         </div>
+        {vault.available && vault.status?.installed && (
+          <button type="button" className="lib-btn primary ilib-vault-refresh" onClick={() => void vault.refresh()} disabled={vault.busy || vault.status.running} title="Starts your daily Obsidian sync now. Your own notes are never changed.">
+            <Icon name="refresh" size={14} />
+            {vault.status.running ? "Refreshing…" : "Refresh vault"}
+          </button>
+        )}
         {!asPage && <button type="button" className="lib-close" onClick={onClose} aria-label="Close the full library" title="Back to the drawer (Esc)">
           <Icon name="close" size={18} />
         </button>}
