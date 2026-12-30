@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { D1, D1Statement } from "../live";
 import { agentConfigControl, agentConfigForApp, agentConfigView, type AgentConfigEnv } from "./agentConfig";
 import { geminiStatus, infer, type GeminiEnv, type InferRequest } from "./gemini";
+import { closeStaleReservations, STALE_RESERVATION_MS } from "./gateway";
 import { GEMINI_FREE_MODELS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 
 // Owner-set agent AI settings (ATLAS-CTRL-001 Phase 1) on real in-memory SQLite: the server refuses what the
@@ -156,6 +157,20 @@ describe("agent config: one run, one setting (Phase 2)", () => {
     await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 0, config: change }), e, NOW);
     const s = await geminiStatus(e, NOW);
     expect(s.models.find((m) => m.model === OTHER)).toMatchObject({ free: true, slot: expect.stringContaining(`saved for ${ANDRE}`) });
+  });
+});
+
+describe("cloud job controls: stuck reservations (Phase 3)", () => {
+  it("closes a reservation with no answer after 30 minutes as failed, keeping its estimate and refusing a resend", async () => {
+    const e = env();
+    await infer(e, call({ runId: "stuck-run" }), {}, NOW);
+    const db = e.LIVE!;
+    await db.prepare("UPDATE intelligence_log SET state = 'reserved', est_usd = 0.002, finished_at = NULL WHERE run_id = 'stuck-run'").run();
+    expect(await closeStaleReservations(db, NOW + STALE_RESERVATION_MS - 1_000)).toBe(0);
+    expect(await closeStaleReservations(db, NOW + STALE_RESERVATION_MS + 1_000)).toBe(1);
+    const row = (await db.prepare("SELECT state, cost_usd, error FROM intelligence_log WHERE run_id = 'stuck-run'").all<{ state: string; cost_usd: number; error: string }>()).results[0];
+    expect(row).toMatchObject({ state: "failed", cost_usd: 0.002, error: expect.stringMatching(/30 minutes/) });
+    expect(await infer(e, call({ runId: "stuck-run" }), {}, NOW + STALE_RESERVATION_MS + 2_000)).toMatchObject({ status: "duplicate" });
   });
 });
 

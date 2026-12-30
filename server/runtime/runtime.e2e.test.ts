@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
-import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
+import { advance, cancelMission, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
 import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
 import { runtimeDetail } from "./detail";
@@ -200,6 +200,17 @@ describe("cloud runtime", () => {
     expect(row!.state).toBe("expired");
     const late = await api("report", { job_id: first.body.jobs[0].job_id, execution_id: "oci-late-000001", status: "completed", summary: "late" });
     expect(late.status).toBe(409);
+  });
+
+  it("withdraws a queued cloud job when its mission is cancelled, so the worker never picks it up", async () => {
+    stopReason = null;
+    await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    await cancelMission(d, m.id, "owner@example.com");
+    const [row] = await db.query<{ state: string; error: string }>("SELECT state, error FROM atlas.runtime_jobs");
+    expect(row).toMatchObject({ state: "cancelled", error: expect.stringMatching(/cancelled/) });
+    expect((await api("claim", { max: 2 })).body.jobs).toHaveLength(0);
   });
 
   it("counts a worker offline after 30 minutes without a heartbeat", async () => {

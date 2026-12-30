@@ -2806,6 +2806,18 @@ export async function cancelMission(
         "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
         [m.approval_id],
       );
+    // Cloud work the worker hasn't picked up yet is withdrawn too, so a cancelled mission never runs on Oracle
+    // (ATLAS-CTRL-001 Phase 3). A job already claimed finishes; its report is kept as evidence only. Checked
+    // first: a database without the runtime queue (0023) has nothing to withdraw, and a failed statement would
+    // abort the whole cancel.
+    const [queue] = await db.query<{ ok: boolean }>(
+      "SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok",
+    );
+    if (queue?.ok)
+      await db.query(
+        "UPDATE atlas.runtime_jobs SET state = 'cancelled', finished_at = now(), error = 'Mission cancelled before the worker picked it up.', envelope = envelope - 'nonce' WHERE mission_id = $1 AND state = 'queued'",
+        [m.id],
+      );
     await moveMission(
       db,
       m,

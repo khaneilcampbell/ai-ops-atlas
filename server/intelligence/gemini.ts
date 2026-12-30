@@ -12,7 +12,7 @@ import { withDb } from "../data/db";
 import { reply } from "../http";
 import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
-import { ensureGatewaySchema, gatewayKey, gatewaySummary, readSwitches, type GatewayEnv } from "./gateway";
+import { closeStaleReservations, ensureGatewaySchema, gatewayKey, gatewaySummary, readSwitches, type GatewayEnv } from "./gateway";
 import { evidenceRefs, GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 import type { GeminiStatus } from "../../src/intelligence/geminiPanel";
 
@@ -377,6 +377,7 @@ export type ReserveOutcome =
  */
 export async function reserveQuota(db: D1, env: GeminiEnv, r: InferRequest, model: string, estTokens: number, now: number): Promise<ReserveOutcome> {
   await ensure(db);
+  await closeStaleReservations(db, now);
   const at = new Date(now).toISOString();
   const minute = new Date(now - 60_000).toISOString();
   const dayMs = pacificDayStart(now);
