@@ -1,1 +1,1 @@
-- 2026-12-30 · Fixed the Executive assessment chip: Atlas refused its plan because its cost estimate ($0) didn't match its one $0.01 step. Every Ready-made mission is now checked against Atlas's plan rules in tests (#PR)
+- 2026-12-30 · Fixed the Executive assessment chip: Atlas refused its plan because its cost estimate ($0) didn't match its one $0.01 step. Every Ready-made mission is now checked against Atlas's plan rules in tests (#873)
