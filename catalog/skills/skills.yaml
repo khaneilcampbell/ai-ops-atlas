@@ -3,6 +3,10 @@
 # Checked by src/skills/skills.test.ts. A skill's tools must be Atlas capabilities, and an agent may run it
 # only when its AGENT_GRANTS already hold every tool: a skill never grants a tool.
 # provenance.reviewed_by stays null until Khaneil reviews the text; merging the pull request is that review.
+# domain: one of the 12 competency domains (ATLAS-KNOW-001, src/skills/types.ts SKILL_DOMAINS); category stays the governing department.
+# kind: executable (runnable SKILL.md, checked) | reference (knowledge agents read, never run; names its file in reference).
+# review: { last, every_days }: when the text was last reviewed and how often; the skill card flags an overdue review.
+# standard: 1 (Dec 8 sections) | 2 (adds "## Safety restrictions"); a skill moves to 2 with its next version.
 # status: approved (usable) | in_review | draft | planned (named in the taxonomy, not built, never runnable) | retired
 
 departments:
@@ -16,6 +20,8 @@ departments:
 skills:
   - id: deep-research
     name: Deep research and information discovery
+    domain: research-intelligence
+    kind: executable
     category: foundational
     version: 1.0.0
     status: approved
@@ -32,10 +38,13 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 052f594b6a0ebe81f516e181f65d07a91f172b2a9706f41bc769cac4b7966398, date: "2026-12-08" }
+    review: { last: "2026-12-08", every_days: 90 }
   - id: evidence-validation
     name: Critical thinking and evidence validation
+    domain: quality-assurance
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: low
@@ -50,10 +59,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: b1d9b451011f4f43bf9f9d7c23956db945f1167fa47f41c52d540a2f5ff900bb, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: 7a3bca7d4a76e1ff9dd99c89e9328dcdbd4ec884433fc547c68a9dc0acc09e49, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: strategic-decision-analysis
     name: Strategic planning and decision analysis
+    domain: business-strategy
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: medium
@@ -68,10 +82,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 9c456724e9c068c57cc1a89efcff7eacd04df7f12323ebbe4bdc92301ba616bb, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: f7199112c987793790709db75417029f90822ff88e381717e2c274d2fe504f6d, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: root-cause-analysis
     name: Root cause analysis and problem solving
+    domain: quality-assurance
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [frontier]
     risk: low
@@ -86,10 +105,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: a3cfc7afa6ed21360cf00fb15886c7f60f51e9bd55feb462e43f79a721cd10e0, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: fc5994609f961956a25041a5f5acb5dbafb4547c70267ec5614d46d79b56f90c, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: knowledge-synthesis
     name: Knowledge extraction and synthesis
+    domain: research-intelligence
+    kind: executable
     category: foundational
-    version: 1.1.0
+    version: 1.2.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: low
@@ -105,10 +129,15 @@ skills:
     history:
       - { version: 1.0.0, sha256: b2122a539befacb7571eaed8180a9b4f93eb4458f0e2bb3341a73c9ecc52d8e3, date: "2026-12-08" }
       - { version: 1.1.0, sha256: 208f3fd0e9b72518540ee3c7a9c8a587d42ae3fa50cc7a5607732caaa1f07cab, date: "2026-12-09", note: Controlled runs (evals/runs.yaml) for proficiency Level 2 }
+      - { version: 1.2.0, sha256: d664ca4f3f01bbf34d43819b079e0a8c47d342cb52e07f0b76de3445187fbbb4, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: mission-decomposition
     name: Mission planning and task decomposition
+    domain: project-management
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: medium
@@ -123,10 +152,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 6cc242e2a4a6cbadcd5838d457e7bf71fed1c39c61752a8db97c2c0c0b26da55, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: 9bd217103f7c59987b52d8886886f7c8a9b178a5282af5b04d92dc073e6612cb, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: report-generation
     name: Professional report and artifact generation
+    domain: documents-presentations
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: low
@@ -141,10 +175,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 82db274b622ddf0818b0ac59996374fc3a29b1403716ad9f5f73466f328e38f9, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: 1f7caaa477a63d2237fb52a10df010ffe16050cee4d634be53da23999ba45529, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: collaboration-delegation
     name: Cross-agent collaboration and delegation
+    domain: project-management
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: medium
@@ -159,10 +198,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: f6ea3ca7bd631e7ffed635d143b646036715a9255e03ca198419252124eb0795, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: 9c4268b85f95b95c22f40934ed09d495cc3ed00cecb06fa69e48cfacba4d6db4, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: self-evaluation
     name: Self-evaluation and performance improvement
+    domain: quality-assurance
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: low
@@ -177,10 +221,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 3ccaf620e9772ba0058970e0a2794e06beb61019c1e346eda5269daf3bafba6f, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: f1a2bf4c82854eb7989d8de76aa5d5e49ddec92678f2dd1d86075bfe81ada375, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: risk-security-awareness
     name: Risk assessment and security awareness
+    domain: cybersecurity
+    kind: executable
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: low
@@ -195,12 +244,17 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: d1de0ba05a6ff436d1cef6c1872c6bad5bd9ca08dc411e4b862e6b28e4d49277, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: c7ee8bf57f02b3ab82fb9b6f4859e08a200059621c3496fb7c7c3cedc09e2817, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   # Business Operations (Khaneil, 2026-12-11): Andre Thompson's commercial skills. Two are rules only ($0,
   # math in src/commerce/economics.ts); two need a model and stay off the Skill Runner until a live run is approved.
   - id: profitability-modeling
     name: Profitability modeling
+    domain: financial-analysis
+    kind: executable
     category: business
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [genesis]
     risk: low
@@ -215,10 +269,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 16ad73bf183d2457fb51aabd5bc6f9ad1ef73c7136a028271d29e0e906ddf4e6, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+      - { version: 1.1.0, sha256: 156a21632745e42db6bc89470e6e45a48a3357ffcf0ac1aa0e03cc27dd47d82c, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: commercial-viability-assessment
     name: Commercial viability and risk assessment
+    domain: business-strategy
+    kind: executable
     category: business
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [genesis]
     risk: medium
@@ -233,10 +292,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 355fd624c171b6dcbd220623baa7c803b509bac99d0827d169e8ab75af4f1fa0, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+      - { version: 1.1.0, sha256: a0f2666c64725cf6c5dbb7b160b91786b2fdfe3beab616966898073c4f5a7112, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: revenue-performance-analysis
     name: Revenue performance analysis
+    domain: financial-analysis
+    kind: executable
     category: business
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [genesis]
     risk: low
@@ -251,10 +315,15 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 8c9ea34b573642b39209dea7b5c5cc42c4115a2cbca643611aeee211775ac044, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+      - { version: 1.1.0, sha256: 7b0d406328742d10023dc4b52c98a0444ba46fe6d95a7c9a671537be99c2d346, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   - id: outcome-evaluation
     name: Outcome evaluation (actual vs predicted)
+    domain: quality-assurance
+    kind: executable
     category: business
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [genesis]
     risk: low
@@ -269,59 +338,68 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 463b03e294798be7da9aa455984496ff241a41b5120df6012f3f1ce79ba3dcad, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+      - { version: 1.1.0, sha256: 701b34dec1d483e22dbb30efab87aaf75d377ece20da632c11b99a76b090e287, date: "2026-12-30" }
+    standard: 2
+    review: { last: "2026-12-30", every_days: 90 }
   # Executive Intelligence (planned: built in priority order, Genesis first)
-  - { id: strategic-decision-making, name: Strategic decision making, category: executive, status: planned, objectives: [frontier] }
-  - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, status: planned, objectives: [frontier] }
-  - { id: resource-allocation, name: Resource allocation, category: executive, status: planned, objectives: [frontier] }
-  - { id: objective-prioritization, name: Objective prioritization, category: executive, status: planned, objectives: [frontier] }
-  - { id: mission-orchestration, name: Mission orchestration, category: executive, status: planned, objectives: [frontier] }
-  - { id: cross-department-coordination, name: Cross department coordination, category: executive, status: planned, objectives: [frontier] }
-  - { id: risk-opportunity-analysis, name: Risk and opportunity analysis, category: executive, status: planned, objectives: [frontier] }
+  - { id: strategic-decision-making, name: Strategic decision making, category: executive, domain: business-strategy, status: planned, objectives: [frontier] }
+  - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, domain: business-strategy, status: planned, objectives: [frontier] }
+  - { id: resource-allocation, name: Resource allocation, category: executive, domain: project-management, status: planned, objectives: [frontier] }
+  - { id: objective-prioritization, name: Objective prioritization, category: executive, domain: project-management, status: planned, objectives: [frontier] }
+  - { id: mission-orchestration, name: Mission orchestration, category: executive, domain: project-management, status: planned, objectives: [frontier] }
+  - { id: cross-department-coordination, name: Cross department coordination, category: executive, domain: project-management, status: planned, objectives: [frontier] }
+  - { id: risk-opportunity-analysis, name: Risk and opportunity analysis, category: executive, domain: business-strategy, status: planned, objectives: [frontier] }
   # Business Operations and Commerce (planned: built in priority order, Genesis first)
-  - { id: market-research, name: Market research, category: business, status: planned, objectives: [genesis] }
-  - { id: product-discovery, name: Product discovery, category: business, status: planned, objectives: [genesis] }
-  - { id: customer-demand-validation, name: Customer demand validation, category: business, status: planned, objectives: [genesis] }
-  - { id: competitive-intelligence, name: Competitive intelligence, category: business, status: planned, objectives: [genesis] }
-  - { id: pricing-strategy, name: Pricing strategy, category: business, status: planned, objectives: [genesis] }
-  - { id: digital-product-development, name: Digital product development, category: business, status: planned, objectives: [genesis] }
-  - { id: ecommerce-operations, name: E-commerce operations, category: business, status: planned, objectives: [genesis] }
-  - { id: business-experiment-design, name: Business experiment design, category: business, status: planned, objectives: [genesis] }
+  - { id: market-research, name: Market research, category: business, domain: marketing-commerce, status: planned, objectives: [genesis] }
+  - { id: product-discovery, name: Product discovery, category: business, domain: marketing-commerce, status: planned, objectives: [genesis] }
+  - { id: customer-demand-validation, name: Customer demand validation, category: business, domain: marketing-commerce, status: planned, objectives: [genesis] }
+  - { id: competitive-intelligence, name: Competitive intelligence, category: business, domain: research-intelligence, status: planned, objectives: [genesis] }
+  - { id: pricing-strategy, name: Pricing strategy, category: business, domain: financial-analysis, status: planned, objectives: [genesis] }
+  - { id: digital-product-development, name: Digital product development, category: business, domain: marketing-commerce, status: planned, objectives: [genesis] }
+  - { id: ecommerce-operations, name: E-commerce operations, category: business, domain: marketing-commerce, status: planned, objectives: [genesis] }
+  - { id: business-experiment-design, name: Business experiment design, category: business, domain: business-strategy, status: planned, objectives: [genesis] }
   # AI Engineering (planned: built in priority order, Genesis first)
-  - { id: software-architecture, name: Software architecture, category: engineering, status: planned, objectives: [frontier] }
-  - { id: code-review, name: Code review, category: engineering, status: planned, objectives: [frontier] }
-  - { id: debugging-rca, name: Debugging and root cause analysis, category: engineering, status: planned, objectives: [frontier] }
-  - { id: api-integration, name: API integration, category: engineering, status: planned, objectives: [frontier] }
-  - { id: infrastructure-analysis, name: Infrastructure analysis, category: engineering, status: planned, objectives: [frontier] }
-  - { id: automated-testing, name: Automated testing, category: engineering, status: planned, objectives: [frontier] }
-  - { id: performance-optimization, name: Performance optimization, category: engineering, status: planned, objectives: [frontier] }
-  - { id: release-engineering, name: Release engineering, category: engineering, status: planned, objectives: [frontier] }
-  - { id: ai-workflow-development, name: AI workflow development, category: engineering, status: planned, objectives: [frontier] }
-  - { id: technical-documentation, name: Technical documentation, category: engineering, status: planned, objectives: [frontier] }
+  - { id: software-architecture, name: Software architecture, category: engineering, domain: software-development, status: planned, objectives: [frontier] }
+  - { id: code-review, name: Code review, category: engineering, domain: quality-assurance, status: planned, objectives: [frontier] }
+  - { id: debugging-rca, name: Debugging and root cause analysis, category: engineering, domain: software-development, status: planned, objectives: [frontier] }
+  - { id: api-integration, name: API integration, category: engineering, domain: software-development, status: planned, objectives: [frontier] }
+  - { id: infrastructure-analysis, name: Infrastructure analysis, category: engineering, domain: cloud-infrastructure, status: planned, objectives: [frontier] }
+  - { id: automated-testing, name: Automated testing, category: engineering, domain: quality-assurance, status: planned, objectives: [frontier] }
+  - { id: performance-optimization, name: Performance optimization, category: engineering, domain: software-development, status: planned, objectives: [frontier] }
+  - { id: release-engineering, name: Release engineering, category: engineering, domain: software-development, status: planned, objectives: [frontier] }
+  - { id: ai-workflow-development, name: AI workflow development, category: engineering, domain: ai-engineering, status: planned, objectives: [frontier] }
+  - { id: technical-documentation, name: Technical documentation, category: engineering, domain: documents-presentations, status: planned, objectives: [frontier] }
   # Compass and Career Development (planned: built in priority order, Genesis first)
-  - { id: career-opportunity-discovery, name: Career opportunity discovery, category: career, status: planned, objectives: [ascend] }
-  - { id: job-qualification-analysis, name: Job qualification analysis, category: career, status: planned, objectives: [ascend] }
-  - { id: professional-skills-assessment, name: Professional skills assessment, category: career, status: planned, objectives: [ascend] }
-  - { id: career-strategy, name: Career strategy, category: career, status: planned, objectives: [ascend] }
-  - { id: resume-optimization, name: Resume optimization, category: career, status: planned, objectives: [ascend] }
-  - { id: portfolio-development, name: Portfolio development, category: career, status: planned, objectives: [ascend] }
-  - { id: interview-preparation, name: Interview preparation, category: career, status: planned, objectives: [ascend] }
-  - { id: technical-learning, name: Technical learning, category: career, status: planned, objectives: [ascend] }
-  - { id: professional-brand-positioning, name: Professional brand positioning, category: career, status: planned, objectives: [ascend] }
+  - { id: career-opportunity-discovery, name: Career opportunity discovery, category: career, domain: research-intelligence, status: planned, objectives: [ascend] }
+  - { id: job-qualification-analysis, name: Job qualification analysis, category: career, domain: research-intelligence, status: planned, objectives: [ascend] }
+  - { id: professional-skills-assessment, name: Professional skills assessment, category: career, domain: research-intelligence, status: planned, objectives: [ascend] }
+  - { id: career-strategy, name: Career strategy, category: career, domain: business-strategy, status: planned, objectives: [ascend] }
+  - { id: resume-optimization, name: Resume optimization, category: career, domain: documents-presentations, status: planned, objectives: [ascend] }
+  - { id: portfolio-development, name: Portfolio development, category: career, domain: documents-presentations, status: planned, objectives: [ascend] }
+  - { id: interview-preparation, name: Interview preparation, category: career, domain: documents-presentations, status: planned, objectives: [ascend] }
+  - { id: technical-learning, name: Technical learning, category: career, domain: ai-engineering, status: planned, objectives: [ascend] }
+  - { id: professional-brand-positioning, name: Professional brand positioning, category: career, domain: marketing-commerce, status: planned, objectives: [ascend] }
   # Cybersecurity (planned: built in priority order, Genesis first)
-  - { id: threat-intelligence, name: Threat intelligence, category: security, status: planned, objectives: [frontier] }
-  - { id: threat-modeling, name: Threat modeling, category: security, status: planned, objectives: [frontier] }
-  - { id: security-posture-assessment, name: Security posture assessment, category: security, status: planned, objectives: [frontier] }
-  - { id: vulnerability-analysis, name: Vulnerability analysis, category: security, status: planned, objectives: [frontier] }
-  - { id: incident-investigation, name: Incident investigation, category: security, status: planned, objectives: [frontier] }
-  - { id: security-configuration-review, name: Security configuration review, category: security, status: planned, objectives: [frontier] }
-  - { id: ai-agent-security, name: AI agent security, category: security, status: planned, objectives: [frontier] }
-  - { id: data-governance-privacy, name: Data governance and privacy, category: security, status: planned, objectives: [frontier] }
+  - { id: threat-intelligence, name: Threat intelligence, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - { id: threat-modeling, name: Threat modeling, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - { id: security-posture-assessment, name: Security posture assessment, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - { id: vulnerability-analysis, name: Vulnerability analysis, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - { id: incident-investigation, name: Incident investigation, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - { id: security-configuration-review, name: Security configuration review, category: security, domain: cloud-infrastructure, status: planned, objectives: [frontier] }
+  - { id: ai-agent-security, name: AI agent security, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - { id: data-governance-privacy, name: Data governance and privacy, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
   # Knowledge and Research (planned: built in priority order, Genesis first)
-  - { id: research-paper-analysis, name: Research paper analysis, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: source-credibility-assessment, name: Source credibility assessment, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: knowledge-classification, name: Knowledge classification, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: information-synthesis, name: Information synthesis, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: memory-enrichment, name: Memory enrichment, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: knowledge-conflict-resolution, name: Knowledge conflict resolution, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: technical-research, name: Technical research, category: knowledge, status: planned, objectives: [frontier] }
-  - { id: organizational-learning, name: Organizational learning, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: research-paper-analysis, name: Research paper analysis, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: source-credibility-assessment, name: Source credibility assessment, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: knowledge-classification, name: Knowledge classification, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: information-synthesis, name: Information synthesis, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: memory-enrichment, name: Memory enrichment, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: knowledge-conflict-resolution, name: Knowledge conflict resolution, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: technical-research, name: Technical research, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  - { id: organizational-learning, name: Organizational learning, category: knowledge, domain: research-intelligence, status: planned, objectives: [frontier] }
+  # Domain gaps found by ATLAS-KNOW-001 (2026-12-30): no skill covered workflow automation, and cloud, AI engineering and presentations had one or none.
+  - { id: workflow-automation-design, name: Workflow automation design, category: engineering, domain: workflow-automation, status: planned, objectives: [frontier, genesis] }
+  - { id: workflow-reliability-monitoring, name: Workflow reliability monitoring, category: engineering, domain: workflow-automation, status: planned, objectives: [frontier] }
+  - { id: cloud-runtime-operations, name: Cloud runtime operations, category: engineering, domain: cloud-infrastructure, status: planned, objectives: [frontier] }
+  - { id: model-evaluation-selection, name: Model evaluation and selection, category: engineering, domain: ai-engineering, status: planned, objectives: [frontier] }
+  - { id: presentation-generation, name: Presentation and slide deck generation, category: knowledge, domain: documents-presentations, status: planned, objectives: [frontier, genesis, ascend] }

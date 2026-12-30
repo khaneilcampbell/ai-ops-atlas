@@ -350,6 +350,8 @@
 .ilib-table { margin-top: var(--space-6); max-height: none; }
 .ilib-table tr.on td { background: var(--gold-soft); }
 .ilib-row-link { text-align: left; font-weight: 600; }
+.ilib-vault-line { margin-top: 2px; font-size: var(--text-sm); color: var(--ink-3); }
+.ilib-vault-refresh { flex: none; }
 .ilib.phone .ilib-head { flex-wrap: wrap; gap: var(--space-4); padding: var(--space-5) var(--space-6); }
 .ilib.phone .lib-close { margin-left: auto; }
 .ilib.phone .ilib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

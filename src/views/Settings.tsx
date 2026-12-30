@@ -14,6 +14,7 @@ import { commonZoneGroup, DEFAULT_TIME_ZONE, describeZone, filterZoneGroups, for
 import { ActionsSettings } from "./ActionsSettings";
 import { IntelSettings } from "./IntelSettings";
 import { SyncSettings } from "./SyncSettings";
+import { VaultSettings } from "./VaultSettings";
 import { AdvisorSettings } from "./AdvisorSettings";
 import { BackupSetting } from "./BackupSetting";
 import "../styles/production.css";
@@ -49,6 +50,8 @@ export function SettingsView({ part }: { part: "connections" | "preferences" }) 
       <IntelSettings />
 
       <SyncSettings />
+
+      <VaultSettings />
 
       <AdvisorSettings />
 
