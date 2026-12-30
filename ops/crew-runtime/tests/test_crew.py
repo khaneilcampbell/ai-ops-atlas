@@ -186,6 +186,20 @@ class Gates(unittest.TestCase):
         self.assertIn("No source could be read", r["summary"])
         self.assertEqual(t.calls, [])
 
+    def test_unreadable_page_says_why(self):
+        # ATLAS-019, 2026-12-30: benjaire.com couldn't be read on the worker and the report didn't say why.
+        import urllib.error
+
+        def blocked(u):
+            raise urllib.error.HTTPError(u, 403, "Forbidden", None, None)
+
+        t = ScriptedTransport({})
+        r = runner.run_job(job(), transport=t, fetcher=blocked, require_switch=False)
+        self.assertIn("No source could be read", r["summary"])
+        self.assertIn("HTTP 403", r["summary"])
+        self.assertEqual(t.calls, [])
+        self.assertTrue(any(e.get("reason") == "HTTP 403" for e in r["execution"]["events"]))
+
 
 if __name__ == "__main__":
     unittest.main()

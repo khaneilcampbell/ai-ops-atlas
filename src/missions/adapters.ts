@@ -132,13 +132,25 @@ export const unavailableReason = (work: string, department: string): string =>
 export const modelCallsFor = (work: string): number =>
   RUNTIME_WORK.has(work) ? (RUNTIME_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 0) : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
 
+/** Calls a task's attempts count against the mission limit: measured where known, the full allowance otherwise. */
+function callsUsed(t: { work: string; attempts: number; measured?: ReadonlyMap<number, number> }): number {
+  let n = 0;
+  for (let attempt = 1; attempt <= t.attempts; attempt++) {
+    const m = t.measured?.get(attempt);
+    n += m !== undefined && Number.isFinite(m) && m >= 0 ? m : modelCallsFor(t.work);
+  }
+  return n;
+}
+
 /**
  * Why a live task may not be sent under the mission-wide limits, or null when it may.
- * attemptsSent: (work, attempts) of every task already sent live in this mission.
+ * attemptsSent: (work, attempts) of every task already sent live in this mission. measured: the calls that
+ * attempts really made, by attempt number, where Atlas knows them (the worker's usage report, or 0 for a cloud
+ * job no worker ever claimed). Attempts without a measurement count as the work's full per-attempt calls.
  */
 export function missionLimitRefusal(a: {
   work: string;
-  attemptsSent: { work: string; attempts: number }[];
+  attemptsSent: { work: string; attempts: number; measured?: ReadonlyMap<number, number> }[];
   createdAtMs: number;
   nowMs: number;
   maxModelCalls: number;
@@ -146,7 +158,7 @@ export function missionLimitRefusal(a: {
 }): string | null {
   if (a.nowMs - a.createdAtMs > a.maxHours * 3_600_000)
     return `The mission is older than its ${a.maxHours}-hour limit, so Atlas sends nothing new. Close it or start a new mission.`;
-  const used = a.attemptsSent.reduce((s, t) => s + t.attempts * modelCallsFor(t.work), 0);
+  const used = a.attemptsSent.reduce((s, t) => s + callsUsed(t), 0);
   const next = modelCallsFor(a.work);
   if (used + next > a.maxModelCalls)
     return `This would take the mission to ${used + next} model calls, over its limit of ${a.maxModelCalls}. Nothing was sent.`;

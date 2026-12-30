@@ -1,0 +1,1 @@
+- 2026-12-30 · A mission's model-call limit now counts the calls each try really made, so tries that made no calls (like ATLAS-019's) no longer block the next one. A crew that can't read its web pages now says why, for example HTTP 403. (#PR)
