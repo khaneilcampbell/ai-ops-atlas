@@ -492,6 +492,46 @@ async function missionRow(
   return m;
 }
 
+/**
+ * The model calls each sent attempt really made, by task and attempt, where Atlas knows: the largest
+ * model_calls the agent reported for that attempt (task.usage), or 0 for a cloud job that expired before any
+ * worker claimed it. Attempts missing here count at their full allowance (missionLimitRefusal).
+ */
+async function measuredCalls(db: Db, missionId: string): Promise<Map<string, Map<number, number>>> {
+  const out = new Map<string, Map<number, number>>();
+  const put = (task: string | null, attempt: number, calls: number) => {
+    if (!task || !Number.isInteger(attempt) || attempt < 1 || !Number.isFinite(calls) || calls < 0) return;
+    const byAttempt = out.get(task) ?? new Map<number, number>();
+    byAttempt.set(attempt, Math.max(byAttempt.get(attempt) ?? 0, calls));
+    out.set(task, byAttempt);
+  };
+  // runtime_jobs comes from migration 0023; check first so a missing table can't abort the caller's transaction.
+  const [{ ok: hasJobs } = { ok: false }] =
+    (await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok").catch(() => [])) ?? [];
+  const [usage, unclaimed] = await Promise.all([
+    db
+      .query<{ task_id: string | null; detail: string | null }>(
+        "SELECT task_id, detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'task.usage'",
+        [missionId],
+      )
+      .catch(() => []),
+    hasJobs
+      ? db
+          .query<{ task_id: string | null; idempotency_key: string }>(
+            "SELECT task_id, idempotency_key FROM atlas.runtime_jobs WHERE mission_id = $1 AND state = 'expired' AND claims = 0",
+            [missionId],
+          )
+          .catch(() => [])
+      : Promise.resolve([] as { task_id: string | null; idempotency_key: string }[]),
+  ]);
+  for (const r of unclaimed ?? []) put(r.task_id, Number(/:s(\d+)$/.exec(r.idempotency_key)?.[1]), 0);
+  for (const r of usage ?? []) {
+    const u = json<{ attempt?: unknown; model_calls?: unknown }>(r.detail, {});
+    if (typeof u.model_calls === "number") put(r.task_id, Number(u.attempt), u.model_calls);
+  }
+  return out;
+}
+
 async function tasksOf(db: Db, missionId: string): Promise<TaskRow[]> {
   return db.query<TaskRow>(
     `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id = $1 ORDER BY t.created_at, t.plan_key`,
@@ -1507,9 +1547,12 @@ async function step(
       continue;
     }
     if (m.mode === "live") {
+      const measured = await measuredCalls(db, m.id);
       const limit = missionLimitRefusal({
         work: t.work,
-        attemptsSent: fresh.filter((x) => !workKind(x.work)?.local && x.kind !== "approval_gate").map((x) => ({ work: x.work, attempts: x.attempts })),
+        attemptsSent: fresh
+          .filter((x) => !workKind(x.work)?.local && x.kind !== "approval_gate")
+          .map((x) => ({ work: x.work, attempts: x.attempts, measured: measured.get(x.id) })),
         createdAtMs: Date.parse(String(ts(m.created_at))),
         nowMs: nowOf(d),
         maxModelCalls: MISSION_LIMITS.maxModelCallsPerMission,
