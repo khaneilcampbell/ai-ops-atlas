@@ -107,6 +107,9 @@ export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   // Khaneil, 2026-12-21: Samuel's repository health report without the Mac. The site reads GitHub with its
   // read-only key and makes one Claude call through the gateway (server/runtime/repoHealth.ts); the worker holds no key.
   { work: "engineering.repo_health", provider: "oracle", job: "repo-health", modelCallsPerAttempt: 1 },
+  // ATLAS-EXEC-002 (Khaneil's card 2026-12-30, Claude Haiku): Yusuf's executive assessment. The site reads Atlas's
+  // records and makes one Claude Haiku call through the gateway (server/runtime/executiveAssessment.ts); the worker holds no key.
+  { work: "operations.executive_assessment", provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 1 },
 ];
 
 export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));

@@ -72,7 +72,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Escalate decisions to Khaneil",
       "Consolidate the final deliverables",
     ],
-    work: ["mission.plan", "mission.report", "itops.verify"],
+    work: ["mission.plan", "mission.report", "itops.verify", "operations.executive_assessment"],
   },
   {
     id: "command_center",
@@ -649,6 +649,20 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: ["memory.retrieve", "decision.record"],
     evidence: false,
     local: true,
+    signals: /$^/,
+  },
+  // ATLAS-EXEC-002 (Khaneil's card 2026-12-30, Claude Haiku): Yusuf's executive assessment on the Oracle Cloud
+  // worker (RUNTIME_ADAPTERS). The site computes the production gaps from Atlas's records; one Claude Haiku call
+  // ranks them. Read-only, template-only (no signals).
+  {
+    id: "operations.executive_assessment",
+    department: "agent_operations",
+    label: "Executive assessment of production gaps (cloud worker)",
+    kinds: ["work"],
+    lead: MISSION_COORDINATOR,
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
     signals: /$^/,
   },
   // Path to First Revenue (PASSION-001). Template-only (no signals): Yusuf never adds these to a plan he

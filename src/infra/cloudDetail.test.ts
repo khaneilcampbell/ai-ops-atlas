@@ -30,7 +30,7 @@ const status = (d?: RuntimeDetail): RuntimeWithDetail => ({
   detail: d,
 });
 
-const NAMES: Record<string, string> = { "atlas-health-monitor": "Priya Raman", "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh" };
+const NAMES: Record<string, string> = { "atlas-health-monitor": "Priya Raman", "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh", "agent-operations-lead": "Yusuf Demir" };
 const nameOf = (id: string) => NAMES[id] ?? id;
 
 describe("cloud agents", () => {
@@ -45,10 +45,13 @@ describe("cloud agents", () => {
         // ATLAS-EXEC-001: Leila's Firecrawl evidence and Priya's sandboxed browser check, both $0 and no AI.
         ["benjaire-product-lab", "research.public_extract", "Lead"],
         ["atlas-health-monitor", "qa.browser_verify", "Lead"],
+        // ATLAS-EXEC-002: Yusuf's read-only executive assessment, one Claude Haiku call (Khaneil's card 2026-12-30).
+        ["agent-operations-lead", "operations.executive_assessment", "Lead"],
       ]),
     );
-    expect(CLOUD_AGENTS).toHaveLength(7);
-    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor"]));
+    expect(CLOUD_AGENTS).toHaveLength(8);
+    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor", "agent-operations-lead"]));
+    expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 1, providers: ["anthropic"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "qa.browser_verify")).toMatchObject({ missions: ["EXEC-001"], modelCalls: 0 });
     expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "operations.cloud_review")).toMatchObject({ modelCalls: 0 });
@@ -65,18 +68,19 @@ describe("cloud page", () => {
       ["AI spend on cloud jobs", "$0.00"],
     ]);
     expect(p.answers[1].detail).toBe("Last: ATLAS-011, Andre Thompson, Dec 19");
-    expect(p.answers[3].detail).toContain("paid shares $0.25 a month");
+    expect(p.answers[3].detail).toContain("paid shares $0.50 a month");
   });
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
     const rows = cloudPage(status(detail()), nameOf, NOW).agents;
-    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "soc-detection-lead"]);
+    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "agent-operations-lead", "soc-detection-lead"]);
     expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Gemini free tier", role: "Lead" });
     expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Gemini free tier" });
     expect(rows[1]!.work).toContain("Public web evidence");
     expect(rows[2]).toMatchObject({ work: "Browser verification of the product page", lastRun: "not run yet", ai: "None" });
     expect(rows[3]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
-    expect(rows[4]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
+    expect(rows[4]).toMatchObject({ work: "Executive assessment of production gaps", lastRun: "not run yet", ai: "Claude", role: "Lead" });
+    expect(rows[5]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
   });
 
   it("times each job from its own record", () => {

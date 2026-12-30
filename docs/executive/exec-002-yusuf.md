@@ -66,21 +66,24 @@ Overlaps: PR #865 (agent AI settings), PR #860 (dispatcher card), PR #846/#851/#
 
 ## 4. Recommended runtime architecture (no new framework)
 
-Reuse the pull worker exactly as Andre's crew does. Yusuf gets one new job kind,
-`executive.assessment`, on `atlas.runtime_jobs`:
+Reuse the pull worker exactly as Samuel's repository health report does (ENG-REPO-001). Built on this
+branch after Khaneil's card on 2026-12-30 ("Use Claude Haiku"): work kind
+`operations.executive_assessment`, mission template `EXEC-ASSESS-001`, on `atlas.runtime_jobs`:
 
-1. The site files the job (owner Run button first; a schedule only after Khaneil approves one).
-2. The worker claims it with its existing key, runs a one-agent CrewAI loop, and asks the site for
-   each step. The site runs the read-only tools itself (`opsTools.ts` plus new read tools for
-   incidents, missions, n8n failures, open PRs) and calls the model through the gateway. The worker
-   never holds a model key or a database credential.
-3. The result is a ranked gap list with evidence ids, stored as the job's report and a Library file.
-4. Limits come from what exists: lease and deadline per job, concurrency 1 on the Micro shape, the
-   per-agent call ceiling, the gateway's monthly share, the emergency stop and the autonomy ceiling.
-
-Why not a new runtime: every requirement in section 4 of the directive (state, auth, heartbeat,
-retries, timeouts, queue, stop, usage) is already met by the worker and its queue, measured on 26
-jobs and 1,484+ heartbeats. The gap is a job kind and tools, not infrastructure.
+1. Khaneil files the mission by its template code. There is no Ready-made chip (a screen change, so
+   mockups first) and no schedule (needs his approval).
+2. The worker claims the job with its existing key and calls `infer` once, with no retry. The site
+   (`server/runtime/executiveAssessment.ts`) reads Atlas's records itself with SELECT only: missions,
+   steps, cloud worker and jobs, engineering incidents, approvals, the emergency stop and model calls.
+   It computes the facts and the gaps in code, then makes one Claude Haiku call through the gateway on
+   Yusuf's existing grant to rank them and name an owner. The worker never holds a model key or a
+   database credential.
+3. Priorities that cite no fact or gap, or name an owner Atlas doesn't have, are dropped and counted.
+   The report is the step's result: ranked priorities, decisions for Khaneil, the gaps, the facts and
+   the cost from the gateway's own log.
+4. Limits that already exist: lease and deadline per job, concurrency 1, Yusuf's $0.25 a month and 40
+   runs a day, the Anthropic stop, the emergency stop and the autonomy ceiling. A tool-choosing loop
+   (CrewAI) is left for later; one call is enough to rank gaps computed in code.
 
 ## 5. Model access and cost
 
@@ -122,7 +125,7 @@ Every row maps to a gate that already exists in code; nothing here relies on ins
 
 | Phase | Depends on | Acceptance (measured) | Boundary | Rollback | Status |
 |---|---|---|---|---|---|
-| YUSUF-001 Executive intelligence | none | Assessment above; his one AI path completes a call; `executive.assessment` job runs on Oracle with $0 Gemini and stores a ranked gap list | No paid model, no schedule | Revert the PR; worker ignores unknown kinds | Step 1 on this branch (fix + this file). Step 2 needs a grant (Gemini free) |
+| YUSUF-001 Executive intelligence | none | Assessment above; his one AI path completes a call; `operations.executive_assessment` job runs on Oracle with one Claude Haiku call and stores a ranked gap list | No new grant, no schedule, no chip | Revert the PR; the worker ignores unknown kinds | Step 1 (fix + this file) and step 2 (the job, Haiku per Khaneil's card 2026-12-30) built on this branch, not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
 | YUSUF-002 Tool integration | 001, PR #865 | Every tool Yusuf can call listed with purpose, scope, auth, limit and log, from code, in his profile | Read tools only | Revert | Not started |
 | YUSUF-003 Remediation | 002 | Detected gaps (G-9 style) become a ranked queue; each engineering one gets a draft PR with checks, never merged | Engineering switch stays Khaneil's | Switch off Engineering; revert | Not started |
 | YUSUF-004 Workforce leadership | 003 | Delegation uses Academy grades; reassignment recorded with reason; deliverables checked against acceptance | Existing approvals | Revert | Not started |
@@ -139,7 +142,7 @@ grant, same model, same monthly share; the worst-case call goes from $0.0003 to 
 
 ## 9. Decisions for Khaneil
 
-1. Grant Yusuf `intelligence.gemini_free` for the `executive.assessment` job (YUSUF-001 step 2). A permission change, so it waits for a yes.
-2. Close ATLAS-007's two stuck steps and fix the reject path (G-9). The code fix is a draft PR; the data clean-up is a production write.
+1. Decided 2026-12-30: Claude Haiku on his existing grant, not Gemini. Built on this branch. After merge, one Oracle rebuild, then start `EXEC-ASSESS-001` once to prove it live (about $0.001).
+2. Close ATLAS-007's open steps (12 in all, 2 of them Yusuf's) and fix the reject path (G-9). The code fix is a draft PR; the data clean-up is a production write.
 3. Start or schedule ATLAS-018 and ATLAS-019, approved 2026-12-28 and waiting since.
 4. Pick a layout for Yusuf's profile (mockups first, before any screen is built).

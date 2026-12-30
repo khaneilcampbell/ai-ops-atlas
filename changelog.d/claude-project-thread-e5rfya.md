@@ -1,1 +1,1 @@
-- 2026-12-30 · Yusuf's Ask Atlas reading no longer gets cut off, and his Chief of Staff upgrade plan (ATLAS-EXEC-002) is written down with what is true today
+- 2026-12-30 · Yusuf's Ask Atlas reading no longer gets cut off; his Chief of Staff upgrade plan (ATLAS-EXEC-002) is written down; and he can now run a read-only executive assessment on the Oracle cloud worker (mission EXEC-ASSESS-001, one Claude Haiku call, about $0.001) that ranks Atlas's production gaps with evidence (#866)
