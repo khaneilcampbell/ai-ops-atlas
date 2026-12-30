@@ -1,0 +1,1 @@
+- 2026-12-26 · Every mission now opens on its result: what you asked for, what really got done, the finished files with Open buttons, whether Atlas verified them, and what to do next. Missions also appear in Workflow Intelligence. Dry runs such as ATLAS-017 say plainly that no plan was produced (#843)

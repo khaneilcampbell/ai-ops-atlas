@@ -1,6 +1,7 @@
 import { AGENT_INTELLIGENCE } from "../intelligence/providers";
 import { formatDay, formatTime } from "../lib/timezone";
 import { relative } from "../lib/time";
+import { MISSION_COORDINATOR } from "../missions/types";
 import { CLOUD_AGENTS, type CloudAgent } from "./cloudAgents";
 import { cloudWorkerView, type CloudAnswer, type CloudBar, type CloudHealth, type RuntimeStatus } from "./cloudWorker";
 
@@ -28,6 +29,8 @@ export interface RuntimeDetail {
     finishedAt: string | null;
     error: string | null;
     memUsedMb: number | null;
+    /** Model calls the job made (intelligence_log by run id) and the saved setting revision they used; null = log unread. Older sites leave it out. */
+    ai?: { calls: number; models: string[]; configRev: number | null } | null;
   }[];
   agents: { agentId: string; at: string; state: string }[];
   spend: { monthUsd: number; byAgent: Record<string, number> } | null;
@@ -73,6 +76,19 @@ export interface CloudJobRow {
   when: string;
   error: string | null;
   report: boolean;
+  /** "No model", "Gemini 2.5 Flash-Lite · setting rev 3", or "Not recorded". */
+  ai: string;
+}
+
+/**
+ * Yusuf (the mission coordinator) hands every mission step to this worker and picks who runs it (Khaneil picked
+ * "Show him as Oracle's dispatcher", layout B, 2026-12-28). Counted from the recent jobs the site sends; he makes
+ * no model calls, so nothing here is AI use.
+ */
+export interface CloudDispatcher {
+  agentId: string;
+  stats: { label: string; value: string; tone?: "bad" }[];
+  note: string;
 }
 
 export interface CloudPage {
@@ -81,6 +97,7 @@ export interface CloudPage {
   answers: [CloudAnswer, CloudAnswer, CloudAnswer, CloudAnswer];
   bars: CloudBar[];
   chart: CloudChart;
+  dispatcher: CloudDispatcher;
   agents: CloudAgentRow[];
   jobs: CloudJobRow[];
   jobsNote: string | null;
@@ -132,6 +149,27 @@ export function cloudChart(d: RuntimeDetail | undefined): CloudChart {
     idle = `95th percentile over ${full ? "7 days" : `${i.days} ${i.days === 1 ? "day" : "days"} kept so far`}: ${parts}. Oracle's line is ${IDLE_LINE_PCT}%.${idleRisk ? " Both are under it, so Oracle could treat this machine as idle." : (i.memP95 ?? 0) >= IDLE_LINE_PCT ? " Memory is above it, so it isn't idle by Oracle's test." : ""}`;
   }
   return { bars, empty: any ? null : "No heartbeat in the last 24 hours.", idle, idleRisk };
+}
+
+const HOUR = 3_600_000;
+
+/** Yusuf's dispatch counts from the jobs the site sent (the newest ones only). */
+export function cloudDispatcher(d: RuntimeDetail | undefined, now = Date.now()): CloudDispatcher {
+  if (!d) return { agentId: MISSION_COORDINATOR, stats: [], note: "The site didn't send the job records, so his dispatches can't be counted." };
+  const jobs = d.jobs;
+  const since = (h: number) => jobs.filter((j) => now - Date.parse(j.createdAt) <= h * HOUR);
+  const failed = since(24 * 7).filter((j) => j.state === "failed" || j.state === "expired").length;
+  const last = jobs.reduce<string | null>((a, j) => (!a || j.createdAt > a ? j.createdAt : a), null);
+  return {
+    agentId: MISSION_COORDINATOR,
+    stats: [
+      { label: "sent, last 24 h", value: String(since(24).length) },
+      { label: "waiting", value: String(jobs.filter((j) => j.state === "queued").length) },
+      { label: "failed, last 7 days", value: String(failed), ...(failed ? { tone: "bad" as const } : {}) },
+      { label: "since last sent", value: last ? relative(last, now) : "none yet" },
+    ],
+    note: `Yusuf hands every mission step to this worker and picks the agent who runs it. He makes no model calls.${jobs.length ? ` Counted from the newest ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}.` : ""}`,
+  };
 }
 
 /** Everything the Cloud tab shows, from the site's answer alone. */
@@ -187,6 +225,7 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
       when: relative(j.finishedAt ?? j.createdAt, now),
       error: j.error,
       report: j.state === "reported",
+      ai: jobAi(j.ai),
     };
   });
 
@@ -213,10 +252,20 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
     answers: [running, work, { ...free, answer: card.health === "not-set-up" ? free.answer : "Yes, $0" }, spend],
     bars: card.bars,
     chart: cloudChart(d),
+    dispatcher: cloudDispatcher(d, now),
     agents,
     jobs,
     jobsNote: d ? (d.jobs.length ? null : "No cloud jobs yet.") : "The site didn't send the job list.",
     machine,
     safety,
   };
+}
+
+/** What AI a job used, from the gateway's log: models and the saved setting revision (0 = Atlas's default). */
+export function jobAi(ai: RuntimeDetail["jobs"][number]["ai"]): string {
+  if (!ai) return "Not recorded";
+  if (!ai.calls) return "No model";
+  const models = ai.models.length ? ai.models.join(", ") : "Model not recorded";
+  const rev = ai.configRev == null ? "setting not recorded" : ai.configRev === 0 ? "default setting" : `setting rev ${ai.configRev}`;
+  return `${models} · ${ai.calls} call${ai.calls === 1 ? "" : "s"} · ${rev}`;
 }

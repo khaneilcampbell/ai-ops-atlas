@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLOUD_AGENTS, CLOUD_AGENT_IDS } from "./cloudAgents";
-import { cloudChart, cloudPage, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
+import { MISSION_COORDINATOR } from "../missions/types";
+import { cloudChart, cloudDispatcher, cloudPage, jobAi, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
 
 const NOW = Date.parse("2026-12-21T04:00:00Z");
 const hours = (cpu: (i: number) => number | null): NonNullable<RuntimeDetail["history"]> =>
@@ -105,6 +106,29 @@ describe("cloud page", () => {
   });
 });
 
+describe("Yusuf as the worker's dispatcher (layout B, 2026-12-28)", () => {
+  const j = (id: string, state: string, hoursAgo: number) => ({ ...detail().jobs[0]!, id, state, createdAt: new Date(NOW - hoursAgo * 3_600_000).toISOString() });
+
+  it("is the mission coordinator, who is not one of the agents that run here", () => {
+    const p = cloudPage(status(detail()), nameOf, NOW);
+    expect(p.dispatcher.agentId).toBe(MISSION_COORDINATOR);
+    expect(CLOUD_AGENT_IDS).not.toContain(MISSION_COORDINATOR);
+    expect(p.dispatcher.note).toMatch(/no model calls/);
+  });
+
+  it("counts sent, waiting, failed and the last send from the job records only", () => {
+    const d = cloudDispatcher(detail({ jobs: [j("a", "queued", 1), j("b", "failed", 30), j("c", "expired", 100), j("d", "failed", 200), j("e", "reported", 5)] }), NOW);
+    expect(Object.fromEntries(d.stats.map((s) => [s.label, s.value]))).toEqual({ "sent, last 24 h": "2", waiting: "1", "failed, last 7 days": "2", "since last sent": expect.stringMatching(/1 ?h|hour/) });
+    expect(d.stats.find((s) => s.label.startsWith("failed"))?.tone).toBe("bad");
+    expect(d.note).toContain("newest 5 jobs");
+  });
+
+  it("says so when the site sent no records, and shows no made-up counts", () => {
+    expect(cloudDispatcher(undefined, NOW)).toMatchObject({ stats: [] });
+    expect(cloudDispatcher(detail({ jobs: [] }), NOW).stats.find((s) => s.label === "since last sent")?.value).toBe("none yet");
+  });
+});
+
 describe("cloud chart", () => {
   it("leaves an hour without a heartbeat as a gap, not 0%", () => {
     const c = cloudChart(detail());
@@ -132,5 +156,16 @@ describe("span", () => {
     expect(span("2026-12-21T00:00:00Z", "2026-12-21T00:04:00Z")).toBe("4 min");
     expect(span("2026-12-21T00:00:00Z", "2026-12-21T02:05:00Z")).toBe("2 h 5 min");
     expect(span(null, "2026-12-21T00:00:00Z")).toBe("—");
+  });
+});
+
+describe("cloud jobs: AI used (ATLAS-CTRL-001 Phase 2)", () => {
+  it("names the models and the setting revision, and says when the log wasn't read", () => {
+    expect(jobAi(null)).toBe("Not recorded");
+    expect(jobAi(undefined)).toBe("Not recorded");
+    expect(jobAi({ calls: 0, models: [], configRev: null })).toBe("No model");
+    expect(jobAi({ calls: 2, models: ["gemini-2.5-flash"], configRev: 3 })).toBe("gemini-2.5-flash · 2 calls · setting rev 3");
+    expect(jobAi({ calls: 1, models: ["gemini-2.5-flash-lite"], configRev: 0 })).toBe("gemini-2.5-flash-lite · 1 call · default setting");
+    expect(jobAi({ calls: 1, models: ["claude-haiku"], configRev: null })).toBe("claude-haiku · 1 call · setting not recorded");
   });
 });

@@ -1,7 +1,7 @@
 import { matches, norm } from "../lib/search";
 import type { StrategySeed } from "../strategy/seeds";
 import type { MissionView } from "../missions/types";
-import { MISSION_STATE_LABEL } from "../missions/types";
+import { missionStateLabel } from "../missions/types";
 import type { StoredTask } from "../tasks/types";
 import type { WaitingTaskRow } from "../data/records";
 import type { OutputSummary } from "../library/model";
@@ -64,7 +64,7 @@ export function searchRecords(q: string, src: RecordSources, perKind = 3): Recor
   for (const m of src.missions ?? []) {
     if (!matches(q, m.code, m.title, m.objective, m.goalCode)) continue;
     const goal = m.goalCode ? `goal ${m.goalCode}` : "no goal";
-    out.mission.push({ kind: "mission", key: `mission:${m.id}`, title: `${m.code} · ${m.title}`, meta: `${MISSION_STATE_LABEL[m.state] ?? m.state} · ${goal}`, target: { kind: "mission", id: m.id }, rank: rankOf(q, m.code, m.title) });
+    out.mission.push({ kind: "mission", key: `mission:${m.id}`, title: `${m.code} · ${m.title}`, meta: `${missionStateLabel(m.state, m.mode)} · ${goal}`, target: { kind: "mission", id: m.id }, rank: rankOf(q, m.code, m.title) });
   }
   const seen = new Set<string>();
   for (const t of src.deviceTasks ?? []) {

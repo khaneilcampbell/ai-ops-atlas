@@ -9,6 +9,10 @@ import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { DEFAULT_SETTINGS } from "../../src/intelligenceCore/autonomy";
 import { missionBody, newConversation, respond, type Context } from "../../src/intelligenceCore/conversation";
 import { checkResult } from "../../src/intelligenceCore/resultCheck";
+import { missionOutcome } from "../../src/missions/outcome";
+import type { IngestBody } from "../../src/library/model";
+import { fileMissionReport, missionReportFile, missionReportKey } from "./libraryFiling";
+import { forOwner } from "./api";
 
 // The Mission Control vertical slice end to end, against the real missions engine on PostgreSQL
 // (PGlite, migrations 0001-0005): plain words -> intent -> plan with agents -> the exact body the
@@ -129,7 +133,7 @@ function report(e: Sent, deliverables: string[], over: Record<string, unknown> =
   };
 }
 
-async function finish(m: { id: string }, d: Deps, sent: Sent[], over: (e: Sent) => Record<string, unknown> = () => ({})) {
+async function finish(m: { id: string }, d: Deps, sent: Sent[], over: (e: Sent) => Record<string, unknown> = () => ({}), accept = true) {
   for (let round = 0; round < 6; round++) {
     const v = await missionView(db, m.id);
     if (["REVIEW", "COMPLETED", "FAILED", "BLOCKED"].includes(v.state)) break;
@@ -142,7 +146,7 @@ async function finish(m: { id: string }, d: Deps, sent: Sent[], over: (e: Sent) 
     await advance(d, m.id);
   }
   const v = await missionView(db, m.id);
-  if (v.state === "REVIEW") await acceptMission(d, m.id, OWNER);
+  if (accept && v.state === "REVIEW") await acceptMission(d, m.id, OWNER);
 }
 
 describe("Mission Control vertical slice", () => {
@@ -170,6 +174,72 @@ describe("Mission Control vertical slice", () => {
     expect(sourced.length).toBeGreaterThan(0);
     expect(sourced.every((x) => x.verified && x.refs.some((e) => e.kind === "url"))).toBe(true);
     expect(receipt.impact.measured).toBe(false);
+  });
+
+  it("files one mission report in the Library after acceptance and the outcome card opens that document", async () => {
+    const { m, d, sent } = await sendFromConversation();
+    await finish(m, d, sent);
+    const calls: IngestBody[] = [];
+    const ingest = async (_env: unknown, body: IngestBody) => (calls.push(body), [{ artifact: body.artifacts[0]!.id, outputId: "out_0123456789abcdef0123", version: 1, storage: "saved" as const }]);
+    const env = { LIVE: {} as never };
+    expect(await fileMissionReport(env, db, m.id, new Map(), { ingest })).toEqual({ outputId: "out_0123456789abcdef0123" });
+    const body = calls[0]!;
+    const view = await missionView(db, m.id);
+    // Provenance ties the file to this mission, and it keeps one history per mission.
+    expect(body.source).toMatchObject({ mission: view.code, via: "mission", agent: view.coordinator });
+    expect(body.artifacts[0]).toMatchObject({ mime: "text/markdown", category: "reports", outputKey: missionReportKey(view.code) });
+    const text = body.artifacts[0]!.text!;
+    // Every line comes from the stored records: each deliverable, its verdict and its sources.
+    for (const x of (await detail(m.id)).deliverables) expect(text).toContain(x.title);
+    expect(text).toContain("Verified by Atlas");
+    expect(text).toContain("https://example.com/agency-reporting-market");
+    const dd = await detail(m.id);
+    expect(dd.events.filter((e) => e.kind === "mission.filed").map((e) => e.detail)).toEqual(["out_0123456789abcdef0123"]);
+    const o = missionOutcome(await missionReceiptOf(db, m.id), dd.deliverables, NOW, dd.events);
+    expect(o.report?.id).toBe("out_0123456789abcdef0123");
+    // Filing again (a retry) records nothing new.
+    await fileMissionReport(env, db, m.id, new Map(), { ingest });
+    expect((await detail(m.id)).events.filter((e) => e.kind === "mission.filed").length).toBe(1);
+  });
+
+  it("files the report when Khaneil accepts through the mission route, and only then", async () => {
+    const { m, d, sent } = await sendFromConversation();
+    await finish(m, d, sent, () => ({}), false);
+    expect((await missionView(db, m.id)).state).toBe("REVIEW");
+    const filed: string[] = [];
+    const seams = { db, roster: d.roster, stop: d.stop, ceiling: async () => DEFAULT_SETTINGS, now: d.now, adapter: d.adapter, live: true, fileReport: (async (_e: unknown, _db: unknown, id: string) => (filed.push(id), { outputId: "out_0123456789abcdef0123" })) as never };
+    const req = (action: string) => new Request(`https://atlas.test/api/missions/${m.id}/${action}`, { method: "POST", body: "{}", headers: { "cf-access-authenticated-user-email": OWNER } });
+    const paused = await forOwner(req("pause"), {}, `${m.id}/pause`, seams);
+    expect(paused.status).toBeGreaterThanOrEqual(400);
+    expect(filed).toEqual([]);
+    const ok = await forOwner(req("accept"), {}, `${m.id}/accept`, seams);
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    expect((await missionView(db, m.id)).state).toBe("COMPLETED");
+    expect(filed).toEqual([m.id]);
+    // A filing failure never undoes the acceptance.
+    const broken = { ...seams, fileReport: (async () => { throw new Error("Library down"); }) as never };
+    const again = await forOwner(req("accept"), {}, `${m.id}/accept`, broken);
+    expect((await missionView(db, m.id)).state).toBe("COMPLETED");
+    expect(again.status).not.toBe(500);
+  });
+
+  it("never files a report for a dry run, an unaccepted mission, or when the Library is not bound", async () => {
+    const { m, d, sent } = await sendFromConversation();
+    const ingest = async () => {
+      throw new Error("must not ingest");
+    };
+    // Still running: not accepted yet.
+    expect(await fileMissionReport({ LIVE: {} as never }, db, m.id, new Map(), { ingest })).toMatchObject({ skipped: expect.any(String) });
+    await finish(m, d, sent);
+    expect(await fileMissionReport({}, db, m.id, new Map(), { ingest })).toEqual({ skipped: "The Library isn't bound on the site (LIVE)." });
+    const dd = await detail(m.id);
+    const receipt = await missionReceiptOf(db, m.id);
+    expect(missionReportFile({ ...dd, mission: { ...dd.mission, mode: "dry_run" } }, receipt)).toBeNull();
+    expect(missionReportFile({ ...dd, deliverables: dd.deliverables.map((x) => ({ ...x, dryRun: true })) }, receipt)).toBeNull();
+    // A dry run's outcome never shows a filed report, even if a stray event names one.
+    const fake = [{ kind: "mission.filed", detail: "out_0123456789abcdef0123", at: new Date(NOW).toISOString() }];
+    expect(missionOutcome({ ...receipt, mode: "dry_run" }, dd.deliverables, NOW, fake).report).toBeNull();
+    expect(missionOutcome(receipt, dd.deliverables, NOW, [{ ...fake[0]!, detail: "not-a-library-id" }]).report).toBeNull();
   });
 
   it("records reported model calls and tokens next to the estimated cost in the event log", async () => {

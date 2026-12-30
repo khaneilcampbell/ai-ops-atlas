@@ -9,7 +9,7 @@
 // finding id, and claims citing ids that don't exist are dropped and counted.
 
 import { askClaude, type ClaudeEnv } from "../intelligence/claude";
-import type { JobRow } from "./queue";
+import { runIdFromKey, type JobRow } from "./queue";
 
 export const REPO_HEALTH_WORK = "engineering.repo_health";
 export const REPO_HEALTH_AGENT = "repo-intelligence";
@@ -218,7 +218,7 @@ export function validateAssessment(text: string, f: Facts): { ok: true; value: A
   };
 }
 
-export const runIdOf = (job: JobRow) => job.envelope.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120);
+export const runIdOf = (job: JobRow) => runIdFromKey(job.envelope.idempotency_key);
 
 export interface RepoHealthDeps { gh?: Gh; fetcher?: typeof fetch }
 
