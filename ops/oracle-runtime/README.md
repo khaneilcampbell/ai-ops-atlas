@@ -75,17 +75,24 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
 2. Identity > Policies, root compartment: policy `atlas-rebuild` with
    ```
    Allow group atlas-rebuild to manage orm-stacks in tenancy where target.stack.id = '<stack OCID>'
-   Allow group atlas-rebuild to manage orm-jobs in tenancy where target.stack.id = '<stack OCID>'
+   Allow group atlas-rebuild to use orm-stacks in tenancy
+   Allow group atlas-rebuild to read orm-jobs in tenancy
+   Allow group atlas-rebuild to manage orm-jobs in tenancy where any {target.job.operation = 'PLAN', target.job.operation = 'APPLY'}
    Allow group atlas-rebuild to manage all-resources in compartment atlas
    Allow group atlas-rebuild to inspect compartments in tenancy
    Allow group atlas-rebuild to read instance-images in tenancy
    Allow group atlas-rebuild to inspect instance-family in tenancy
    Allow group atlas-rebuild to read usage-budgets in tenancy
+   Allow group atlas-rebuild to read objectstorage-namespaces in tenancy
    ```
-   A rebuild updates the VM's policy, which names the VM, so the key must manage the `atlas` compartment (this
-   includes the runtime token secret and the backup bucket). Outside it the plan only refreshes the compartment, the
-   budget, images and shapes, so the key gets no tenancy-wide read (that would expose object and secret contents).
-   If a plan fails "not authorized", nothing is applied: add the one missing permission.
+   The first GitHub rebuild (Dec 28, run 52285302282) worked with an unfiltered `manage orm-jobs`; the two
+   `orm-jobs` lines above narrow it to plan and apply (no destroy) and are proven on the next rebuild. If that
+   rebuild is refused at "create_job", nothing is applied: go back to the plain `manage orm-jobs in tenancy`.
+   Oracle's job creation checks `use orm-stacks` without a stack filter, so that line cannot be narrowed. Terraform needs the namespace
+   read for the backup bucket. A rebuild updates the VM's policy, which names the VM, so the key must manage the
+   `atlas` compartment (this includes the runtime token secret and the backup bucket). There is no tenancy-wide
+   read (that would expose object and secret contents). If a plan fails "not authorized", nothing is applied: open
+   the Resource Manager job log, find the `Error:` line and add the one missing permission.
 3. Identity domain **Default** > Users: create `atlas-rebuild` (API keys allowed, no console password), add it to the group.
 4. That user > API keys > Add API key > Generate: download the private key, note the fingerprint.
 5. GitHub repository secret `OCI_PRIVATE_KEY` = the private key file's text. Repository variables `OCI_TENANCY_OCID`,
