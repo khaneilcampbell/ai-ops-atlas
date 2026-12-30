@@ -1,4 +1,4 @@
-import { MISSION_STATE_LABEL } from "../missions/types";
+import { missionStateLabel } from "../missions/types";
 import { useReceipts } from "../missions/useReceipts";
 import { missionLine, type CardMission } from "../strategy/goalCard";
 
@@ -10,7 +10,7 @@ export function MissionTruth({ m, className = "status" }: { m: CardMission; clas
   const line = missionLine(m, m.state === "COMPLETED" ? (receipts[m.id] ?? { state: "loading" }) : undefined);
   return (
     <span className="truth">
-      <span className={`${className} tw-${line.tone}`} title={`Exact state: ${MISSION_STATE_LABEL[m.state] ?? m.state}`}>
+      <span className={`${className} tw-${line.tone}`} title={`Exact state: ${missionStateLabel(m.state, m.mode)}`}>
         {line.word}
       </span>
       {line.detail && <span className="truth-why">{line.detail}</span>}
