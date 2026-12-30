@@ -151,9 +151,19 @@ describe("authorization (deterministic)", () => {
 describe("pilot assignments in the catalog", () => {
   const pilots = ["atlas-executive", "market-research", "career-studio-lead", "development-hub-lead", "atlas-release-manager", "documentation-lead"];
 
-  it("are valid and limited to the six pilot agents plus Andre (Business Operations, Khaneil 2026-12-11)", () => {
+  it("are valid and limited to the six pilot agents plus Andre (Business Operations, Khaneil 2026-12-11) and Yusuf (YUSUF-002B, Khaneil 2026-12-30)", () => {
     expect(assignmentProblems(catalog.agents)).toEqual([]);
-    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor"].sort());
+    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor", "agent-operations-lead"].sort());
+  });
+
+  it("lets Yusuf run only the approved skills his existing grants cover; his executive skills stay planned and grant nothing", () => {
+    const ids = assignedIds(catalog.agents.find((x) => x.id === "agent-operations-lead")!.registry?.skills);
+    const runnable = ids.filter((s) => authorizeSkill({ agentId: "agent-operations-lead", skillId: s, assigned: ids }).ok).sort();
+    expect(runnable).toEqual(["collaboration-delegation", "evidence-validation", "mission-decomposition", "risk-security-awareness"]);
+    for (const s of ["objective-prioritization", "mission-orchestration", "cross-department-coordination", "organizational-performance-analysis"]) {
+      expect(skillById(s)?.status, s).toBe("planned");
+      expect(authorizeSkill({ agentId: "agent-operations-lead", skillId: s, assigned: ids, provider: "anthropic" }).ok, s).toBe(false);
+    }
   });
 
   it("lets Andre run only his rules skills without a provider, and his model skills only with one", () => {
