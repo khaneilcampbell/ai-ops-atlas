@@ -12,7 +12,9 @@ services:
         ATLAS_BUILD_COMMIT: ${ATLAS_BUILD_COMMIT:-unknown}
         ATLAS_BUILD_TIME: ${ATLAS_BUILD_TIME:-unknown}
     image: atlas-runtime-worker:local
-    env_file: /run/atlas/worker.env
+    # build.env (host/prepare-image.sh) names the commit the VM cloned and when its image was made ready. A ready-made
+    # image is built from the same worker files, possibly on an earlier commit, so its own build args could be older.
+    env_file: [/run/atlas/worker.env, /run/atlas/build.env]
     read_only: true
     tmpfs:
       - /tmp:size=256m

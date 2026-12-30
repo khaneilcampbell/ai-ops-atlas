@@ -1,0 +1,1 @@
+- 2026-12-30 · Rebuilding the Oracle worker should take about 10 to 12 minutes instead of about 30: GitHub builds the worker ahead of time and the new server downloads it, and still builds it itself if the download is missing or doesn't match (#PR)
