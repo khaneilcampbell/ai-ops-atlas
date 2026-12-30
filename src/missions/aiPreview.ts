@@ -57,7 +57,10 @@ export function aiPreview(plan: Pick<MissionPlan, "tasks"> | null | undefined): 
     // Paid only where one of this plan's steps can reach a paid provider (a job with its own route counts its route).
     const paidProviders = (paid?.providers ?? []).filter((p) => p !== "gemini" && (worksOf.get(agentId) ?? [undefined]).some((w) => !routeOf(w) || routeOf(w)!.includes(p)));
     const cap = paidProviders.reduce((s, p) => s + (paid?.monthlyUsd[p] ?? 0), 0);
-    const names = [...(free ? ["gemini" as const] : []), ...paidProviders].map((p) => PROVIDER_NAME[p]);
+    // In the order the work asks them: a route that puts a paid provider before Gemini (the crews, Yusuf) names it first.
+    const paidFirst = (worksOf.get(agentId) ?? []).some((w) => { const r = routeOf(w); return !!r && r.length > 0 && r[0] !== "gemini"; });
+    const order: ProviderId[] = paidFirst ? [...paidProviders, ...(free ? ["gemini" as const] : [])] : [...(free ? ["gemini" as const] : []), ...paidProviders];
+    const names = order.map((p) => PROVIDER_NAME[p]);
     return {
       agentId,
       steps,

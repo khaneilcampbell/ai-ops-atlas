@@ -9,14 +9,14 @@ const EXEC = "atlas-executive";
 const freeOther = GEMINI_FREE_MODELS.find((m) => m !== PROVIDER_MODELS.gemini.advanced.model)!;
 
 describe("agent AI config ceiling", () => {
-  it("reads Andre's ceiling from the code policy: free tier, no paid provider", () => {
-    expect(ceilingFor(ANDRE)).toEqual({ agent: ANDRE, freeSlots: GEMINI_PILOT[ANDRE].slots, paidProviders: [], frontier: false });
+  it("reads Andre's ceiling from the code policy: free tier plus Claude (crews, 2026-12-30), no frontier", () => {
+    expect(ceilingFor(ANDRE)).toEqual({ agent: ANDRE, freeSlots: GEMINI_PILOT[ANDRE].slots, paidProviders: ["anthropic"], frontier: false });
     expect(ceilingFor("not-an-agent")).toBeNull();
   });
 
   it("offers only the policies the code allows, with a reason for each unavailable one", () => {
     const andre = Object.fromEntries(policyChoices(ceilingFor(ANDRE)!).map((p) => [p.policy, p.available]));
-    expect(andre).toEqual({ no_ai: true, free_only: true, balanced: false, performance: false, manual: true });
+    expect(andre).toEqual({ no_ai: true, free_only: true, balanced: true, performance: false, manual: true });
     const exec = Object.fromEntries(policyChoices(ceilingFor(EXEC)!).map((p) => [p.policy, p.available]));
     expect(exec).toEqual({ no_ai: true, free_only: false, balanced: true, performance: AGENT_INTELLIGENCE[EXEC].frontier, manual: true });
   });
@@ -42,10 +42,11 @@ describe("validateAgentConfig", () => {
     expect(validateAgentConfig(CONNOR, { policy: "free_only", models: { light: GEMINI_FREE_MODELS[0] } }).ok).toBe(false); // Connor has only the advanced slot
   });
 
-  it("never lets a free-tier agent reach a paid provider", () => {
-    expect(validateAgentConfig(ANDRE, { policy: "balanced" }).ok).toBe(false);
-    expect(validateAgentConfig(ANDRE, { policy: "manual", manual: { provider: "anthropic", model: PROVIDER_MODELS.anthropic.light.model } }).ok).toBe(false);
+  it("never lets an agent reach a provider it has no share with, or a paid provider under Free only", () => {
+    expect(validateAgentConfig(ANDRE, { policy: "performance" }).ok).toBe(false);
+    expect(validateAgentConfig(ANDRE, { policy: "manual", manual: { provider: "openai", model: PROVIDER_MODELS.openai.light.model } }).ok).toBe(false);
     expect(validateAgentConfig(ANDRE, { policy: "free_only", fallback: "openai" }).ok).toBe(false);
+    expect(validateAgentConfig(ANDRE, { policy: "free_only", fallback: "anthropic" }).ok).toBe(false);
     expect(validateAgentConfig(ANDRE, { policy: "manual", manual: { provider: "gemini", model: "gemini-4-argon" } }).ok).toBe(false);
   });
 

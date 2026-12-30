@@ -22,6 +22,19 @@ the site (else the `infer` route answers 503 and the context says `flags.crew_ru
 `fetch-secrets.sh`, default `off`), and the worker built from `Dockerfile.crew`
 (`ATLAS_WORKER_DOCKERFILE`). No n8n workflow changed.
 
+### Claude first, Gemini as backup (Khaneil's card 2026-12-30)
+
+Gemini's free daily quota (20 requests on gemini-3.8-flash) stopped ATLAS-019 on Dec 30, so Khaneil chose
+"Crews: Claude first, Gemini backup". Every crew call (`/api/hooks/runtime/infer`, `server/runtime/crew.ts`
+`CREW_ROUTE`) now asks Claude Haiku first through `server/intelligence/claudeInfer.ts`: the same request, the same
+data rules (public pages, search results, Atlas-computed counts; anything that looks personal or secret is
+refused) and the same answer checks (JSON shape, cited block ids). Claude goes through the gateway: grant
+`intelligence.reason`, provider switch, emergency stop, the agent's monthly Claude share (Leila $0.50, Andre $0.40,
+Connor $0.10; Atlas stop $3.50), and the $0.02 call cap. Each crew call is its own gateway run (`<run>.c<call>`).
+Only if Claude refuses or fails does Gemini's free tier answer, as before; the free-quota hold before call 1 applies
+only when the site has no Claude key. A saved "No AI" or "Free only" setting (Intel > Cloud > Configure) keeps
+Claude out. The worker reports the Claude cost in `usage.cost_usd`, counted by the guard's $1.50 run ceiling.
+
 ## 1. What existed before (Phase 0 findings)
 
 Checked in the repository on 2026-12-19, with the live facts from ATLAS-AUDIT-001 Stage 1 the same day.
