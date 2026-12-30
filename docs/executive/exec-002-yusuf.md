@@ -135,7 +135,7 @@ Every row maps to a gate that already exists in code; nothing here relies on ins
 | YUSUF-002 Tool integration | 001, PR #865 | Every tool Yusuf can call listed with purpose, scope, auth, limit and log, from code, in his profile | Read tools only | Revert | Not started |
 | YUSUF-003 Remediation | 002 | Detected gaps (G-9 style) become a ranked queue; each engineering one gets a draft PR with checks, never merged | Engineering switch stays Khaneil's | Switch off Engineering; revert | Not started |
 | YUSUF-004 Workforce leadership | 003 | Delegation uses Academy grades; reassignment recorded with reason; deliverables checked against acceptance | Existing approvals | Revert | Not started |
-| YUSUF-005 Certification | 004 + Khaneil's OK | 7-day supervised pilot; section 13 targets reported with sample sizes and failures | Read and draft only | Stop the pilot | Not started |
+| YUSUF-005 Certification | 004 + Khaneil's OK | 7-day supervised pilot; the directive's section 13 targets reported with sample sizes and failures | Read and draft only | Stop the pilot | Not started |
 | YUSUF-006 Executive operations | 005 passed | Continuous coordination on an approved schedule | As certified | Unpublish schedule | Not started |
 
 ## 8. First bounded change (this branch)
