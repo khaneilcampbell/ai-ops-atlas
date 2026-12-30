@@ -31,3 +31,13 @@ never picks up a new script on its own.
 `test_knowledge.py` checks the folders, that your notes are untouched, dry runs write nothing, every health flag,
 that injected text in notes never reaches generated pages, stable re-runs, archiving, and that the domain names match
 `src/skills/types.ts`.
+
+## Refresh from Atlas
+
+The Mac app's Library has a **Refresh vault** button (Settings → Obsidian vault shows the details).
+It runs `launchctl kickstart gui/<uid>/com.atlas.vault-sync`, which starts the job this folder's
+setup installed, with its pinned script and its own Documents permission. Atlas never runs the
+script, never opens the vault and holds no key; it reads the job's log in
+`~/Library/Application Support/AtlasVaultSync/sync.log` to show the last run
+(`src-tauri/src/vault_sync.rs`, `src/lib/obsidianSync.ts`). The web build shows nothing, because only
+the Mac can start the job.
