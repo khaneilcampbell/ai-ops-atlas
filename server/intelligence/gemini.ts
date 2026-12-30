@@ -1,4 +1,5 @@
 import { authorize } from "../../src/intelligence/capabilities";
+import { effectiveGeminiModel, stampConfigRevision } from "./agentConfigStore";
 import { GEMINI_DEFAULT_LIMITS, GEMINI_FREE_MODELS, GEMINI_MISSION_TYPES, GEMINI_PILOT, PROVIDER_MODELS, type GeminiLimits, type GeminiMissionType } from "../../src/intelligence/providers";
 import type { UsageRecord } from "../../src/usage/model";
 import { fromGeminiAnswer } from "../../src/observability/sources";
@@ -484,7 +485,16 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
   if (r.deadline && Date.parse(r.deadline) <= now) return no("expired", "The work's deadline has passed, so it isn't sent.");
 
   // 2. Free tier, switches and the emergency stop. Unsure means no.
-  const model = PROVIDER_MODELS.gemini[r.slot].model;
+  // The model comes from Khaneil's saved setting for this agent when there is one (ATLAS-CTRL-001), else today's
+  // default for the slot; resolveGeminiModel re-checks the saved row against GEMINI_PILOT and the free list.
+  let setting: Awaited<ReturnType<typeof effectiveGeminiModel>>;
+  try {
+    setting = await effectiveGeminiModel(db, r.agent, r.slot);
+  } catch {
+    return no("denied", "Atlas couldn't read this agent's saved AI setting, so nothing was sent.");
+  }
+  if (!setting.ok) return no("denied", setting.reason);
+  const model = setting.model;
   if (!isFreeModel(model)) return no("denied", `${model} isn't on Atlas's free-tier list. Paid models are never used.`, model);
   if (r.live) {
     if (!geminiKey(env)) return no("denied", "No Gemini key on the site (GEMINI_API_KEY). Nothing was sent.", model);
@@ -526,6 +536,7 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
     return { status: "deferred", correlationId, reason: q.reason, retryAt: q.retryAt };
   }
   const id = q.reservation.id;
+  await stampConfigRevision(db, id, setting.revision);
   if (!r.live) {
     await db.prepare("UPDATE intelligence_log SET state = 'done', cost_usd = 0, attempts = 1, finished_at = ? WHERE id = ?").bind(new Date(now).toISOString(), id).run();
     return { status: "dry_run", id, correlationId, reason: "Dry run: every check passed and quota was counted; Gemini wasn't called." };
