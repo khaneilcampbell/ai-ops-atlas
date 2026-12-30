@@ -5,7 +5,7 @@ import { goTo, openAtlas, settle } from "./atlas";
 import { answer } from "./github";
 import { openMacAtlas } from "./macBridge";
 
-// Yusuf's profile inside his Overview, layout A (Khaneil picked it 2026-12-30, ATLAS-EXEC-002). Two answers from
+// Yusuf's profile inside his Overview, layout B (Khaneil 2026-12-30: "Implement B console instead"; ATLAS-EXEC-002). Two answers from
 // the missions overview: "none" (no assessment yet, as production is today) and "example" (one finished
 // assessment with two finding lines in the worker's shape; test data, never shown as real). Screenshots go to
 // visual/out/yusuf-profile/. YUSUF_BEFORE=1 takes the before shots. Run: npx playwright test -c visual/yusuf-profile.config.ts
@@ -57,7 +57,7 @@ for (const width of [1512, 390])
       if (BEFORE) return void (await page.screenshot({ path: join(OUT, `before-${width}.png`) }));
       const card = page.getByRole("region", { name: "What Yusuf is doing" });
       await card.scrollIntoViewIfNeeded();
-      await expect(card).toContainText("What is he doing");
+      await expect(card).toContainText("Models and limits");
       await expect(card).toContainText(kind === "none" ? "No assessment yet" : "Approved missions never started");
       await expect(card).toContainText(kind === "none" ? "Nothing yet" : "1 decision");
       await expect(card).not.toContainText("Start assessment");
