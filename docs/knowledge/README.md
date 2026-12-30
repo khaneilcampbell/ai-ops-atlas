@@ -24,7 +24,9 @@ public repository; only skill definitions (already public) live here.
 ## Plan
 
 1. Skill standard (this pull request): domains, kinds, safety, review dates, the skill card.
-2. Vault sync v2 moves into `ops/vault-sync/` and creates and indexes raw/, wiki/, outputs/.
+2. Vault sync v2 in `ops/vault-sync/` (see its README) creates and indexes raw/, wiki/, outputs/, generates the
+   skill notes and a Knowledge Health report. Goes live after merge: copy the script into the vault and re-run the
+   setup once (the daily job runs a pinned copy).
 3. Populate the wiki from existing docs and verified lessons.
 4. Read-only runtime tools `knowledge.search` (role scoped, cites ids, data class, freshness) and `skills.list`
    for the Oracle worker and Yusuf; the Mac app sends vault notes for review.
