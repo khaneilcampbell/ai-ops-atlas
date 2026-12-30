@@ -134,7 +134,7 @@ Khaneil approves, and a comparison against its current n8n path on the same miss
 |---|---|
 | `policy.py` | Defaults and hard ceilings (5 calls, 9 min, $1.50 = Leila's session budget). Atlas can lower, never raise. Autonomy 0-4 tool table; publish, pay, send, delete, deploy, shell, file and grant tools are refused before start |
 | `guard.py` | Trusted limits outside the model: calls, spend (before and after each call), rate, wall time, cancellation |
-| `evidence.py` | Fetches the mission's https pages on allowed sites, refuses pages with personal data or keys (not masked), fences text as `<untrusted_source>`, flags instruction-like text, records id, time and SHA-256 |
+| `evidence.py` | Fetches the mission's https pages on allowed sites, refuses pages with personal data or keys (not masked; the one exception is an email address at the page's own site, such as contact@benjaire.com, which is blanked out, Khaneil 2026-12-30), fences text as `<untrusted_source>`, flags instruction-like text, records id, time and SHA-256 |
 | `validate.py` | Code checks per task: shape, every claim cites a source the job read, no unverified trademark/domain/volume/revenue claims, price band, Etsy limits (13 tags of 20 chars, 140-char title; Etsy Help checked 2026-12-19), approval on every publish/pay/send step, no invented backstory |
 | `profiles.py` | CrewAI role, goal and backstory from Atlas's professional profile. No profile or no profession = no agent |
 | `llm.py` | The only LLM CrewAI sees. Asks the guard, then the transport. No provider key, no LiteLLM |
