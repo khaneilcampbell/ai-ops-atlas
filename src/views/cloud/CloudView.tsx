@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import "../../styles/cloud.css";
 import { catalog } from "../../catalog";
 import { AgentAvatar } from "../../components/AgentIdentity";
@@ -8,6 +8,8 @@ import { openLibrary } from "../../library/client";
 import { identityFor } from "../../registry/identity";
 import { useAtlas } from "../../state";
 import { useTimeZone } from "../../lib/timezone";
+import { ceilingFor } from "../../intelligence/agentConfig";
+import { AgentConfigDrawer } from "./AgentConfigDrawer";
 
 /**
  * Intel → Cloud (Khaneil picked "New Cloud tab in Intel", 2026-12-21): the Oracle Cloud worker in detail.
@@ -20,9 +22,11 @@ export function CloudView() {
   const { data, refresh } = useCloudWorker(true);
   const nameOf = (id: string) => identityFor(id, catalog.agents).name;
   const page = useMemo(() => (data.state === "ready" ? cloudPage(data.value, nameOf) : null), [data]);
+  const [configuring, setConfiguring] = useState<string | null>(null);
 
   return (
     <div className="page cloud-page">
+      {configuring ? <AgentConfigDrawer agent={configuring} onClose={() => setConfiguring(null)} /> : null}
       <div className="page-head">
         <div className="grow">
           <div className="eyebrow">Intel · Cloud</div>
@@ -82,7 +86,7 @@ export function CloudView() {
             <section className="card" aria-labelledby="cloud-agents">
               <div className="card-head"><h2 className="grow" id="cloud-agents">Agents that run here</h2><span className="muted small">{page.agents.length}</span></div>
               <table className="table cloud-table cloud-stack">
-                <thead><tr><th>Agent</th><th>Work</th><th>Last run</th><th>AI</th></tr></thead>
+                <thead><tr><th>Agent</th><th>Work</th><th>Last run</th><th>AI</th><th><span className="sr-only">Settings</span></th></tr></thead>
                 <tbody>
                   {page.agents.map((a) => {
                     const id = identityFor(a.agentId, catalog.agents);
@@ -92,6 +96,7 @@ export function CloudView() {
                         <td data-label="Work"><span>{a.work}{a.role === "Crew member" ? <span className="muted small"> · crew member</span> : null}</span></td>
                         <td data-label="Last run">{a.lastRun}</td>
                         <td data-label="AI"><span>{a.ai}{a.spend ? <span className="muted small"> · {a.spend} this month</span> : null}</span></td>
+                        <td>{ceilingFor(a.agentId) ? <button className="btn small" aria-label={`Configure ${id.name}`} onClick={() => setConfiguring(a.agentId)}>Configure</button> : null}</td>
                       </tr>
                     );
                   })}

@@ -272,6 +272,7 @@ export type AppRead =
   | `memory/search?${string}`
   | "ops/control"
   | "ops/autonomy"
+  | `agents/config?${string}`
   | `revenue?${string}`
   | "runtime"
   | "missions"
