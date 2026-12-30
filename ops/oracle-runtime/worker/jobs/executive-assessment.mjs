@@ -11,7 +11,8 @@ const approvalText = (a) => (a === "khaneil" ? "Khaneil approves" : "No approval
 
 /** Turns the site's answer into the report the worker hands back. Pure, so it can be tested offline. */
 /** One finding as a mission finding line. Yusuf's profile (src/executive/yusufProfile.ts parseExecFinding) reads this shape back. */
-export const findingLine = (x) => `${x.id} · ${x.severity} · ${x.approval === "khaneil" ? "needs Khaneil" : "no approval"}: ${x.problem} (owner ${x.owner})`;
+const flat = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
+export const findingLine = (x) => `${x.id} · ${x.severity} · ${x.approval === "khaneil" ? "needs Khaneil" : "no approval"}: ${flat(x.problem)} (owner ${x.owner})`;
 
 export function toExecReport(answer, meta = {}) {
   const calls = answer?.state === "dry_run" || answer?.state === "refused" || !answer?.model ? 0 : 1;
@@ -37,6 +38,7 @@ export function toExecReport(answer, meta = {}) {
       `- Evidence: ${(x.evidence ?? []).map((e) => `${e.id} (${e.label}: ${e.value})`).join("; ") || "none"}`,
       `- Impact: ${x.impact}`,
       `- Recommended action: ${x.action}`,
+      ...(x.advice ? [`- Yusuf's note (model wording, not a fact): ${flat(x.advice)}`] : []),
       `- Owner: ${x.owner}`,
       `- Approval: ${approvalText(x.approval)}`,
       `- Done when: ${x.acceptance}`,

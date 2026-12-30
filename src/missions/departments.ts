@@ -651,9 +651,9 @@ export const WORK_KINDS: readonly WorkKind[] = [
     local: true,
     signals: /$^/,
   },
-  // ATLAS-EXEC-002 (Khaneil's card 2026-12-30, Claude Haiku): Yusuf's executive assessment on the Oracle Cloud
-  // worker (RUNTIME_ADAPTERS). The site computes the production gaps from Atlas's records; one Claude Haiku call
-  // ranks them. Read-only, template-only (no signals).
+  // ATLAS-EXEC-002 (Khaneil 2026-12-30, "grant gemini free too"): Yusuf's executive assessment on the Oracle Cloud
+  // worker (RUNTIME_ADAPTERS). The site computes the production gaps from Atlas's records; one Gemini free-tier
+  // call ranks them, with no paid fallback. Read-only, template-only (no signals).
   {
     id: "operations.executive_assessment",
     department: "agent_operations",

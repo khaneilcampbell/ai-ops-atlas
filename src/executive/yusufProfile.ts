@@ -32,7 +32,8 @@ export type Severity = "high" | "medium" | "low";
 export interface ExecFinding {
   id: string;
   severity: Severity | null;
-  needsKhaneil: boolean;
+  /** null when the line couldn't be read: shown as "Not documented", never as "no approval". */
+  needsKhaneil: boolean | null;
   problem: string;
   owner: string | null;
 }
@@ -42,7 +43,7 @@ const LINE = /^(G-[\w-]+) · (high|medium|low) · (needs Khaneil|no approval): (
 /** One finding line back into its parts; an older or unexpected line is kept as plain text, never dropped. */
 export function parseExecFinding(line: string): ExecFinding {
   const m = LINE.exec(line.trim());
-  if (!m) return { id: "", severity: null, needsKhaneil: false, problem: line.trim(), owner: null };
+  if (!m) return { id: "", severity: null, needsKhaneil: null, problem: line.trim(), owner: null };
   return { id: m[1], severity: m[2] as Severity, needsKhaneil: m[3] === "needs Khaneil", problem: m[4], owner: m[5] ?? null };
 }
 
@@ -66,6 +67,8 @@ export interface YusufProfile {
 }
 
 const RUNNING = new Set(["ready", "dispatching", "running", "retrying", "awaiting_approval"]);
+/** The missions overview holds the newest missions only, so counts say so. */
+export const OVERVIEW_WINDOW = "in the newest 20 missions";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const usd = (n: number) => `$${n.toFixed(n > 0 && n < 0.01 ? 4 : 2)}`;
 
@@ -74,8 +77,9 @@ interface Step {
   task: MissionTaskView;
 }
 
+// A dry run never calls the model or reads live records, so it's never shown as an assessment.
 function steps(missions: MissionView[]): Step[] {
-  return missions.flatMap((m) => m.tasks.filter((t) => t.work === EXEC_ASSESS_WORK && t.agentId === YUSUF_ID).map((task) => ({ mission: m, task })));
+  return missions.filter((m) => m.mode !== "dry_run").flatMap((m) => m.tasks.filter((t) => t.work === EXEC_ASSESS_WORK && t.agentId === YUSUF_ID).map((task) => ({ mission: m, task })));
 }
 
 const when = (s: Step) => s.task.finishedAt ?? s.task.startedAt ?? s.mission.updatedAt;
@@ -100,6 +104,7 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
   }
   const all = steps(data.value.missions).sort((a, b) => Date.parse(when(b)) - Date.parse(when(a)));
   const runningStep = all.find((s) => RUNNING.has(s.task.state));
+  const blockedStep = all.find((s) => s.task.state === "blocked");
   const done = all.find((s) => s.task.state === "completed" || s.task.state === "failed");
   const month = new Date(now);
   const monthStart = Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1);
@@ -119,6 +124,8 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
 
   const doing: ProfileAnswer = runningStep
     ? { label: "What is he doing", big: "Assessing Atlas", why: `${runningStep.mission.code}: his assessment step is ${runningStep.task.state.replace(/_/g, " ")}.`, tone: "good" }
+    : blockedStep && (!done || Date.parse(when(blockedStep)) >= Date.parse(when(done)))
+      ? { label: "What is he doing", big: "Blocked", why: `${blockedStep.mission.code}: ${blockedStep.task.blockedReason ?? "his assessment step is blocked; Atlas gave no reason."}`, tone: "warn" }
     : latest?.failed
       ? { label: "What is he doing", big: "Last run failed", why: `${latest.missionCode}: ${latest.error}`, tone: "bad" }
       : latest

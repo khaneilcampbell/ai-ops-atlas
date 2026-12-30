@@ -175,6 +175,15 @@ describe("executive assessment: read-only tools", () => {
     expect(by.cloud_runtime).toMatchObject({ state: "unavailable" });
     expect(f.unavailable).toEqual(["cloud_runtime", "github_ci", "n8n_executions", "integration_health"]);
     expect(f.facts.some((x) => x.id === "F-worker")).toBe(false);
+    // A partial read is a finding of its own, never a clean bill of health.
+    expect(f.gaps.find((g) => g.id === "G-sources-unread")).toMatchObject({ severity: "medium", count: 4, approval: "none" });
+    expect(f.facts.find((x) => x.id === "F-unread")?.value).toContain("github_ci (not connected)");
+  }, 10_000);
+
+  it("raises the unread-sources gap even when the sources it did read show nothing wrong", async () => {
+    const { src } = env();
+    const f = await collectExecFacts(src({ db: fakeDb({ missions: new Error("down"), mission_tasks: new Error("down"), eng_incidents: new Error("down") }) }), NOW);
+    expect(f.gaps.map((g) => g.id)).toContain("G-sources-unread");
   }, 10_000);
 
   it("gives Gemini gap keys, severities and counts only: no mission codes, names, builds or dates", async () => {
@@ -201,7 +210,11 @@ describe("executive assessment: the answer is checked against the gaps", () => {
     expect(v.value.findings.map((x) => x.rank)).toEqual(f.gaps.map((_, i) => i + 1));
     expect(v.value).toMatchObject({ dropped: 1, duplicates: 1 });
     const orphan = v.value.findings[1];
-    expect(orphan).toMatchObject({ owner: EXEC_ASSESS_AGENT, approval: "khaneil", impact: "Pending work is overstated.", action: "Fix the reject path" });
+    // The model only orders the gaps: severity, wording, owner, approval and acceptance stay Atlas's own, and the
+    // model's words are kept apart as advice (review of PR #866: it saw only counts, so it can't restate facts).
+    const g = f.gaps.find((x) => x.id === "G-orphan-steps")!;
+    expect(orphan).toMatchObject({ severity: g.severity, problem: `${g.title}. ${g.detail}`, impact: g.impact, action: g.action, owner: g.owner, approval: g.approval, acceptance: g.acceptance });
+    expect(orphan.advice).toContain("Fix the reject path");
     expect(orphan.evidence.map((e) => e.id)).toEqual(["F-orphans"]);
     expect(v.value.decisions.map((d) => d.gap)).toContain("G-approved-idle");
     expect(validateExecAssessment("not json", f)).toEqual({ ok: false, reason: expect.stringMatching(/JSON/) });

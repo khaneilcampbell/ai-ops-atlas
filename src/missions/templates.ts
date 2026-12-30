@@ -896,8 +896,8 @@ export const EXEC_ASSESS_001 = "EXEC-ASSESS-001";
 /**
  * EXEC-ASSESS-001: Executive assessment (ATLAS-EXEC-002, YUSUF-001 step 2; Khaneil 2026-12-30: Gemini free tier).
  * Yusuf reads Atlas's own records through the site on the Oracle Cloud worker: missions, steps, cloud jobs,
- * incidents, approvals, the emergency stop and model calls. The gaps are computed in code; one Claude Haiku call
- * ranks them and names an owner for each, citing the facts. Read-only: nothing is created or changed.
+ * incidents, approvals, the emergency stop and model calls. The gaps are computed in code; one Gemini free-tier call
+ * ranks them (no paid fallback); severity, wording, approval and acceptance stay Atlas's own. Read-only: nothing is created or changed.
  */
 export function execAssess001(): MissionPlan {
   const tasks: T[] = [

@@ -1492,8 +1492,8 @@ async function step(
       continue;
     }
     // "Free AI only" (Khaneil's switch for this mission): a step whose agent would use paid AI isn't sent.
-    if (m.mode === "live" && paidAiOf(t.agent_id) && (await freeAiOnly(db, m.id))) {
-      const reason = `Free AI only is on for this mission, and ${t.agent_id} uses paid AI (${paidAiOf(t.agent_id)}), so Atlas didn't send this step. Nothing was spent.`;
+    if (m.mode === "live" && paidAiOf(t.agent_id, t.work) && (await freeAiOnly(db, m.id))) {
+      const reason = `Free AI only is on for this mission, and ${t.agent_id} uses paid AI (${paidAiOf(t.agent_id, t.work)}), so Atlas didn't send this step. Nothing was spent.`;
       await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
       moved = true;
       continue;
