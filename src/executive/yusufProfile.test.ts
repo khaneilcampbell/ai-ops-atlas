@@ -59,6 +59,13 @@ describe("Yusuf's profile (layout A)", () => {
     expect(p.runs).toBe(2);
   });
 
+  // ATLAS-022 (2026-12-30): the worker's finding lines arrive in the step's completion report, not in its
+  // findings column, so the profile read 0 findings from a run that produced 7.
+  it("reads the findings from the step's completion report", () => {
+    const p = yusufProfile(ready([mission("ATLAS-022", [task({ findings: [], reportFindings: LINES })])]), NOW);
+    expect(p.latest?.findings).toHaveLength(2);
+  });
+
   it("reports a running step, a failed run and the emergency stop as they are", () => {
     expect(yusufProfile(ready([mission("ATLAS-022", [task({ state: "running", finishedAt: null })])]), NOW).answers[0]).toMatchObject({ big: "Assessing Atlas", tone: "good" });
     const failed = yusufProfile(ready([mission("ATLAS-023", [task({ state: "failed", error: "Gemini over its daily limit" })])]), NOW);

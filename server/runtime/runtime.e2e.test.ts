@@ -127,6 +127,9 @@ describe("cloud runtime", () => {
     const m = await startCloudMission(d);
     const queued = await db.query<{ state: string; work: string; agent_id: string }>("SELECT state, work, agent_id FROM atlas.runtime_jobs");
     expect(queued).toEqual([{ state: "queued", work: "operations.cloud_review", agent_id: "benjaire-ops-monitor" }]);
+    // The send is logged as the cloud worker's, never as n8n doing the agent's work (ATLAS-022, 2026-12-30).
+    const sent = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE kind = 'task.sent'");
+    expect(sent).toEqual([expect.objectContaining({ actor: "cloud-worker", detail: expect.stringMatching(/^Queued for the cloud worker/) })]);
 
     expect(await w.poll()).toBe(1);
     for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 20));
