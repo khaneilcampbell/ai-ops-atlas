@@ -108,6 +108,20 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
 Rotate the key every 90 days (add the new key, update the secret and fingerprint, delete the old key). To switch this
 off, delete the API key in Oracle.
 
+### Ready-made worker images (faster rebuilds)
+
+A rebuild used to take about 30 minutes, most of it the new Micro VM building the CrewAI image itself. Since
+ATLAS-RUNTIME-002, `.github/workflows/worker-image.yml` builds both worker images on GitHub whenever the worker's
+files change on main, tagged by a hash of exactly those files (`host/image-key.sh`). On start,
+`host/prepare-image.sh` pulls `ghcr.io/khaneilcampbell/atlas-runtime-worker:<base|crew>-<hash>`, checks its
+`org.atlas.worker-inputs` label against the hash it computed from its own clone, and uses it only on a match.
+Otherwise it builds locally exactly as before, so a missing image only costs time. Heartbeats still name the
+commit the VM cloned (`/run/atlas/build.env`).
+
+One-time setup (Khaneil): after the first run of the workflow, make the package public so the VM can pull it
+without any key: GitHub > your profile > Packages > atlas-runtime-worker > Package settings > Change visibility >
+Public. The image holds only this public repository's worker code; no key is ever built into it.
+
 ## Keys
 | Name | Where | Opens |
 | --- | --- | --- |

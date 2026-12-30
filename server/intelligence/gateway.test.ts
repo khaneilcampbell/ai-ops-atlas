@@ -36,8 +36,8 @@ describe("pilot budgets", () => {
     // Minimal OpenAI usage (Khaneil, 2026-12-15): Claude first wherever an agent has a Claude share.
     for (const a of Object.values(AGENT_INTELLIGENCE)) if (a.monthlyUsd.anthropic) expect(a.providers[0]).toBe("anthropic");
     expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["agent-operations-lead", "atlas-executive", "atlas-release-manager", "benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research", "repo-intelligence", "soc-detection-lead"]);
-    // The crews' Claude shares (Khaneil's card 2026-12-30) raised the Atlas stop by exactly their $1.00.
-    expect(PROVIDER_BUDGETS.anthropic.atlasStopUsd).toBe(3.5);
+    // The crews' Claude shares (Khaneil's card 2026-12-30) raised the Atlas stop by exactly their $1.00, on top of 12.5 (PR 876).
+    expect(PROVIDER_BUDGETS.anthropic.atlasStopUsd).toBe(13.5);
   });
 });
 

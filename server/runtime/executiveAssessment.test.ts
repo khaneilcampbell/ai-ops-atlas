@@ -139,7 +139,7 @@ describe("executive assessment: wiring and permissions", () => {
     expect(AGENT_GRANTS[EXEC_ASSESS_AGENT]).toEqual(expect.arrayContaining(["intelligence.reason", "intelligence.gemini_free"]));
     // Read-only: no write grant came with this work.
     expect(AGENT_GRANTS[EXEC_ASSESS_AGENT].filter((c) => /engineering\.|deliver|send|publish|approve|merge/.test(c))).toEqual([]);
-    expect(AGENT_INTELLIGENCE[EXEC_ASSESS_AGENT]).toMatchObject({ providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 } });
+    expect(AGENT_INTELLIGENCE[EXEC_ASSESS_AGENT]).toMatchObject({ providers: ["anthropic"], monthlyUsd: { anthropic: 10 } });
     expect(GEMINI_PILOT[EXEC_ASSESS_AGENT]).toMatchObject({ slots: ["light"], maxClass: "aggregate", requestsPerDay: 4, missionTypes: ["operations_review"], schemas: ["exec_assessment"] });
   });
 });

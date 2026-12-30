@@ -69,9 +69,9 @@ describe("cloud page", () => {
       ["AI spend on cloud jobs", "$0.00"],
     ]);
     expect(p.answers[1].detail).toBe("Last: ATLAS-011, Andre Thompson, Dec 19");
-    // Samuel's and Yusuf's $0.25 Claude shares, plus Andre's $0.40, Leila's $0.50 and Connor's $0.10 since the
-    // crews ask Claude first (Khaneil's card 2026-12-30).
-    expect(p.answers[3].detail).toContain("paid shares $1.50 a month");
+    // Samuel's $0.25 Claude share plus Yusuf's $10 (Khaneil, 2026-12-30 2:07 PM ET: "update claude to 10 dollars a month"),
+    // plus Andre's $0.40, Leila's $0.50 and Connor's $0.10 since the crews ask Claude first (Khaneil's card 2026-12-30).
+    expect(p.answers[3].detail).toContain("paid shares $11.25 a month");
   });
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {

@@ -902,7 +902,7 @@ export const EXEC_ASSESS_001 = "EXEC-ASSESS-001";
 export function execAssess001(): MissionPlan {
   const tasks: T[] = [
     task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
-    task({ key: "assess", title: "Yusuf ranks Atlas's production gaps from its records", kind: "work", department: "agent_operations", work: "operations.executive_assessment", agentId: MISSION_COORDINATOR, dependsOn: ["plan"], maxCostUsd: 0.01, deliverables: ["executive-assessment"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Gaps computed in code by read-only tools, each with evidence, impact, action, owner, approval and acceptance", "Each ranked gap is one Atlas computed, at most once; owners are agents Atlas has", "Claude Haiku within Yusuf's $0.25 monthly share, or Gemini's free tier; nothing created or changed"] }),
+    task({ key: "assess", title: "Yusuf ranks Atlas's production gaps from its records", kind: "work", department: "agent_operations", work: "operations.executive_assessment", agentId: MISSION_COORDINATOR, dependsOn: ["plan"], maxCostUsd: 0.01, deliverables: ["executive-assessment"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Gaps computed in code by read-only tools, each with evidence, impact, action, owner, approval and acceptance", "Each ranked gap is one Atlas computed, at most once; owners are agents Atlas has", "Claude Haiku within Yusuf's $10 monthly share, or Gemini's free tier; nothing created or changed"] }),
     task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["assess"], deliverables: ["executive-report"], acceptance: ["Links Yusuf's assessment and the cloud execution evidence"] }),
   ];
   return {
@@ -919,7 +919,7 @@ export function execAssess001(): MissionPlan {
       level: "low",
       items: [
         { risk: "The model invents gaps or owners", mitigation: "Priorities that cite no known fact or name an unknown owner are dropped and counted" },
-        { risk: "Claude costs more than planned", mitigation: "One Claude Haiku call capped at 1,000 output tokens, inside Yusuf's $0.25 monthly share and the step's $0.01 cap; the only fallback is Gemini's free tier (EXEC_ROUTE); the emergency stop halts both" },
+        { risk: "Claude costs more than planned", mitigation: "One Claude Haiku call capped at 1,000 output tokens, inside Yusuf's $10 monthly share and the step's $0.01 cap; the only fallback is Gemini's free tier (EXEC_ROUTE); the emergency stop halts both" },
         { risk: "The cloud worker is offline", mitigation: "The step is marked unavailable; it never falls back to Khaneil's computers" },
       ],
     },
