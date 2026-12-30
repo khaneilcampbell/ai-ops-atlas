@@ -1,1 +1,2 @@
 - 2026-12-30 · Plan for running Atlas from its own screens: what you can already change, what's missing, and the first step (configure Andre's AI model in Intel → Cloud) (ATLAS-CTRL-001 Phase 0) (#865)
+- 2026-12-30 · Atlas can check an agent's AI setting against its rules (first building block for changing Andre's model from Atlas; nothing on screen yet) (#865)
