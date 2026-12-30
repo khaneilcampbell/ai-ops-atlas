@@ -38,12 +38,12 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills, Andre's 4 business skills, approved, and 50 planned departmental skills", () => {
+  it("holds the 10 foundational skills, Andre's 4 business skills, approved, and 55 planned departmental skills (5 added by KNOW-001 for domain gaps)", () => {
     expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
     expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
     expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual(["commercial-viability-assessment", "outcome-evaluation", "profitability-modeling", "revenue-performance-analysis"]);
     expect(approved).toHaveLength(14);
-    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(50);
+    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(55);
   });
 
   it("pins every package to its latest history entry (edit a skill => add a version)", () => {
