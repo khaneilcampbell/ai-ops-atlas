@@ -26,16 +26,17 @@ import type { JobRow } from "./queue";
 
 export const EXEC_ASSESS_WORK = "operations.executive_assessment";
 export const EXEC_ASSESS_AGENT = MISSION_COORDINATOR;
-/** Claude tier 1 (Haiku) allows up to 1,000 output tokens; used only if Claude is put on the route. */
+/** Claude tier 1 (Haiku) allows up to 1,000 output tokens. */
 export const EXEC_ASSESS_MAX_OUTPUT_TOKENS = 1_000;
 
 /**
- * Which models may reason, in order. Gemini's free tier only (Khaneil, 2026-12-30: no paid provider without
- * separate approval). Claude Haiku stays wired on Yusuf's existing grant: putting "anthropic" on this list,
- * on purpose and in review, is the only way it is used. OpenAI has no path here.
+ * Which models may reason, in order. Claude Haiku first (Khaneil, 2026-12-30 10:06 AM ET: "Implement claude as
+ * the default model for Yusuf"), on Yusuf's existing Claude share ($0.25 a month, AGENT_INTELLIGENCE; about $0.002
+ * a run). If Claude refuses, is over its budget or fails, Gemini's free tier answers instead, at $0. Nothing ever
+ * falls back to a paid model, and OpenAI has no path here. Changing this list is a code review.
  */
 export type ExecProvider = "gemini_free" | "anthropic";
-export const EXEC_ROUTE: readonly ExecProvider[] = ["gemini_free"];
+export const EXEC_ROUTE: readonly ExecProvider[] = ["anthropic", "gemini_free"];
 
 /**
  * Gemini gets at most this long, so a fallback still fits inside the worker's 30-second infer call
@@ -617,7 +618,7 @@ export interface ExecAssessDeps { fetcher?: typeof fetch; gemini?: InferDeps; ro
 
 /**
  * POST /api/hooks/runtime/infer for a held operations.executive_assessment job. Runs the read-only tools, then
- * asks the models on EXEC_ROUTE in order (Gemini's free tier only by default) and checks the first usable
+ * asks the models on EXEC_ROUTE in order (Claude Haiku, then Gemini's free tier) and checks the first usable
  * answer. With no gaps there is nothing to rank and no model is called. Every refusal and failure is explicit.
  */
 export async function execAssessInfer(env: ClaudeEnv & GeminiEnv, src: ExecSources, job: JobRow, live: unknown, deps: ExecAssessDeps = {}, now = Date.now()) {
@@ -632,7 +633,11 @@ export async function execAssessInfer(env: ClaudeEnv & GeminiEnv, src: ExecSourc
   const runId = runIdOf(job);
   const route = deps.route ?? EXEC_ROUTE;
   const tried: string[] = [];
+  // The gateway counts every row of a run against the run's one call, so whichever provider is asked second
+  // logs under its own suffix. The step's spend (api.ts runSpend) sums the run and its ".claude" suffix;
+  // Gemini is always $0.
   let geminiLogged = false;
+  let claudeLogged = false;
 
   for (const provider of route) {
     if (provider === "gemini_free") {
@@ -641,7 +646,7 @@ export async function execAssessInfer(env: ClaudeEnv & GeminiEnv, src: ExecSourc
         continue;
       }
       const g = await geminiInfer(env, {
-        agent: EXEC_ASSESS_AGENT, missionType: "operations_review", runId, call: 1, slot: "light",
+        agent: EXEC_ASSESS_AGENT, missionType: "operations_review", runId: claudeLogged ? `${runId.slice(0, 113)}.gemini` : runId, call: 1, slot: "light",
         objective: "Rank Atlas's production gaps and say what to do about each.", instructions: GEMINI_INSTRUCTIONS,
         context: [{ kind: "aggregate", source: `https://atlas.local/records/${job.id}`, text: `Atlas gaps, read ${facts.collectedAt.slice(0, 16)}Z:\n${execAggregate(facts)}` }],
         schema: "exec_assessment", priority: "normal", live,
@@ -655,9 +660,8 @@ export async function execAssessInfer(env: ClaudeEnv & GeminiEnv, src: ExecSourc
       geminiLogged = true;
       continue;
     }
-    // provider === "anthropic": only when someone put it on the route on purpose (Yusuf's existing $0.25 grant).
-    // After a Gemini row, Claude gets its own run id: the gateway counts every row of a run against the run's one
-    // Claude call. The step's spend (api.ts runSpend) sums the run and its ".claude" suffix.
+    // provider === "anthropic": Yusuf's existing $0.25 Claude share; the gateway's caps and the emergency stop apply.
+    claudeLogged = true;
     const a = await askClaude(env, { agent: EXEC_ASSESS_AGENT, runId: geminiLogged ? `${runId.slice(0, 113)}.claude` : runId, call: 1, taskType: "summary", complexity: "low", system: CLAUDE_SYSTEM, user: claudePrompt(facts), maxOutputTokens: EXEC_ASSESS_MAX_OUTPUT_TOKENS, live }, deps.fetcher, now);
     if (!a.ok) {
       if (a.state === "dry_run") return { status: 200, body: { state: "dry_run", reason: a.reason, facts } };

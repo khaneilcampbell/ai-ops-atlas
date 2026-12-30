@@ -610,7 +610,7 @@ agents:
     purpose: >-
       Keeps track of every Atlas agent and what to build next: keeps the Agent Registry sheet current and proposes at most one new agent a week for Khaneil to approve or reject. Since Phase 8 it also coordinates Khaneil's executive goals in Mission Control: it turns a goal into a plan of registered agents from fixed templates, checks the plan, and after Khaneil approves it creates the plan's Task Center tasks. It has no model of its own yet; it works through the automations it owns and Atlas's own rules.
     framework: Atlas owning agent (runs through its automations)
-    model: Claude Haiku through the intelligence gateway for his Ask Atlas reading ($0.25 a month, 40 runs a day); Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) for his executive assessment; each automation it owns keeps its own model and cap
+    model: Claude Haiku through the intelligence gateway for his Ask Atlas reading ($0.25 a month, 40 runs a day); Claude Haiku first for his executive assessment too (one call, at most $0.01, inside the same $0.25), with Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) as its only backup; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
     trigger: Its automations run twice a day (registry), daily 6:30am (Compass reports) and Mondays 8am ET
@@ -642,6 +642,8 @@ agents:
         event: "Finish what's missing (Khaneil, 2026-12-17): his executive brief now carries every step's own result in plan order and links the made files; when a live mission ends he saves one unverified lesson for the whole mission (corrections decided, send-backs, failures, sources relied on); and an accepted mission shows its goal against the costing forecast and the Stripe sales tagged with its code. No model call, no new permission"
       - at: 2026-12-30
         event: "Chief of Staff upgrade, YUSUF-001 step 2 (ATLAS-EXEC-002, Khaneil 2026-12-30: \"grant gemini free too\" and the step 2 brief): added his executive assessment, mission template EXEC-ASSESS-001, on the Oracle Cloud worker. Twelve read-only tools on the site (missions, cloud runtime, engineering incidents and the auto-repair switch, GitHub pull requests and CI, n8n executions, integration health, approvals, Compass goals, Academy, memory, emergency stop, model calls) compute the production gaps in code, each with evidence, impact, action, owner, approval and acceptance test; one Gemini free-tier call ranks them. Granted intelligence.gemini_free (counts and states only). Read-only, no paid model, no schedule, no Ready-made chip. Not run yet. His Ask Atlas reading also got room for its answer (it was cut off at 400 tokens on 2026-12-22)"
+      - at: 2026-12-30
+        event: "Khaneil, 10:06 AM ET: \"Implement claude as the default model for Yusuf\". His executive assessment now asks Claude Haiku first (his existing $0.25 a month share, about $0.002 a run, step cap $0.01) and Gemini's free tier only if Claude can't answer; no other paid provider. A saved Balanced setting no longer refuses the free-tier backup (ATLAS-022 was refused three times at 9:35 AM). Not run live yet"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -689,7 +691,7 @@ agents:
           - atlas-step-runner
           - atlas-task-writer
         limitations:
-          - Acts only through the automations it owns and his read-only executive assessment; he has no schedule or credentials of his own. He uses Claude Haiku inside his $0.25 a month for Ask Atlas and Gemini's free tier for the assessment
+          - Acts only through the automations it owns and his read-only executive assessment; he has no schedule or credentials of his own. He uses Claude Haiku inside his $0.25 a month for Ask Atlas and the assessment, with Gemini's free tier as the assessment's backup
           - New agents need Khaneil's approval
       goals:
         objective: Keep Atlas's agent workforce known, current and growing only with Khaneil's approval.

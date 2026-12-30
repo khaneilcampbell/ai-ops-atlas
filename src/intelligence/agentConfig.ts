@@ -156,10 +156,12 @@ export function resolveGeminiModel(agent: string, config: AgentAiConfig | null, 
   const saved = config && Object.keys(config).length ? validateAgentConfig(agent, config) : null;
   if (saved && !saved.ok) return { ok: false, reason: `The saved AI setting no longer fits Atlas's rules: ${saved.errors[0]}` };
   const cfg = saved?.ok ? saved.value : {};
+  // Only No AI and a paid Manual pick narrow a free-tier call. Balanced and Performance are "today's behavior"
+  // (docs/control-plane/README.md §3.1): they choose among the agent's paid providers for paid work and say
+  // nothing about work the code already routes to the free tier (GEMINI_PILOT, e.g. Yusuf's EXEC-ASSESS-001).
+  // Such a call keeps the slot's default free model; it never widens to a paid provider (ATLAS-022, Dec 30).
   switch (cfg.policy) {
     case "no_ai": return { ok: false, reason: "No AI is set for this agent: only model-free work runs." };
-    case "balanced":
-    case "performance": return { ok: false, reason: `${AI_POLICY_LABEL[cfg.policy]} uses paid providers, not the free tier.` };
     case "manual":
       if (cfg.manual?.provider !== "gemini") return { ok: false, reason: "The manual setting names a paid provider, not the free tier." };
       return { ok: true, provider: "gemini", model: cfg.manual.model, source: "saved" };

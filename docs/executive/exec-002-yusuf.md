@@ -162,7 +162,7 @@ grant, same model, same monthly share; the worst-case call goes from $0.0003 to 
 | Executive assessment job | None | `operations.executive_assessment` on the Oracle worker, 1 model call per attempt, 1 attempt | `src/missions/adapters.ts`, `templates.ts`, worker `JOBS` |
 | Read production records | `status.read` (in app) | 12 site tools, SELECT and GET only | `executiveAssessment.ts`, tested to contain no write statements |
 | Write anything, remediate, schedule | None | None | No such tool exists; `client.test.ts` allows his department only this work kind |
-| Paid model fallback | n/a | None | `EXEC_ROUTE = ["gemini_free"]`; test fails if a paid provider is added |
+| Paid model fallback | n/a | None. Claude Haiku is the default (Khaneil, Dec 30 10:06 AM ET); the only fallback is Gemini's free tier | `EXEC_ROUTE = ["anthropic", "gemini_free"]`; a test fails if another paid provider is added |
 | Change his own grants or limits | Not possible | Not possible | Grants and limits are code, changed only by a reviewed PR |
 
 ## 11. Read-only tool inventory
