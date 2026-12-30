@@ -1,0 +1,1 @@
+- 2026-12-30 · Missions › New mission now has an "Executive assessment" Ready-made chip, so you can start Yusuf's read-only assessment (Gemini free tier, $0) by hand (#PR)
