@@ -131,7 +131,7 @@ Every row maps to a gate that already exists in code; nothing here relies on ins
 
 | Phase | Depends on | Acceptance (measured) | Boundary | Rollback | Status |
 |---|---|---|---|---|---|
-| YUSUF-001 Executive intelligence | none | Assessment above; his Ask Atlas call completes; `operations.executive_assessment` runs on Oracle with one Gemini free call and stores the findings (section 13) | One grant (`intelligence.gemini_free`, counts only), no schedule, no chip, no writes | Revert the PR; the worker ignores unknown kinds | Steps 1 and 2 built on this branch (draft PR #866), not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
+| YUSUF-001 Executive intelligence | none | Assessment above; his Ask Atlas call completes; `operations.executive_assessment` runs on Oracle with one Gemini free call and stores the findings (section 13) | One grant (`intelligence.gemini_free`, counts only), no schedule, a Ready-made chip to start it by hand (#871), no writes | Revert the PR; the worker ignores unknown kinds | Steps 1 and 2 built on this branch (draft PR #866), not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
 | YUSUF-002 Tool integration | 001, PR #865 | Every tool Yusuf can call listed with purpose, scope, auth, limit and log, from code, in his profile | Read tools only | Revert | Not started |
 | YUSUF-003 Remediation | 002 | Detected gaps (G-9 style) become a ranked queue; each engineering one gets a draft PR with checks, never merged | Engineering switch stays Khaneil's | Switch off Engineering; revert | Not started |
 | YUSUF-004 Workforce leadership | 003 | Delegation uses Academy grades; reassignment recorded with reason; deliverables checked against acceptance | Existing approvals | Revert | Not started |
