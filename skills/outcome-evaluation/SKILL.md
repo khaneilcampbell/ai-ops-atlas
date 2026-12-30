@@ -2,7 +2,7 @@
 name: outcome-evaluation
 description: Compares what a commercial recommendation predicted with what actually happened, metric by metric, once verified actual results exist. Use when a mission completes, when an approved decision reaches its review date, or when actual sales arrive for a forecast.
 metadata:
-  atlas-version: "1.0.0"
+  atlas-version: "1.1.0"
   atlas-category: business
 ---
 
@@ -40,6 +40,11 @@ learn from it. Only verified actuals count.
 ## Failure handling
 With no verified actuals yet, return every check with a null actual and no lessons; the evaluation is
 pending, not failed.
+
+## Safety restrictions
+- Take actuals only from verified Atlas records; never estimate or invent an actual.
+- Lessons stay unverified until the owner or a different agent checks them.
+- No buyer personal data in checks or lessons.
 
 ## Evaluation
 `evals/cases.yaml`. Checked by `src/skills/quality.ts` (`outcome-evaluation`).

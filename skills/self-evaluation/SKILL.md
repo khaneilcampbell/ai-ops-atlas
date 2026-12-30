@@ -2,7 +2,7 @@
 name: self-evaluation
 description: Scores the agent's own output against the skill's quality rules, names weaknesses and proposes one improvement for review. Use at the end of every skill run, before the deliverable is submitted.
 metadata:
-  atlas-version: "1.0.0"
+  atlas-version: "1.1.0"
   atlas-category: foundational
 ---
 
@@ -36,6 +36,11 @@ signal, never evidence of proficiency.
 
 ## Failure handling
 If the quality requirements are unknown, score nothing and say so.
+
+## Safety restrictions
+- Never change your own proficiency, permissions, skills or restrictions.
+- A self-score is a signal, never evidence; proposals go to review.
+- Never hide a weakness the checks missed.
 
 ## Evaluation
 `evals/cases.yaml`. Checked by `src/skills/quality.ts` (`self-evaluation`).
