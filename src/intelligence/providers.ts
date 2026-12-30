@@ -244,7 +244,8 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   },
   // ATLAS-EXEC-002 (Khaneil, 2026-12-30: "grant gemini free too"): Yusuf's executive assessment tries Gemini's
   // free tier first with Atlas-computed counts and states only (server/runtime/executiveAssessment.ts
-  // execAggregate); if Gemini refuses, is out of quota or fails, the same job falls back to Claude Haiku.
+  // execAggregate). Gemini free tier only: if Gemini refuses, is out of quota or fails, the step fails and says why;
+  // it never falls back to a paid model (EXEC_ROUTE).
   "agent-operations-lead": {
     slots: ["light"], maxClass: "aggregate", requestsPerDay: 4, maxContextTokens: 8_000,
     missionTypes: ["operations_review"],

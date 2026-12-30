@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { Agent } from "../catalog/types";
-import { EXEC_ASSESS_TEMPLATE, EXEC_TOOL_LABELS, yusufProfile, YUSUF_ID } from "../executive/yusufProfile";
+import { EXEC_ASSESS_TEMPLATE, EXEC_TOOL_LABELS, OVERVIEW_WINDOW, yusufProfile, YUSUF_ID } from "../executive/yusufProfile";
 import { useMissions } from "../missions/client";
 import { identityFor } from "../registry/identity";
 import { useAtlas } from "../state";
@@ -62,7 +62,7 @@ function YusufConsole() {
                 <div className="muted small">{safe.why}</div>
               </Row>
               <Row label="Runs">
-                {p.runs} on record · ${p.spentUsd.toFixed(2)} this month
+                {p.runs} {OVERVIEW_WINDOW} · ${p.spentUsd.toFixed(2)} this month
               </Row>
               <Row label="Start">Missions › New mission, template {EXEC_ASSESS_TEMPLATE}. No schedule.</Row>
             </tbody>
@@ -124,7 +124,7 @@ function YusufConsole() {
                       {f.id && <div className="muted small">{f.id}</div>}
                     </td>
                     <td className="wide-only">{ownerName(f.owner, catalog.agents)}</td>
-                    <td>{f.needsKhaneil ? "You" : "None"}</td>
+                    <td>{f.needsKhaneil === null ? <span className="muted">Not documented</span> : f.needsKhaneil ? "You" : "None"}</td>
                   </tr>
                 ))}
               </tbody>

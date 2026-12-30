@@ -13,7 +13,7 @@
 //   POST infer      {worker_id, job_id, live}  for engineering.repo_health: the site reads GitHub and asks
 //                   Claude once (repoHealth.ts); the worker gets the checked facts and assessment back
 //   POST infer      {worker_id, job_id, live}  for operations.executive_assessment: the site reads Atlas's records,
-//                   computes the gaps and asks Claude Haiku once to rank them (executiveAssessment.ts, ATLAS-EXEC-002)
+//                   computes the gaps and asks Gemini's free tier once to rank them, no paid fallback (executiveAssessment.ts, ATLAS-EXEC-002)
 //
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.

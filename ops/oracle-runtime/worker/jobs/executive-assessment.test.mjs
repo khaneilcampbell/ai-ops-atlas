@@ -23,7 +23,7 @@ const answered = {
   assessment: {
     summary: "Twelve steps are stranded on a cancelled mission.",
     findings: [
-      { id: "G-orphan-steps", rank: 1, severity: "medium", problem: "ATLAS-007 still has open steps", evidence, impact: "Pending work is overstated.", action: "Fix the reject path", owner: "agent-operations-lead", approval: "khaneil", acceptance: "No closed mission has an open step.", dependsOn: [], rankedBy: "model" },
+      { id: "G-orphan-steps", rank: 1, severity: "medium", problem: "ATLAS-007 still has open steps", evidence, impact: "Pending work is overstated.", action: "Fix the reject path", owner: "agent-operations-lead", approval: "khaneil", acceptance: "No closed mission has an open step.", dependsOn: [], rankedBy: "model", advice: "Close the\nsteps first" },
       { id: "G-goals-unowned", rank: 2, severity: "low", problem: "Active goals with no owning agent", evidence: [], impact: "i", action: "a", owner: "agent-operations-lead", approval: "khaneil", acceptance: "c", dependsOn: [], rankedBy: "code" },
     ],
     decisions: [{ text: "Fix the reject path", gap: "G-orphan-steps" }],
@@ -37,6 +37,8 @@ describe("executive-assessment job (EXEC-ASSESS-001)", () => {
   it("writes finding lines in the shape Yusuf's profile reads (src/executive/yusufProfile.test.ts)", () => {
     expect(findingLine({ id: "G-approved-idle", severity: "high", approval: "khaneil", problem: "Approved missions never started", owner: "khaneil" })).toBe("G-approved-idle · high · needs Khaneil: Approved missions never started (owner khaneil)");
     expect(findingLine({ id: "G-goals-unowned", severity: "low", approval: "none", problem: "Active goals with no owner agent", owner: "agent-operations-lead" })).toBe("G-goals-unowned · low · no approval: Active goals with no owner agent (owner agent-operations-lead)");
+    // A line break in the text would stop the profile parsing the line.
+    expect(findingLine({ id: "G-a", severity: "low", approval: "none", problem: "Two\n lines  here", owner: "x" })).toBe("G-a · low · no approval: Two lines here (owner x)");
   });
 
   it("is the worker's job for operations.executive_assessment", () => {
@@ -49,7 +51,7 @@ describe("executive-assessment job (EXEC-ASSESS-001)", () => {
     expect(r.summary).toBe("Executive assessment: 2 finding(s) (0 high), 1 ranked by gemini-3.5-flash-lite, $0.0000, on cloud worker atlas-cloud-runtime-01.");
     expect(r.findings).toEqual(["G-orphan-steps · medium · needs Khaneil: ATLAS-007 still has open steps (owner agent-operations-lead)", "G-goals-unowned · low · needs Khaneil: Active goals with no owning agent (owner agent-operations-lead)"]);
     expect(r.markdown).toContain("by 1 of 2 read-only tools. Run on cloud worker atlas-cloud-runtime-01, execution oci-x, never on Khaneil's computers. Nothing was changed.");
-    for (const line of ["### 1. G-orphan-steps · Medium", "- Evidence: F-orphans (Open steps on closed missions: ATLAS-007 (CANCELLED) 12)", "- Impact: Pending work is overstated.", "- Recommended action: Fix the reject path", "- Owner: agent-operations-lead", "- Approval: Khaneil approves", "- Done when: No closed mission has an open step.", "- Ranked by: Atlas (not ranked by the model)"]) expect(r.markdown).toContain(line);
+    for (const line of ["### 1. G-orphan-steps · Medium", "- Evidence: F-orphans (Open steps on closed missions: ATLAS-007 (CANCELLED) 12)", "- Impact: Pending work is overstated.", "- Recommended action: Fix the reject path", "- Yusuf's note (model wording, not a fact): Close the steps first", "- Owner: agent-operations-lead", "- Approval: Khaneil approves", "- Done when: No closed mission has an open step.", "- Ranked by: Atlas (not ranked by the model)"]) expect(r.markdown).toContain(line);
     expect(r.markdown).toContain("- github_ci (GitHub): not_connected, not connected, 0 ms");
     expect(r.markdown).toContain("1 ranked item(s) named a gap Atlas didn't compute");
   });

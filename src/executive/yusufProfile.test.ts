@@ -14,8 +14,8 @@ function task(over: Partial<MissionTaskView> = {}): MissionTaskView {
     startedAt: "2026-12-30T10:00:00Z", finishedAt: "2026-12-30T10:01:00Z", ...over,
   } as MissionTaskView;
 }
-function mission(code: string, tasks: MissionTaskView[]): MissionView {
-  return { id: code, code, title: code, updatedAt: "2026-12-30T10:01:00Z", tasks } as unknown as MissionView;
+function mission(code: string, tasks: MissionTaskView[], mode = "live"): MissionView {
+  return { id: code, code, title: code, mode, updatedAt: "2026-12-30T10:01:00Z", tasks } as unknown as MissionView;
 }
 const ready = (missions: MissionView[], emergencyStop: string | null = null): MissionsState => ({ state: "ready", value: { missions, live: true, orchestrator: true, emergencyStop } });
 
@@ -35,7 +35,7 @@ describe("Yusuf's profile (layout A)", () => {
   it("reads the worker's finding lines back, and keeps an unexpected line as text", () => {
     expect(parseExecFinding(LINES[0])).toEqual({ id: "G-approved-idle", severity: "high", needsKhaneil: true, problem: "Approved missions never started", owner: "khaneil" });
     expect(parseExecFinding(LINES[1])).toMatchObject({ severity: "low", needsKhaneil: false, owner: "agent-operations-lead" });
-    expect(parseExecFinding("G-x: older line")).toEqual({ id: "", severity: null, needsKhaneil: false, problem: "G-x: older line", owner: null });
+    expect(parseExecFinding("G-x: older line")).toEqual({ id: "", severity: null, needsKhaneil: null, problem: "G-x: older line", owner: null });
   });
 
   it("says plainly when he has never run, and never shows findings it doesn't have", () => {
@@ -78,5 +78,22 @@ describe("Yusuf's profile (layout A)", () => {
   it("counts only this month's spend", () => {
     const p = yusufProfile(ready([mission("ATLAS-024", [task({ costUsd: 0.5, finishedAt: "2026-11-30T10:00:00Z" })]), mission("ATLAS-025", [task({ id: "t2", costUsd: 0 })])]), NOW);
     expect(p.spentUsd).toBe(0);
+  });
+
+  // Review of PR #866: a dry run has no live findings, so it never reads as a clean assessment.
+  it("leaves dry runs out", () => {
+    const p = yusufProfile(ready([mission("ATLAS-030", [task()], "dry_run")]), NOW);
+    expect(p.latest).toBeNull();
+    expect(p.runs).toBe(0);
+    expect(p.answers[1].big).toBe("Nothing yet");
+  });
+
+  it("shows a blocked step with its reason instead of the older result", () => {
+    const p = yusufProfile(ready([
+      mission("ATLAS-031", [task({ id: "t2", state: "blocked", blockedReason: "Free AI only is on", startedAt: null, finishedAt: null } as never)]),
+      mission("ATLAS-030", [task({ findings: [LINES[1]], finishedAt: "2026-12-29T10:00:00Z" })]),
+    ].map((m, i) => ({ ...m, updatedAt: i === 0 ? "2026-12-30T11:00:00Z" : "2026-12-29T10:00:00Z" }))), NOW);
+    expect(p.answers[0]).toMatchObject({ big: "Blocked", tone: "warn" });
+    expect(p.answers[0].why).toContain("Free AI only is on");
   });
 });

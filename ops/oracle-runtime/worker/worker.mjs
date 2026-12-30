@@ -57,7 +57,7 @@ export const JOBS = {
   },
   // ENG-REPO-001: Samuel's repository health report. The site reads GitHub and makes the one Claude call.
   "engineering.repo_health": repoHealth,
-  // ATLAS-EXEC-002: Yusuf's executive assessment. The site reads Atlas's records and makes the one Claude Haiku call.
+  // ATLAS-EXEC-002: Yusuf's executive assessment. The site reads Atlas's records and makes the one Gemini free-tier call.
   "operations.executive_assessment": executiveAssessment,
 };
 

@@ -1,0 +1,1 @@
+- 2026-12-30 · Yusuf's assessment is stricter about what it claims: a dry run or a partial read never looks like a clean bill of health, the severity and wording of each finding are Atlas's own (Gemini only orders them, and its notes are shown apart), a blocked step shows why, and "Free AI only" no longer blocks his free assessment (#PR)

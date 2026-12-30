@@ -406,7 +406,7 @@ export const EXEC_TOOLS: readonly ExecTool[] = [
       if (s) {
         gap({
           id: "G-reservations", severity: "low", title: "Model calls stuck as reserved", detail: `${s} call(s) never closed; they hold daily allowance.`, facts: ["F-reservations"], count: s,
-          impact: "Stuck reservations count against agents' daily limits and spend estimates.", action: "Close reservations older than 30 minutes as failed (the control-plane fix in review).",
+          impact: "Stuck reservations count against agents' daily limits and spend estimates.", action: "Close reservations older than 30 minutes as failed.",
           owner: "atlas-health-monitor", approval: "khaneil", acceptance: "No reservation older than 30 minutes.",
         });
       }
@@ -458,6 +458,19 @@ export async function collectExecFacts(src: ExecSources, now = Date.now()): Prom
   );
   const order = (id: string) => EXEC_TOOLS.findIndex((t) => t.name === id);
   tools.sort((a, b) => order(a.name) - order(b.name));
+  // A source Atlas couldn't read is a gap of its own, so a partial read never looks like a clean bill of health.
+  const unread = tools.filter((t) => t.state !== "read");
+  if (unread.length && unread.length < tools.length) {
+    facts.push({ id: "F-unread", label: "Sources not read", value: unread.map((t) => `${t.name} (${t.state === "not_connected" ? "not connected" : "unavailable"})`).join(", ") });
+    const g: Gap = {
+      id: "G-sources-unread", severity: "medium", title: `${unread.length} of ${EXEC_TOOLS.length} sources couldn't be read`,
+      detail: "Gaps in those sources are unknown, not absent.", facts: ["F-unread"], count: unread.length, dependsOn: [],
+      impact: "The assessment is partial: anything those sources would show is missing from it.",
+      action: "Connect or repair each source named, then run the assessment again.",
+      owner: "atlas-health-monitor", approval: "none", acceptance: `All ${EXEC_TOOLS.length} sources read in one run.`,
+    };
+    gaps.push(g);
+  }
   const factOrder = tools.flatMap((t) => t.facts);
   facts.sort((a, b) => factOrder.indexOf(a.id) - factOrder.indexOf(b.id));
   // Severity first, then tool order, then the order each tool raised them: the same records give the same list.
@@ -527,10 +540,11 @@ export interface Finding {
   dependsOn: string[];
   /** "model" when the reasoning call ranked it; "code" when Atlas listed it after the ranked ones. */
   rankedBy: "model" | "code";
+  /** The model's own wording for this gap, shown apart from Atlas's facts; never replaces them. Null when none. */
+  advice: string | null;
 }
 export interface ExecAssessment { summary: string; findings: Finding[]; decisions: { text: string; gap: string }[]; unknowns: string[]; dropped: number; duplicates: number }
 
-const SEVERITIES = ["low", "medium", "high"] as const;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /**
@@ -558,12 +572,15 @@ export function validateExecAssessment(answer: unknown, f: ExecFacts): { ok: tru
   const toFinding = (g: Gap, rankedBy: Finding["rankedBy"], p?: Row): Finding => ({
     id: g.id,
     rank: findings.length + 1,
-    severity: p && (SEVERITIES as readonly string[]).includes(String(p.severity)) ? (p.severity as Finding["severity"]) : g.severity,
-    problem: (p && text(p.text, 300)) || `${g.title}. ${g.detail}`,
+    // The model sees only counts and states, so it may order the gaps and suggest wording, nothing more: severity,
+    // problem, impact, action, owner, approval and acceptance are Atlas's own, computed from the records.
+    severity: g.severity,
+    problem: `${g.title}. ${g.detail}`,
     evidence: g.facts.map((id) => factById.get(id)).filter((x): x is Fact => !!x),
-    impact: (p && text(p.impact, 300)) || g.impact,
-    action: (p && text(p.next_action, 300)) || g.action,
-    owner: p && OWNERS.includes(text(p.owner, 60)) ? text(p.owner, 60) : g.owner,
+    impact: g.impact,
+    action: g.action,
+    owner: g.owner,
+    advice: (p && [text(p.text, 300), text(p.next_action, 300)].filter(Boolean).join(" · ")) || null,
     approval: g.approval,
     acceptance: g.acceptance,
     dependsOn: g.dependsOn,
