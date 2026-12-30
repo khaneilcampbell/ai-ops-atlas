@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
-import { acceptMission, advance, createMission, missionDeliverables, missionEvents, missionHandoffs, missionReceiptOf, missionView, receiveMessage, startMission, type Deps } from "./engine";
+import { acceptMission, advance, createMission, missionDeliverables, missionEvents, missionHandoffs, missionReceiptOf, missionView, missionViews, receiveMessage, startMission, type Deps } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { DEFAULT_SETTINGS } from "../../src/intelligenceCore/autonomy";
 import { missionBody, newConversation, respond, type Context } from "../../src/intelligenceCore/conversation";
@@ -270,5 +270,25 @@ describe("Mission Control vertical slice", () => {
     await finish(m, d, sent, (e) => ({ evidence_refs: [{ kind: "n8n_execution", ref: `12${e.attempt}0` }] }));
     const r = checkResult(await detail(m.id));
     expect(r.status).not.toBe("validated");
+  });
+});
+
+describe("Mission Control overview reads (Hyperdrive allowance, Khaneil 2026-12-30)", () => {
+  it("reads many missions in a fixed number of queries, with the same result as one at a time", async () => {
+    const { m } = await sendFromConversation();
+    const { d } = deps();
+    const conv = respond(newConversation("research", NOW), "Research the market for a habit tracker for students, under $1.00", "research", ctx);
+    const other = await createMission(d, missionBody(conv.draft!, conv.draft!.check.engineAutonomy, { noGoalReason: "it is a second test mission." }), OWNER);
+    const ids = [other.id, m.id];
+    const one = [await missionView(db, other.id), await missionView(db, m.id)];
+    let n = 0;
+    const counting: Db = { ...db, query: (text, params) => (n++, db.query(text, params)) };
+    const many = await missionViews(counting, ids);
+    expect(many).toEqual(one);
+    expect(n).toBeLessThanOrEqual(8);
+    n = 0;
+    await missionViews(counting, [...ids, ...ids, ...ids]);
+    expect(n, "the count must not grow with the number of missions").toBeLessThanOrEqual(8);
+    expect(await missionViews(counting, [])).toEqual([]);
   });
 });

@@ -3224,33 +3224,44 @@ export async function startDueMissions(d: Deps): Promise<{ checked: number; star
  * (atlas.commerce_payments.mission_code, net of refunds) since it was accepted. Null before 0018 is applied.
  */
 export async function missionResults(db: Db, m: MissionRow, nowMs = Date.now()): Promise<MissionResults | null> {
-  if (m.mode !== "live" || !["REVIEW", "COMPLETED"].includes(m.state)) return null;
+  return (await missionResultsMany(db, [m], nowMs)).get(m.id) ?? null;
+}
+
+/** Results for every live mission in review or done, in three queries however many there are. */
+async function missionResultsMany(db: Db, rows: readonly MissionRow[], nowMs = Date.now()): Promise<Map<string, MissionResults>> {
+  const out = new Map<string, MissionResults>();
+  const due = rows.filter((m) => m.mode === "live" && ["REVIEW", "COMPLETED"].includes(m.state));
+  if (!due.length) return out;
   const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.commerce_payments')::text AS t");
-  if (!t?.t) return null;
-  const goal = parseGoal([m.objective, m.desired_outcome ?? "", typeof m.plan === "string" ? m.plan : JSON.stringify(m.plan ?? "")]);
-  const latest = async (work: string) =>
-    (await db.query<{ summary: string | null }>(
-      `SELECT d.summary FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
-        WHERE d.mission_id = $1 AND t.work = $2 AND t.state = 'completed' AND NOT d.dry_run ORDER BY d.created_at DESC LIMIT 1`,
-      [m.id, work],
-    ))[0]?.summary ?? "";
-  const forecast = parseForecast(await latest("business.profitability"), await latest("commercial.strategy"));
-  const since = m.state === "COMPLETED" && m.completed_at ? String(ts(m.completed_at)).slice(0, 10) : null;
-  // Sales tagged with the mission's code count first. Nothing tags a Stripe checkout with a mission yet, so until
-  // one is tagged, every live Stripe sale since acceptance counts, and the summary says so.
-  const sales = (tagged: boolean) =>
-    db.query<{ customers: number; net: number; first: string | null; n: number }>(
-      `SELECT count(*)::int AS n, count(*) FILTER (WHERE refund_cents < gross_cents)::int AS customers,
-              coalesce(sum(gross_cents - refund_cents), 0)::int AS net, to_char(min(paid_on), 'YYYY-MM-DD') AS first
-         FROM atlas.commerce_payments WHERE livemode AND ($1::text IS NULL OR mission_code = $1) AND ($2::date IS NULL OR paid_on >= $2::date)`,
-      [tagged ? m.code : null, since],
-    );
-  const [anyTagged] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.commerce_payments WHERE mission_code = $1", [m.code]);
-  const tagged = Number(anyTagged?.n ?? 0) > 0;
-  const [a] = await sales(tagged);
-  const day = since ? Math.max(0, Math.floor((nowMs - Date.parse(`${since}T00:00:00Z`)) / 86_400_000)) : null;
-  const r = judgeResults(goal, forecast, { customers: Number(a?.customers ?? 0), netUsd: Number(a?.net ?? 0) / 100, firstPaidOn: a?.first ?? null }, day);
-  return tagged ? r : { ...r, summary: `${r.summary} Counts every live Stripe sale${since ? " since acceptance" : ""}: none is tagged with ${m.code} yet.` };
+  if (!t?.t) return out;
+  const latest = await db.query<{ mission_id: string; work: string; summary: string | null }>(
+    `SELECT DISTINCT ON (d.mission_id, t.work) d.mission_id, t.work, d.summary FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
+      WHERE d.mission_id = ANY($1::uuid[]) AND t.work IN ('business.profitability', 'commercial.strategy') AND t.state = 'completed' AND NOT d.dry_run
+      ORDER BY d.mission_id, t.work, d.created_at DESC`,
+    [due.map((m) => m.id)],
+  );
+  const summaryOf = (id: string, work: string) => latest.find((r) => r.mission_id === id && r.work === work)?.summary ?? "";
+  const payments = await db.query<{ mission_code: string | null; livemode: boolean; gross_cents: number; refund_cents: number; paid_on: string | null }>(
+    `SELECT mission_code, livemode, gross_cents, refund_cents, to_char(paid_on, 'YYYY-MM-DD') AS paid_on
+       FROM atlas.commerce_payments WHERE livemode OR mission_code = ANY($1::text[])`,
+    [due.map((m) => m.code)],
+  );
+  for (const m of due) {
+    const goal = parseGoal([m.objective, m.desired_outcome ?? "", typeof m.plan === "string" ? m.plan : JSON.stringify(m.plan ?? "")]);
+    const forecast = parseForecast(summaryOf(m.id, "business.profitability"), summaryOf(m.id, "commercial.strategy"));
+    const since = m.state === "COMPLETED" && m.completed_at ? String(ts(m.completed_at)).slice(0, 10) : null;
+    // Sales tagged with the mission's code count first. Nothing tags a Stripe checkout with a mission yet, so until
+    // one is tagged, every live Stripe sale since acceptance counts, and the summary says so.
+    const tagged = payments.some((p) => p.mission_code === m.code);
+    const sales = payments.filter((p) => p.livemode && (!tagged || p.mission_code === m.code) && (since === null || (p.paid_on !== null && p.paid_on >= since)));
+    const customers = sales.filter((p) => Number(p.refund_cents) < Number(p.gross_cents)).length;
+    const net = sales.reduce((n, p) => n + Number(p.gross_cents) - Number(p.refund_cents), 0);
+    const first = sales.map((p) => p.paid_on).filter((d): d is string => !!d).sort()[0] ?? null;
+    const day = since ? Math.max(0, Math.floor((nowMs - Date.parse(`${since}T00:00:00Z`)) / 86_400_000)) : null;
+    const r = judgeResults(goal, forecast, { customers, netUsd: net / 100, firstPaidOn: first }, day);
+    out.set(m.id, tagged ? r : { ...r, summary: `${r.summary} Counts every live Stripe sale${since ? " since acceptance" : ""}: none is tagged with ${m.code} yet.` });
+  }
+  return out;
 }
 
 export async function missionView(
@@ -3279,6 +3290,20 @@ export async function missionView(
       ORDER BY from_task_id, created_at DESC, message_id DESC`,
     [id],
   );
+  return buildMissionView(m, tasks, { goalCode, deliverables, reports, freeAiOnly: await freeAiOnly(db, id), results: await missionResults(db, m) }, names);
+}
+
+interface ViewParts {
+  goalCode: string | null;
+  deliverables: { task_id: string; deliverable_key: string }[];
+  reports: { from_task_id: string; findings: unknown }[];
+  freeAiOnly: boolean;
+  results: MissionResults | null;
+}
+
+/** One mission's view from rows already read: shared by the single read and the batched overview. */
+function buildMissionView(m: MissionRow, tasks: TaskRow[], f: ViewParts, names: Map<string, string>): MissionView {
+  const { goalCode, deliverables, reports } = f;
   const reportOf = new Map(reports.map((r) => [r.from_task_id, json<unknown[]>(r.findings, []).filter((f): f is string => typeof f === "string").slice(0, 20).map((f) => f.slice(0, 600))]));
   const views: MissionTaskView[] = tasks.map((t) => ({
     id: t.id,
@@ -3332,13 +3357,13 @@ export async function missionView(
     spentUsd: m.spent_usd,
     deadline: ts(m.deadline),
     constraints: json<string[]>(m.constraints, []),
-    freeAiOnly: await freeAiOnly(db, id),
+    freeAiOnly: f.freeAiOnly,
     partial: m.partial,
     plan: json<MissionPlan | null>(m.plan, null),
     planProblems: json<string[]>(m.plan_problems, []),
     approvalId: m.approval_id,
     goalId: m.goal_id ?? null,
-    results: await missionResults(db, m),
+    results: f.results,
     goalCode,
     tasks: views,
     progress: {
@@ -3357,6 +3382,62 @@ export async function missionView(
     updatedAt: ts(m.updated_at)!,
     completedAt: ts(m.completed_at),
   };
+}
+
+/**
+ * The views of many missions in a fixed number of queries (about 8, however many missions), not about 12
+ * per mission. Mission Control's overview refreshes every minute in every open window, so the per-mission
+ * reads used up most of the site's daily database allowance (Khaneil, 2026-12-30). Same result as
+ * calling missionView for each id, in the same order; tested against it.
+ */
+export async function missionViews(db: Db, ids: readonly string[], names: Map<string, string> = new Map()): Promise<MissionView[]> {
+  if (!ids.length) return [];
+  const list = [...ids];
+  const rows = await db.query<MissionRow>(`SELECT ${MISSION_COLS} FROM atlas.missions WHERE id = ANY($1::uuid[])`, [list]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const tasks = await db.query<TaskRow>(
+    `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id = ANY($1::uuid[]) ORDER BY t.mission_id, t.created_at, t.plan_key`,
+    [list],
+  );
+  const goalIds = [...new Set(rows.map((r) => r.goal_id).filter((g): g is string => !!g))];
+  const goals = goalIds.length ? await db.query<{ id: string; code: string }>("SELECT id, code FROM atlas.goals WHERE id = ANY($1::uuid[])", [goalIds]) : [];
+  const deliverables = await db.query<{ mission_id: string; task_id: string; deliverable_key: string }>(
+    "SELECT DISTINCT mission_id, task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id = ANY($1::uuid[])",
+    [list],
+  );
+  const reports = await db.query<{ mission_id: string; from_task_id: string; findings: unknown }>(
+    `SELECT DISTINCT ON (from_task_id) mission_id, from_task_id, findings FROM atlas.department_handoffs
+      WHERE mission_id = ANY($1::uuid[]) AND from_task_id IS NOT NULL AND message_type = 'completion_report' AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      ORDER BY from_task_id, created_at DESC, message_id DESC`,
+    [list],
+  );
+  const free = await db.query<{ mission_id: string; detail: string | null }>(
+    "SELECT DISTINCT ON (mission_id) mission_id, detail FROM atlas.mission_events WHERE mission_id = ANY($1::uuid[]) AND kind = $2 ORDER BY mission_id, id DESC",
+    [list, FREE_AI_ONLY_EVENT],
+  );
+  const freeOf = new Map(free.map((r) => [r.mission_id, r.detail === "on"]));
+  const results = await missionResultsMany(db, rows);
+  const goalOf = new Map(goals.map((g) => [g.id, g.code]));
+  const group = <T extends { mission_id: string }>(xs: T[]) => {
+    const out = new Map<string, T[]>();
+    for (const x of xs) out.set(x.mission_id, [...(out.get(x.mission_id) ?? []), x]);
+    return out;
+  };
+  const tasksBy = group(tasks);
+  const delBy = group(deliverables);
+  const repBy = group(reports);
+  return list
+    .map((id) => byId.get(id))
+    .filter((m): m is MissionRow => !!m)
+    .map((m) =>
+      buildMissionView(m, tasksBy.get(m.id) ?? [], {
+        goalCode: m.goal_id ? (goalOf.get(m.goal_id) ?? null) : null,
+        deliverables: delBy.get(m.id) ?? [],
+        reports: repBy.get(m.id) ?? [],
+        freeAiOnly: freeOf.get(m.id) ?? false,
+        results: results.get(m.id) ?? null,
+      }, names),
+    );
 }
 
 export async function missionEvents(
@@ -3555,8 +3636,7 @@ export async function overview(
   const ids = await d.db.query<{ id: string }>(
     "SELECT id FROM atlas.missions ORDER BY created_at DESC LIMIT 20",
   );
-  const missions: MissionView[] = [];
-  for (const { id } of ids) missions.push(await missionView(d.db, id, names));
+  const missions = await missionViews(d.db, ids.map((r) => r.id), names);
   const emergencyStop = await d
     .stop()
     .catch(() => "The emergency stop state can't be read, so nothing runs.");
