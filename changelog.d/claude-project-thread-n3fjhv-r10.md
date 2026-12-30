@@ -1,0 +1,1 @@
+- 2026-12-30 · Updated two Linux-only Rust parts (zbus, zvariant) to fix two security advisories published Dec 29 that were blocking every merge. Nothing changes on the Mac (#PR)

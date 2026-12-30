@@ -307,6 +307,16 @@ const READ_TOOLS = [
   "decision.record",
   "handoff.report",
 ];
+/**
+ * A job title the objective names as the person's goal ("as an AI Applied Engineer", "become a data
+ * analyst"). It means career work, never engineering work: planner.ts tests every other work kind on the
+ * text with these phrases taken out.
+ */
+export const ROLE_PHRASE = /\b(?:as|become|becoming|be|into)\s+an?\s+(?:[a-z][\w+.-]*\s+){0,3}(?:engineer|developer|analyst|scientist|architect|manager|designer|consultant|specialist)s?\b/i;
+
+/** The text with job-title goals removed, for testing work kinds other than career research. */
+export const withoutRolePhrases = (text: string): string => text.replace(new RegExp(ROLE_PHRASE.source, "gi"), " ");
+
 const RESEARCH_TOOLS = [
   "memory.retrieve",
   "memory.write_working",
@@ -725,7 +735,9 @@ export const WORK_KINDS: readonly WorkKind[] = [
     level: 2,
     tools: RESEARCH_TOOLS,
     evidence: true,
-    signals: /\b(career|jobs?|r[eé]sum[eé]|interviews?|job search|employers?)\b/i,
+    // ROLE_PHRASE ("competitive as an AI Applied Engineer") counts too: ATLAS-017 asked for a career plan and
+    // was planned as AI Engineering work because "AI" and "Engineer" matched the engineering words.
+    signals: new RegExp(String.raw`\b(career|jobs?|r[eé]sum[eé]|interviews?|job search|employers?|hired|upskill\w*|skills? gaps?)\b|` + ROLE_PHRASE.source, "i"),
   },
   // Nina's website work (docs/nina/delegation.md). Template-only (WEB-001): no signals, so Yusuf never
   // adds it to a plan he composes. A change is a draft pull request on the website repo; merging and

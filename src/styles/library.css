@@ -568,6 +568,7 @@
 .kr-chip { font-size: var(--text-xs); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--gold-soft); color: var(--gold-deep); }
 .kr-chip.quiet { background: transparent; border: 1px solid var(--lib-line); color: var(--ink-3); }
 .kr-chip.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.kr-chip.open { background: color-mix(in srgb, var(--ok, #4f7a55) 14%, transparent); color: var(--ok, #4f7a55); }
 .kr-card blockquote { margin: var(--space-4) 0 0; font-size: var(--text-xl); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .kr-agents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; border: 0; }
 .kr-agents legend { font-size: var(--text-xs); color: var(--ink-3); margin-bottom: var(--space-2); padding: 0; }
@@ -593,6 +594,17 @@
 .kr-drop b { color: var(--forest-800); font-size: var(--text-xl); }
 .kr-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .kr-drop:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.kr-drop.over { background: var(--gold-soft); }
+/* Add knowledge (ATLAS-FEED-001): paste box, formats line, link picker, left-out lines. */
+.kr-paste { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.kr-paste textarea { font: inherit; font-size: var(--text-xl); min-height: 72px; resize: vertical; padding: var(--space-3) var(--space-5); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); }
+.kr-paste button { align-self: flex-start; min-height: 40px; }
+.kr-paste textarea:focus-visible, .kr-link select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.kr-fmt { margin: var(--space-3) 0 0; font-size: var(--text-xs); color: var(--ink-3); }
+.kr-link { margin-top: var(--space-5); }
+.kr-link select { font: inherit; font-size: var(--text-xl); min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); }
+.kr-pass.out { color: var(--ink-3); font-size: var(--text-sm); margin-bottom: 0; }
+.kr-chip.bad { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); margin-right: var(--space-2); }
 .kr-sum { margin: var(--space-5) 0 0; font-size: var(--text-md); color: var(--ink-2); }
 .kr-optin { display: flex; gap: var(--space-3); align-items: center; margin-top: var(--space-4); font-size: var(--text-sm); color: var(--ink-2); }
 .kr-convs { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }

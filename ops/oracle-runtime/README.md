@@ -10,7 +10,7 @@ and reports back over outbound HTTPS. Design and audit: project file
 | `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), one Always Free VM (small AMD Micro by default, or Ampere A1), access policy, $1 budget alert |
 | `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
 | `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs (640 MB and 0.9 on Micro) |
-| `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
+| `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network and its build (`atlas-runtime-worker/1+<commit>.<built UTC>`, `+unknown` if it can't prove one); claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
 
 ## How work reaches it
 The mission engine routes work kinds in `src/missions/adapters.ts` `RUNTIME_ADAPTERS` to `atlas.runtime_jobs`
@@ -64,11 +64,49 @@ needs the shape or zone to differ from the running VM's. If Oracle says "Out of 
 4. Within about 15 minutes the worker heartbeat shows 12 GB of memory. Jobs in flight on the old VM finish or expire
    and are retried; nothing is lost.
 
+## Rebuild from GitHub
+`.github/workflows/oracle-rebuild.yml` does "Edit stack, `rebuild` +1, Apply" without the Console. It runs only when
+started by hand on main (Actions tab, or Claude when Khaneil says "rebuild"). It plans first and refuses the plan unless
+it only replaces the worker VM (new one first), its `terraform_data.shape` marker and the VM's own policy
+(`rebuild/check-plan.mjs`); a refused plan is not applied and `rebuild` is put back.
+
+One-time setup (Khaneil, in the Oracle Console; the private key never leaves the Console download and GitHub):
+1. Identity domain **Default** > Groups: create `atlas-rebuild`.
+2. Identity > Policies, root compartment: policy `atlas-rebuild` with
+   ```
+   Allow group atlas-rebuild to manage orm-stacks in tenancy where target.stack.id = '<stack OCID>'
+   Allow group atlas-rebuild to use orm-stacks in tenancy
+   Allow group atlas-rebuild to read orm-jobs in tenancy
+   Allow group atlas-rebuild to manage orm-jobs in tenancy where any {target.job.operation = 'PLAN', target.job.operation = 'APPLY'}
+   Allow group atlas-rebuild to manage all-resources in compartment atlas
+   Allow group atlas-rebuild to inspect compartments in tenancy
+   Allow group atlas-rebuild to read instance-images in tenancy
+   Allow group atlas-rebuild to inspect instance-family in tenancy
+   Allow group atlas-rebuild to read usage-budgets in tenancy
+   Allow group atlas-rebuild to read objectstorage-namespaces in tenancy
+   ```
+   The first GitHub rebuild (Dec 28, run 52285302282) worked with an unfiltered `manage orm-jobs`; the two
+   `orm-jobs` lines above narrow it to plan and apply (no destroy) and are proven on the next rebuild. If that
+   rebuild is refused at "create_job", nothing is applied: go back to the plain `manage orm-jobs in tenancy`.
+   Oracle's job creation checks `use orm-stacks` without a stack filter, so that line cannot be narrowed. Terraform needs the namespace
+   read for the backup bucket. A rebuild updates the VM's policy, which names the VM, so the key must manage the
+   `atlas` compartment (this includes the runtime token secret and the backup bucket). There is no tenancy-wide
+   read (that would expose object and secret contents). If a plan fails "not authorized", nothing is applied: open
+   the Resource Manager job log, find the `Error:` line and add the one missing permission.
+3. Identity domain **Default** > Users: create `atlas-rebuild` (API keys allowed, no console password), add it to the group.
+4. That user > API keys > Add API key > Generate: download the private key, note the fingerprint.
+5. GitHub repository secret `OCI_PRIVATE_KEY` = the private key file's text. Repository variables `OCI_TENANCY_OCID`,
+   `OCI_USER_OCID`, `OCI_KEY_FINGERPRINT`, `OCI_REGION` (`us-ashburn-1`), `OCI_STACK_OCID`.
+
+Rotate the key every 90 days (add the new key, update the secret and fingerprint, delete the old key). To switch this
+off, delete the API key in Oracle.
+
 ## Keys
 | Name | Where | Opens |
 | --- | --- | --- |
 | `ATLAS_RUNTIME_TOKEN` | Cloudflare Pages secret + Oracle Vault | `/api/hooks/runtime/*` only |
 | AI provider keys | Site only | The worker never holds them; it uses the intelligence gateway |
+| `OCI_PRIVATE_KEY` | GitHub repository secret only | The `atlas-rebuild` Oracle user: manage the `atlas` compartment and this one stack, read the rest |
 | `ANTHROPIC_API_KEY` | Cloudflare Pages secret only | The site's own Claude calls (Samuel's report), through the gateway |
 
 Rotate: new value in both places, then on the VM `sudo systemctl restart atlas-runtime`. Every 90 days, and at once after any alert.

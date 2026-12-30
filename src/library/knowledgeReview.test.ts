@@ -23,7 +23,15 @@ describe("knowledge review", () => {
       counts: { pending: 1, approved: 2, rejected: 1 },
       candidates: [cand({ status: "approved", agents: ["market-research", "atlas-executive"] }), cand({ status: "approved", agents: ["market-research"] }), cand({ status: "pending" }), cand({ status: "rejected" })],
     };
-    expect(intakeAnswers(list)).toEqual({ waiting: 1, approved: 2, readers: 2 });
+    expect(intakeAnswers(list)).toEqual({ waiting: 1, approved: 2, readers: 2, shared: 0 });
+  });
+
+  it("counts knowledge open to every agent in its area, leaving out revoked", () => {
+    const list: IntakeList = {
+      counts: { pending: 2, approved: 1, rejected: 0 },
+      candidates: [cand({ status: "pending", shared: true }), cand({ status: "pending" }), cand({ status: "approved", shared: true, retired_at: "2026-12-26T00:00:00Z" })],
+    };
+    expect(intakeAnswers(list).shared).toBe(1);
   });
 
   it("makes a short subject from the first sentence", () => {
@@ -38,7 +46,7 @@ describe("knowledge review", () => {
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/data/memory/intake/c1/decide");
     expect((init.headers as Record<string, string>)["idempotency-key"]).toBe("intake-c1-approve");
-    expect((await decideIntake("c1", { approve: true, subject: "s" }, fetcher as unknown as typeof fetch)).message).toBe("Approved, for you only.");
+    expect((await decideIntake("c1", { approve: true, subject: "s" }, fetcher as unknown as typeof fetch)).message).toBe("Approved, for you only."); // the stub answers without shared
     const refused = vi.fn(async () => Response.json({ message: "Already approved." }, { status: 409 }));
     expect(await decideIntake("c1", { approve: false }, refused as unknown as typeof fetch)).toEqual({ ok: false, message: "Already approved." });
   });

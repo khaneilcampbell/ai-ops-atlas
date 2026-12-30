@@ -15,7 +15,9 @@ EnvironmentFile=-/etc/atlas/runtime.conf
 # systemd's default 90 s start limit killed that build and restarted it forever (Dec 20), so no limit here.
 TimeoutStartSec=infinity
 ExecStartPre=/usr/local/sbin/atlas-fetch-secrets
-ExecStartPre=/usr/bin/docker compose -f compose.yaml build --pull
+# The image records the commit it is built from, so each heartbeat names the deployed build. The source folder is
+# cloned once at VM build and never pulled, so its HEAD is the code inside the image. ($$ and %% are systemd escapes.)
+ExecStartPre=/bin/sh -c 'export ATLAS_BUILD_COMMIT="$$(git -C /opt/atlas/src rev-parse HEAD)"; export ATLAS_BUILD_TIME="$$(date -u +%%Y%%m%%dT%%H%%MZ)"; exec /usr/bin/docker compose -f compose.yaml build --pull'
 ExecStart=/usr/bin/docker compose -f compose.yaml up --no-build --abort-on-container-exit
 # Graceful stop: the worker gets SIGTERM, stops claiming, finishes or reports its running jobs.
 ExecStop=/usr/bin/docker compose -f compose.yaml stop --timeout 120

@@ -50,6 +50,25 @@ describe("Oracle runtime stack", () => {
     expect(read("host/atlas-runtime.service")).toMatch(/^TimeoutStartSec=infinity$/m);
   });
 
+  it("builds every worker image with the commit and time it came from, so a heartbeat names the deployed build", () => {
+    const service = read("host/atlas-runtime.service");
+    const build = service.split("\n").find((l) => l.startsWith("ExecStartPre=") && l.includes("compose.yaml build"));
+    // One shell line; $$ and %% are systemd's escapes for $ and %, so systemd hands sh the real command.
+    expect(build).toContain('export ATLAS_BUILD_COMMIT="$$(git -C /opt/atlas/src rev-parse HEAD)"');
+    expect(build).toContain('export ATLAS_BUILD_TIME="$$(date -u +%%Y%%m%%dT%%H%%MZ)"');
+    expect(build).toMatch(/exec \/usr\/bin\/docker compose -f compose\.yaml build --pull'$/);
+    // The image is built from the same folder cloud-init cloned, which nothing pulls afterwards.
+    expect(init).toMatch(/git clone --quiet \$ATLAS_REPO \/opt\/atlas\/src/);
+    expect(init).not.toMatch(/git -C \/opt\/atlas\/src (pull|fetch)/);
+    expect(compose.match(/ATLAS_BUILD_COMMIT: \$\{ATLAS_BUILD_COMMIT:-unknown\}/g)).toHaveLength(2);
+    for (const file of ["Dockerfile", "Dockerfile.crew", "Dockerfile.browser"]) {
+      const df = read(`worker/${file}`);
+      expect(df).toMatch(/ARG ATLAS_BUILD_COMMIT=unknown\nARG ATLAS_BUILD_TIME=unknown\nENV ATLAS_BUILD_COMMIT=\$ATLAS_BUILD_COMMIT/);
+      // Declared after the last COPY/RUN, so a new commit never reinstalls CrewAI on the Micro.
+      expect(df.slice(df.indexOf("ARG ATLAS_BUILD_COMMIT"))).not.toMatch(/^(RUN|COPY) /m);
+    }
+  });
+
   it("moves between shapes by building the new VM before removing the old one", () => {
     const vm = main.match(/resource "oci_core_instance" "runtime" \{([\s\S]*?)\n\}/)[1];
     expect(vm).toMatch(/create_before_destroy = true/);
