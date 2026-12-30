@@ -1,0 +1,32 @@
+# Knowledge vault and skill library (ATLAS-KNOW-001)
+
+Khaneil's brief (2026-12-30): turn the Atlas Obsidian vault into a raw → wiki → outputs knowledge base and a
+reusable skill library that agents can use, including on Oracle Cloud with the Mac off. Phase 1 report:
+project files `ai-ops-atlas/know-001/Atlas-KNOW-001-Phase-1.pdf`.
+
+## Design: the vault is the human view, Atlas is the record
+
+| Layer | In the vault (`~/Documents/Atlas Engineering Vault/`) | The record agents read |
+|---|---|---|
+| Raw sources | `raw/` (research, documentation, agent-reports, business, engineering, meeting-notes, external-sources) | Approved passages in `atlas.memory_items`, after the Intelligence Feeder screening and Khaneil's review |
+| Wiki | `wiki/` topic notes that cite raw notes; `wiki/index.md` and `wiki/skills/` are generated | Same review path; skills from `catalog/skills/skills.yaml` (git) |
+| Outputs | `outputs/` index notes, generated | Intelligence Library (D1/R2) and mission tasks |
+
+The 14 numbered vault folders stay where they are (decided 2026-12-30). Private vault text never goes into this
+public repository; only skill definitions (already public) live here.
+
+## Decisions
+
+- 2026-12-30: raw/, wiki/ and outputs/ sit beside the numbered folders; nothing moves.
+- 2026-12-30: the Atlas Mac app reads `raw/` and `wiki/` and sends changed notes to the knowledge review queue
+  with its existing key (no new key).
+
+## Plan
+
+1. Skill standard (this pull request): domains, kinds, safety, review dates, the skill card.
+2. Vault sync v2 moves into `ops/vault-sync/` and creates and indexes raw/, wiki/, outputs/.
+3. Populate the wiki from existing docs and verified lessons.
+4. Read-only runtime tools `knowledge.search` (role scoped, cites ids, data class, freshness) and `skills.list`
+   for the Oracle worker and Yusuf; the Mac app sends vault notes for review.
+5. Knowledge & Skills inside existing pages (mockups first).
+6. One real objective end to end.

@@ -2,7 +2,7 @@
 name: mission-decomposition
 description: Breaks an objective into at most eight concrete tasks, each with an owner, an input, a done-when test and its dependencies. Use when a mission or goal arrives and someone must decide who does what, in which order.
 metadata:
-  atlas-version: "1.0.0"
+  atlas-version: "1.1.0"
   atlas-category: foundational
 ---
 
@@ -39,6 +39,11 @@ Make a mission executable: every task is a known kind of work with an eligible o
 ## Failure handling
 If no eligible owner exists for a needed task, keep the task, leave `owner` empty and say what is missing.
 Do not assign it to someone without the skill.
+
+## Safety restrictions
+- Never assign a task to an agent that isn't eligible for its work kind.
+- Mark anything that spends, publishes, sends or merges as waiting for Khaneil; a plan approves nothing.
+- Never add tools, permissions or budgets in a plan; they come from Atlas's grants only.
 
 ## Evaluation
 `evals/cases.yaml`. Checked by `src/skills/quality.ts` (`mission-decomposition`).

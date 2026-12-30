@@ -1,0 +1,1 @@
+- 2026-12-30 · Skills now have one of 12 competency areas, a safety section, a review date and a standard skill card; reference knowledge can no longer be run as a skill

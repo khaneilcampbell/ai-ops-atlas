@@ -2,7 +2,7 @@
 name: revenue-performance-analysis
 description: Measures business performance against a goal from recorded sales, inquiries and launches, keeping infrastructure, execution, data completeness, evidence, quality, impact and commercial results apart. Use for the weekly performance check, a material business event, or the monthly executive memo.
 metadata:
-  atlas-version: "1.0.0"
+  atlas-version: "1.1.0"
   atlas-category: business
 ---
 
@@ -40,6 +40,11 @@ A connected data source never means the business evidence is complete.
 
 ## Failure handling
 If no records can be read, report every metric as unknown and name the source that failed.
+
+## Safety restrictions
+- Counts only: no buyer names, emails or payment details.
+- A missing record is unknown, never zero.
+- Observations are recommendations; they never change prices, listings or spend.
 
 ## Evaluation
 `evals/cases.yaml`. Checked by `src/skills/quality.ts` (`revenue-performance-analysis`).
