@@ -32,7 +32,7 @@ describe("Automations board", () => {
   });
 
   it("puts a lane with a failing automation first", () => {
-    const failing = entries.map((e) => (e.profile.id === "dataset-census" ? { ...e, operational: "failing" as const } : e));
+    const failing = entries.map((e) => (e.profile.id === "atlas-data-inventory" ? { ...e, operational: "failing" as const } : e));
     expect(buildLanes(failing, owns)[0].ownerId).toBe("atlas-health-monitor");
   });
 

@@ -1,0 +1,11 @@
+# cargo audit (CI "Dependency audit", run from the repo root) reads this file.
+# Every ignore needs Khaneil's OK, a reason and a date to look again. Everything else still fails the check.
+[advisories]
+ignore = [
+  # RUSTSEC-2026-0724, zbus 5.19.0 (medium, published 2026-12-26): a D-Bus message with an unknown header
+  # field can cut a program off from D-Bus. zbus is Linux-only D-Bus code from tauri-plugin-notification
+  # and tauri-plugin-opener; it is not in the macOS build (cargo tree --target aarch64-apple-darwin).
+  # The fix is zbus 6.9, which neither plugin's 2.x release uses yet. Khaneil approved ignoring it on
+  # 2026-12-27 (PR #858). Remove this line once both plugins move to zbus >= 6.9.
+  "RUSTSEC-2026-0724",
+]

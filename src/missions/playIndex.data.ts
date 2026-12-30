@@ -52,7 +52,6 @@ export const PLAY_INDEX: Readonly<Record<string, PlayAttribution>> = {
   "commerce-tests": { agentId: "commerce-operations-manager", play: "pipeline-tests", kind: "maintenance", goal: null },
   "compass-mission": { agentId: "career-studio-lead", play: "role-qualification", kind: "strategic", goal: "LS-001" },
   "connor-security-sheet": { agentId: "soc-detection-lead", play: "security-triage", kind: "standing", goal: null },
-  "dataset-census": { agentId: "atlas-health-monitor", play: "data-census", kind: "maintenance", goal: null },
   "development-hub-lead": { agentId: "development-hub-lead", play: "learning-plan", kind: "strategic", goal: "LS-001" },
   "docs-builder": { agentId: "documentation-lead", play: "docs-render", kind: "standing", goal: null },
   "evidence-chain": { agentId: "career-studio-lead", play: "case-study-pick", kind: "strategic", goal: "LS-008" },
