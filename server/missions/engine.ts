@@ -350,6 +350,11 @@ export interface MissionAdapter {
   /** Whether a verified department step runs this work. Absent: the adapter takes any work (tests). */
   supports?: (work: string) => boolean;
   dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
+  /**
+   * Who carries this work, for the mission log's send event: "cloud-worker" for the Oracle queue, else "n8n".
+   * ATLAS-022's log named n8n for a step the cloud worker ran, which read as a second actor doing the work.
+   */
+  channel?: (work: string) => "n8n" | "cloud-worker";
 }
 
 /**
@@ -2014,8 +2019,10 @@ async function sendClaimed(d: Deps, s: PendingSend): Promise<void> {
       return;
     }
     const kind = answer.state === "accepted" ? "task.sent" : answer.state === "unknown" ? "task.send_unclear" : "task.send_refused_late";
-    const detail = answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${s.attempt})` : answer.error;
-    await logEvent(db, { missionId: s.missionId, taskId: s.taskId, kind, actor: "n8n", detail, key: `send:${key}` });
+    const channel = d.adapter?.channel?.(s.envelope.work) ?? "n8n";
+    const accepted = channel === "cloud-worker" ? `Queued for the cloud worker (attempt ${s.attempt})` : `Accepted by the orchestrator (attempt ${s.attempt})`;
+    const detail = answer.state === "accepted" ? accepted : answer.error;
+    await logEvent(db, { missionId: s.missionId, taskId: s.taskId, kind, actor: channel, detail, key: `send:${key}` });
   });
 }
 
@@ -3265,6 +3272,14 @@ export async function missionView(
     "SELECT DISTINCT task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id = $1",
     [id],
   );
+  // Each task's latest live completion report: a work step's own findings live there, not in mission_tasks.findings.
+  const reports = await db.query<{ from_task_id: string; findings: unknown }>(
+    `SELECT DISTINCT ON (from_task_id) from_task_id, findings FROM atlas.department_handoffs
+      WHERE mission_id = $1 AND from_task_id IS NOT NULL AND message_type = 'completion_report' AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      ORDER BY from_task_id, created_at DESC, message_id DESC`,
+    [id],
+  );
+  const reportOf = new Map(reports.map((r) => [r.from_task_id, json<unknown[]>(r.findings, []).filter((f): f is string => typeof f === "string").slice(0, 20).map((f) => f.slice(0, 600))]));
   const views: MissionTaskView[] = tasks.map((t) => ({
     id: t.id,
     key: t.plan_key,
@@ -3291,6 +3306,7 @@ export async function missionView(
     blockedReason: t.blocked_reason,
     error: t.error,
     findings: json<string[]>(t.findings, []),
+    ...(reportOf.has(t.id) ? { reportFindings: reportOf.get(t.id) } : {}),
     deliverables: deliverables
       .filter((x) => x.task_id === t.id)
       .map((x) => x.deliverable_key),

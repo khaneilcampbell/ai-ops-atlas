@@ -1,0 +1,1 @@
+- 2026-12-30 · Yusuf's assessment: Claude is asked for a shorter answer so it isn't cut off, Gemini's ranking is kept when it writes a gap's name slightly differently, the report shows the real cost, his profile shows the findings from his last run, and the mission log names the cloud worker (not n8n) when it carries a step (#879)

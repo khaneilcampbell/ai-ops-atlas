@@ -58,6 +58,7 @@ export function routedAdapter(n8n: MissionAdapter, runtime: { configured: boolea
   return {
     configured: n8n.configured || cloudReady,
     supports: (work) => (RUNTIME_WORK.has(work) ? cloudReady : n8n.configured && (n8n.supports ? n8n.supports(work) : true)),
+    channel: (work) => (RUNTIME_WORK.has(work) ? "cloud-worker" : "n8n"),
     dispatch: (envelope) => (RUNTIME_WORK.has(envelope.work) ? (cloudReady ? enqueue(runtime.db, envelope) : Promise.resolve({ state: "refused" as const, error: "The cloud worker is offline or not set up." })) : n8n.dispatch(envelope)),
   };
 }
