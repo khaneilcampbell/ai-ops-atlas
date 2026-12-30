@@ -31,7 +31,7 @@ export const EXEC_ASSESS_MAX_OUTPUT_TOKENS = 1_000;
 
 /**
  * Which models may reason, in order. Claude Haiku first (Khaneil, 2026-12-30 10:06 AM ET: "Implement claude as
- * the default model for Yusuf"), on Yusuf's existing Claude share ($0.25 a month, AGENT_INTELLIGENCE; about $0.002
+ * the default model for Yusuf"), on Yusuf's existing Claude share ($10 a month since 2026-12-30 2:07 PM ET, AGENT_INTELLIGENCE; about $0.002
  * a run). If Claude refuses, is over its budget or fails, Gemini's free tier answers instead, at $0. Nothing ever
  * falls back to a paid model, and OpenAI has no path here. Changing this list is a code review.
  */
@@ -692,7 +692,7 @@ export async function execAssessInfer(env: ClaudeEnv & GeminiEnv, src: ExecSourc
       geminiLogged = true;
       continue;
     }
-    // provider === "anthropic": Yusuf's existing $0.25 Claude share; the gateway's caps and the emergency stop apply.
+    // provider === "anthropic": Yusuf's $10 a month Claude share; the gateway's caps and the emergency stop apply.
     claudeLogged = true;
     const a = await askClaude(env, { agent: EXEC_ASSESS_AGENT, runId: geminiLogged ? `${runId.slice(0, 113)}.claude` : runId, call: 1, taskType: "summary", complexity: "low", system: CLAUDE_SYSTEM, user: claudePrompt(facts), maxOutputTokens: EXEC_ASSESS_MAX_OUTPUT_TOKENS, live }, deps.fetcher, now);
     if (!a.ok) {
