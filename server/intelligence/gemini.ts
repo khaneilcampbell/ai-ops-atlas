@@ -215,9 +215,14 @@ export const loadMemoryFrom = (db: Db) => (ids: string[]) =>
 const tokensOf = (text: string) => Math.ceil(text.length / 3) + 50;
 
 /** The request body Google documents for generateContent with a JSON answer. No tools, no grounding. */
-export function buildGeminiBody(r: InferRequest, items: ResolvedContext[], maxOutputTokens: number) {
+/** The user turn every provider gets for an infer request: objective, task and the fenced data blocks. */
+export function inferUserText(r: InferRequest, items: ResolvedContext[]): string {
   const data = items.map((i) => fence(i.id, i.source, i.text)).join("\n\n");
-  const user = [`Objective: ${r.objective}`, r.instructions ? `Task: ${r.instructions}` : "", `Mission type: ${r.missionType.replace(/_/g, " ")}`, data ? `\nData blocks:\n${data}` : "\nNo data blocks were given: say the evidence is missing."].filter(Boolean).join("\n");
+  return [`Objective: ${r.objective}`, r.instructions ? `Task: ${r.instructions}` : "", `Mission type: ${r.missionType.replace(/_/g, " ")}`, data ? `\nData blocks:\n${data}` : "\nNo data blocks were given: say the evidence is missing."].filter(Boolean).join("\n");
+}
+
+export function buildGeminiBody(r: InferRequest, items: ResolvedContext[], maxOutputTokens: number) {
+  const user = inferUserText(r, items);
   return {
     systemInstruction: { parts: [{ text: SYSTEM_RULES }] },
     contents: [{ role: "user", parts: [{ text: user }] }],

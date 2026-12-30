@@ -8,6 +8,8 @@
 
 import { professionalProfile } from "../../src/organization/brief";
 import { agentDayLeft, infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
+import { claudeKey, type ClaudeEnv } from "../intelligence/claude";
+import { claudeInfer } from "../intelligence/claudeInfer";
 import type { GeminiMissionType } from "../../src/intelligence/providers";
 import { runIdFromKey, type JobRow } from "./queue";
 import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
@@ -19,6 +21,14 @@ export const CREW_WORK = "research.product_intelligence";
 /** The Andre + Connor operations crew (ATLAS-INTEL-001 second brief): read-only health and security review. */
 export const OPS_CREW_WORK = "operations.crew_health";
 export const CREW_WORKS: readonly string[] = [CREW_WORK, OPS_CREW_WORK];
+/**
+ * Who answers each crew call, in order (Khaneil's card 2026-12-30, "Crews: Claude first, Gemini backup"):
+ * Claude Haiku on the agent's small Claude share, then Gemini's free tier only if Claude refused or failed.
+ * Never a paid Gemini model.
+ */
+export const CREW_ROUTE = ["anthropic", "gemini_free"] as const;
+/** The gateway run id of one crew call's Claude request. The gateway allows one call per independent run, so each crew call is its own run. */
+export const claudeCrewRunId = (runId: string, call: number) => `${runId.slice(0, 112)}.c${call}`;
 /** Members of the operations crew. The job's agent is the lead; the other member is fixed here, never sent by the worker. */
 export const OPS_CREW = { lead: "benjaire-ops-monitor", security: "soc-detection-lead" } as const;
 
@@ -230,9 +240,10 @@ export async function crewQuotaHold(db: NonNullable<GeminiEnv["LIVE"]>, job: Job
   return null;
 }
 
-export async function crewInfer(env: GeminiEnv & SearchEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader, search: typeof serperSearch = serperSearch) {
+export async function crewInfer(env: GeminiEnv & ClaudeEnv & SearchEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader, search: typeof serperSearch = serperSearch) {
   if (!crewSwitchOn(env)) return { status: 503, body: { state: "refused", reason: "The CrewAI runtime isn't switched on for the site (ATLAS_CREW_RUNTIME)." } };
-  if (b.call === 1 && b.live === true && env.LIVE) {
+  // The free-quota hold only matters when Gemini answers first; with a Claude key on the site, Claude does.
+  if (b.call === 1 && b.live === true && env.LIVE && !claudeKey(env)) {
     const hold = await crewQuotaHold(env.LIVE, job, now);
     if (hold) return { status: 200, body: { state: "deferred", reason: hold.reason, retry_at: hold.retryAt, tools: [] } };
   }
@@ -251,16 +262,28 @@ export async function crewInfer(env: GeminiEnv & SearchEnv & { ATLAS_CREW_RUNTIM
   const { tools, toolCounts } = await crewTools(job, b, shopSales);
   const r = crewRequest(job, b, aggregate, toolCounts, rec, obs.value);
   if (!r.ok) return { status: r.status, body: { state: "refused", reason: r.message } };
-  const a = await infer(env, r.value, deps, now);
-  if (a.status === "done") {
+  // Claude first; Gemini's free tier only when Claude can't answer (CREW_ROUTE).
+  const tried: string[] = [];
+  let spentBefore = 0;
+  let done: { answer: unknown; model: string; id: string; usage: { inputTokens: number; outputTokens: number }; costUsd: number; unsupportedCitations: string[] } | null = null;
+  const c = await claudeInfer(env, r.value, claudeCrewRunId(r.value.runId, r.value.call), { fetcher: deps.fetcher, signal: deps.signal }, now);
+  if (c.status === "dry_run") return { status: 200, body: { state: "dry_run", reason: c.reason, tools } };
+  if (c.status === "done") done = { answer: c.answer, model: c.model, id: c.id, usage: c.usage, costUsd: c.usage.costUsd, unsupportedCitations: c.unsupportedCitations };
+  else {
+    spentBefore += c.costUsd;
+    tried.push(`Claude ${c.status}: ${c.reason}`.slice(0, 300));
+  }
+  const a = done ? null : await infer(env, r.value, deps, now);
+  if (a?.status === "done") done = { answer: a.answer, model: a.model, id: a.id, usage: a.usage, costUsd: spentBefore, unsupportedCitations: a.unsupportedCitations };
+  if (done) {
     // Andre picked a tool: the site reads it and hands back its counts, which CrewAI shows him as the
     // observation. On his next step the site reads it again itself rather than trusting this copy.
-    let observation = opsTask?.investigates && rec ? observationFor(a.answer, rec) : undefined;
+    let observation = opsTask?.investigates && rec ? observationFor(done.answer, rec) : undefined;
     const signed: Observation[] = [];
     if (searchTask) {
       // The first step's shop sales counts go back signed, so later steps reuse them without n8n.
       if (toolCounts) { const o = await sign(env, job.id, { kind: "shop_sales", label: SHOP_SALES_TOOL.id, text: toolCounts }); if (o) signed.push(o); }
-      const step = a.answer && typeof a.answer === "object" ? (a.answer as Record<string, unknown>) : {};
+      const step = done.answer && typeof done.answer === "object" ? (done.answer as Record<string, unknown>) : {};
       if (step.action === "web_search") {
         const q = cleanQuery(step.query);
         const used = obs.value.filter((o) => o.kind === "web_search").length;
@@ -271,9 +294,11 @@ export async function crewInfer(env: GeminiEnv & SearchEnv & { ATLAS_CREW_RUNTIM
         tools.push({ tool: "serper.web_search", workflow: "", state: o ? "read" : "unavailable", ...(o ? {} : { reason: res.ok ? "The site can't sign results." : res.reason }) });
       }
     }
-    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations, tools, observation, signed } };
+    return { status: 200, body: { state: "answered", answer: done.answer, model: done.model, log_id: done.id, usage: { input_tokens: done.usage.inputTokens, output_tokens: done.usage.outputTokens, cost_usd: Math.round(done.costUsd * 1_000_000) / 1_000_000 }, unsupported_citations: done.unsupportedCitations, tools, observation, signed, ...(tried.length ? { fallback: tried } : {}) } };
   }
-  return { status: 200, body: { state: a.status, reason: a.reason, retry_at: "retryAt" in a ? a.retryAt : undefined, tools } };
+  const g = a!;
+  if (g.status === "done") throw new Error("unreachable");
+  return { status: 200, body: { state: g.status, reason: tried.length ? `${tried.join(" ")} Then Gemini: ${g.reason}`.slice(0, 900) : g.reason, retry_at: "retryAt" in g ? g.retryAt : undefined, tools, ...(spentBefore ? { usage: { input_tokens: 0, output_tokens: 0, cost_usd: Math.round(spentBefore * 1_000_000) / 1_000_000 } } : {}) } };
 }
 
 // ── Operations crew (Andre + Connor) ────────────────────────────────────────────────────────────────────

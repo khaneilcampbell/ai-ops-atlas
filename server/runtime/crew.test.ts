@@ -340,4 +340,61 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
     expect(api).toMatch(/path === "infer" && e instanceof DbUnavailable/);
     expect(api).toContain("The crew call took longer than");
   });
+
+  // Khaneil's card 2026-12-30, "Crews: Claude first, Gemini backup".
+  describe("Claude first, Gemini's free tier as the backup", () => {
+    const PLAN = { summary: "Fix the stale worker first.", actions: [{ order: 1, action: "Rebuild the worker.", owner: "khaneil", from: ["F1"], needs_approval: true, changes_production: true }], confidence: "medium" };
+    const planBody = { task_key: "action_plan", call: OPS_MAX_STEPS + 2, sources: [], prior: { ops_review: { overall: "degraded" }, security_review: { risks: [] } }, live: true, steps: [], feedback: [] };
+    const claudeEnv = (db: D1, over: Record<string, unknown> = {}) => ({ ATLAS_CREW_RUNTIME: "on", LIVE: db, INTELLIGENCE_ANTHROPIC: "on", ANTHROPIC_API_KEY: "sk-ant-test", ...over }) as never;
+    const anthropicOk = (text: string) => new Response(JSON.stringify({ content: [{ type: "text", text }], model: "claude-haiku-5-5", usage: { input_tokens: 3_000, output_tokens: 400 }, stop_reason: "end_turn" }), { status: 200 });
+
+    it("asks Claude Haiku first, checks its answer like Gemini's, reports the cost, and never asks Gemini", async () => {
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk("```json\n" + JSON.stringify(PLAN) + "\n```"))) as unknown as typeof fetch;
+      const r = await crewInfer(claudeEnv(sqliteD1()), ops, planBody, { fetcher }, NOW);
+      expect(r.body).toMatchObject({ state: "answered", model: "claude-haiku-5-5", answer: PLAN });
+      expect((r.body as { usage: { cost_usd: number } }).usage.cost_usd).toBeCloseTo(0.0005, 6);
+      expect(urls).toEqual(["https://api.anthropic.com/v1/messages"]);
+    });
+
+    it("refuses a Claude answer that doesn't match the shape, then tries Gemini and says what happened to both", async () => {
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk(JSON.stringify({ summary: "no actions" })))) as unknown as typeof fetch;
+      const r = await crewInfer(claudeEnv(sqliteD1()), ops, planBody, { fetcher }, NOW);
+      const b = r.body as { state: string; reason: string; usage?: { cost_usd: number } };
+      expect(b.state).not.toBe("answered");
+      expect(b.reason).toMatch(/^Claude failed: Claude's answer didn't match crew_action_plan/);
+      expect(b.reason).toMatch(/Then Gemini: /);
+      expect(b.usage?.cost_usd).toBeGreaterThan(0); // the refused Claude answer still cost something
+      expect(urls.filter((u) => u.includes("anthropic"))).toHaveLength(1);
+    });
+
+    it("never asks Claude when the agent's saved setting is Free only, or when the site has no Claude key", async () => {
+      const db = sqliteD1();
+      const { readAgentConfig } = await import("../intelligence/agentConfigStore");
+      await readAgentConfig(db, OPS_CREW.lead); // creates the table
+      await db.prepare("INSERT INTO agent_config (scope, revision, config, at, by, reason) VALUES (?, 1, ?, ?, 'owner@example.com', 'test')").bind(`agent:${OPS_CREW.lead}`, JSON.stringify({ policy: "free_only" }), new Date(NOW).toISOString()).run();
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk(JSON.stringify(PLAN)))) as unknown as typeof fetch;
+      const r = await crewInfer(claudeEnv(db), ops, planBody, { fetcher }, NOW);
+      expect((r.body as { reason: string }).reason).toMatch(/saved AI setting is Free only, so Claude isn't asked/);
+      expect(urls.filter((u) => u.includes("anthropic"))).toEqual([]);
+      const noKey = await crewInfer(claudeEnv(sqliteD1(), { ANTHROPIC_API_KEY: undefined }), ops, planBody, { fetcher }, NOW);
+      expect((noKey.body as { reason: string }).reason).toMatch(/no Anthropic key/);
+    });
+
+    it("keeps the route in step with the mission adapters and the agents' Claude shares", async () => {
+      const { CREW_ROUTE } = await import("./crew");
+      const { RUNTIME_ADAPTERS } = await import("../../src/missions/adapters");
+      const { AGENT_INTELLIGENCE } = await import("../../src/intelligence/providers");
+      const { AGENT_GRANTS } = await import("../../src/intelligence/capabilities");
+      const route = CREW_ROUTE.map((p) => (p === "gemini_free" ? "gemini" : p));
+      for (const w of [CREW_WORK, OPS_CREW_WORK]) expect(RUNTIME_ADAPTERS.find((a) => a.work === w)?.providers).toEqual(route);
+      for (const agent of [LEILA, OPS_CREW.lead, OPS_CREW.security]) {
+        expect(AGENT_INTELLIGENCE[agent]?.providers).toEqual(["anthropic"]);
+        expect(AGENT_GRANTS[agent]).toContain("intelligence.reason");
+        expect(AGENT_GRANTS[agent]).toContain("intelligence.gemini_free");
+      }
+    });
+  });
 });

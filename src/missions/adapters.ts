@@ -99,16 +99,19 @@ export interface RuntimeAdapter {
 }
 
 export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
-  { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0 },
+  // No model at all (read-only checks), whatever the agent's grants: Andre's Claude share is for his crew (below).
+  { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0, providers: [] },
   // Real-World Execution Engine (ATLAS-EXEC-001, Khaneil 2026-12-18). Firecrawl is called by the SITE when the
   // worker asks for the job's context (the worker never holds that key); Playwright runs on the worker.
   { work: "research.public_extract", provider: "oracle", job: "public-extract", modelCallsPerAttempt: 0 },
   { work: "qa.browser_verify", provider: "oracle", job: "browser-verify", modelCallsPerAttempt: 0 },
   // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI crew (ops/crew-runtime). Three Gemini free-tier calls
   // through /api/hooks/runtime/infer; refused unless the site's ATLAS_CREW_RUNTIME is "on".
-  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6 },
+  // Since Khaneil's card 2026-12-30 ("Crews: Claude first, Gemini backup") each call asks Claude Haiku first, then
+  // Gemini's free tier (server/runtime/crew.ts CREW_ROUTE; a test ties them).
+  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6, providers: ["anthropic", "gemini"] },
   // ATLAS-INTEL-001: Andre + Connor operations crew (CrewAI), read-only, three Gemini free-tier calls through the site.
-  { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3 },
+  { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3, providers: ["anthropic", "gemini"] },
   // Khaneil, 2026-12-21: Samuel's repository health report without the Mac. The site reads GitHub with its
   // read-only key and makes one Claude call through the gateway (server/runtime/repoHealth.ts); the worker holds no key.
   { work: "engineering.repo_health", provider: "oracle", job: "repo-health", modelCallsPerAttempt: 1 },

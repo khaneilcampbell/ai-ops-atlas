@@ -31,6 +31,7 @@ import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api"
 import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
 import { MISSION_COORDINATOR } from "../../src/missions/types";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
+import type { ClaudeEnv } from "../intelligence/claude";
 import type { GeminiEnv } from "../intelligence/gemini";
 import { recentFailures } from "./opsTools";
 import { EXEC_ASSESS_WORK, EXEC_ROUTE, execAssessInfer, type ExecAssessDeps } from "./executiveAssessment";
@@ -163,7 +164,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
           return reply(r.status, r.body);
         }, CREW_CALL_TIMEOUT_MS);
       }

@@ -350,6 +350,8 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     await approvePending();
     await advance(d, m.id);
     await startMission(d, m.id, OWNER);
+    // Steps sent at Start, before the switch, don't count (Leila's research step uses Claude since 2026-12-30).
+    const sentBefore = sent.length;
     await setFreeAiOnly(d, m.id, OWNER, true);
     await expect(setFreeAiOnly(d, m.id, OWNER, true)).rejects.toThrow(/already on/);
     expect((await view(m.id)).freeAiOnly).toBe(true);
@@ -362,7 +364,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const held = tasks.filter((t) => paidAiOf(t.agentId) && t.kind !== "approval_gate");
     expect(held.length).toBeGreaterThan(0);
     expect(held.filter((t) => t.state === "blocked").map((t) => t.blockedReason)).toContainEqual(expect.stringMatching(/Free AI only is on/));
-    expect(sent.filter((e) => paidAiOf(e.agent_id))).toEqual([]);
+    expect(sent.slice(sentBefore).filter((e) => paidAiOf(e.agent_id))).toEqual([]);
     const [ev] = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE kind = $1", [FREE_AI_ONLY_EVENT]);
     expect(ev).toEqual({ actor: OWNER, detail: "on" });
     await setFreeAiOnly(d, m.id, OWNER, false);

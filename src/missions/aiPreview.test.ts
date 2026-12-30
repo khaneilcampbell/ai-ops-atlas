@@ -6,18 +6,19 @@ const task = (key: string, agentId: string) => ({ key, title: `Step ${key}`, age
 
 describe("mission AI and cost preview (ATLAS-CTRL-001 Phase 4)", () => {
   it("names each agent's AI from the code ceiling and adds up the paid caps", () => {
-    const p = aiPreview({ tasks: [task("a", "benjaire-ops-monitor"), task("b", "repo-intelligence"), task("c", "benjaire-ops-monitor"), task("d", "atlas-health-monitor")] })!;
+    const p = aiPreview({ tasks: [task("a", "documentation-lead"), task("b", "repo-intelligence"), task("c", "documentation-lead"), task("d", "atlas-health-monitor")] })!;
     expect(p.rows).toEqual([
-      { agentId: "benjaire-ops-monitor", steps: ["Step a", "Step c"], ai: "Gemini free tier", kind: "free", monthlyCapUsd: 0, configurable: true },
+      { agentId: "documentation-lead", steps: ["Step a", "Step c"], ai: "Gemini free tier, then GPT", kind: "paid", monthlyCapUsd: AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.openai, configurable: true },
       { agentId: "repo-intelligence", steps: ["Step b"], ai: "Claude", kind: "paid", monthlyCapUsd: AGENT_INTELLIGENCE["repo-intelligence"]!.monthlyUsd.anthropic, configurable: false },
       { agentId: "atlas-health-monitor", steps: ["Step d"], ai: "No AI", kind: "none", monthlyCapUsd: 0, configurable: false },
     ]);
-    expect(p.paidCapUsd).toBe(AGENT_INTELLIGENCE["repo-intelligence"]!.monthlyUsd.anthropic);
+    expect(p.paidCapUsd).toBe(AGENT_INTELLIGENCE["repo-intelligence"]!.monthlyUsd.anthropic! + AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.openai!);
     expect(p.freeOnly).toBe(false);
   });
 
   it("says a mission with only free or no-AI agents spends nothing, and shows nothing without a plan", () => {
-    expect(aiPreview({ tasks: [task("a", "benjaire-ops-monitor")] })).toMatchObject({ paidCapUsd: 0, freeOnly: true });
+    // Andre's read-only cloud review uses no model, so it spends nothing even though his crew may use Claude.
+    expect(aiPreview({ tasks: [{ key: "a", title: "Review", agentId: "benjaire-ops-monitor", work: "operations.cloud_review" } as never] })).toMatchObject({ paidCapUsd: 0, freeOnly: true });
     expect(aiPreview(null)).toBeNull();
     expect(aiPreview({ tasks: [] })).toBeNull();
     expect(aiPreview({ tasks: [task("g", "owner"), task("a", "benjaire-ops-monitor")] })!.rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor"]);
@@ -33,5 +34,8 @@ describe("mission AI and cost preview (ATLAS-CTRL-001 Phase 4)", () => {
     const p = aiPreview({ tasks: [{ key: "a", title: "Assess", agentId: "agent-operations-lead", work: "operations.executive_assessment" } as never] })!;
     expect(p.rows[0]).toMatchObject({ kind: "paid" });
     expect(p.freeOnly).toBe(false);
+    // The crews ask Claude first, then Gemini (Khaneil's card 2026-12-30).
+    const crew = aiPreview({ tasks: [{ key: "a", title: "Research", agentId: "benjaire-product-lab", work: "research.product_intelligence" } as never] })!;
+    expect(crew.rows[0]).toMatchObject({ ai: "Claude, then Gemini free tier", kind: "paid", monthlyCapUsd: 0.5 });
   });
 });

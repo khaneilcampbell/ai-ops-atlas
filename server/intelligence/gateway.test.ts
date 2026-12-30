@@ -35,7 +35,9 @@ describe("pilot budgets", () => {
     expect(PROVIDER_BUDGETS.openai.platformLimitUsd).toBe(5);
     // Minimal OpenAI usage (Khaneil, 2026-12-15): Claude first wherever an agent has a Claude share.
     for (const a of Object.values(AGENT_INTELLIGENCE)) if (a.monthlyUsd.anthropic) expect(a.providers[0]).toBe("anthropic");
-    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["agent-operations-lead", "atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research", "repo-intelligence"]);
+    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["agent-operations-lead", "atlas-executive", "atlas-release-manager", "benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research", "repo-intelligence", "soc-detection-lead"]);
+    // The crews' Claude shares (Khaneil's card 2026-12-30) raised the Atlas stop by exactly their $1.00, on top of 12.5 (PR 876).
+    expect(PROVIDER_BUDGETS.anthropic.atlasStopUsd).toBe(13.5);
   });
 });
 
@@ -54,7 +56,7 @@ describe("intelligence gateway: reserve", () => {
 
   it("refuses agents outside the pilot, ungranted modes, and private data", async () => {
     const e = env();
-    expect(await reserve(e, ask({ agent: "soc-detection-lead" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't in the intelligence gateway pilot") });
+    expect(await reserve(e, ask({ agent: "benjaire-inquiry-manager" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't in the intelligence gateway pilot") });
     expect(await reserve(e, ask({ agent: "documentation-lead", mode: "research", searches: 1 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't authorised") });
     expect(await reserve(e, ask({ sensitivity: "confidential" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("never goes to an outside model") });
     expect(await reserve(e, ask({ taskType: "approval" }), NOW)).toMatchObject({ allow: false });
@@ -214,7 +216,7 @@ describe("intelligence gateway: HTTP and report", () => {
   it("summarises the month for the signed-in page, keeping dry runs apart", async () => {
     const e = env();
     await reserve(e, ask({ live: false }), NOW);
-    await reserve(e, ask({ agent: "soc-detection-lead" }), NOW);
+    await reserve(e, ask({ agent: "benjaire-inquiry-manager" }), NOW);
     const s = await (await gatewaySummary(new Request("https://x/api/intelligence"), e, NOW)).json();
     expect(s).toMatchObject({ configured: true, month: "2026-12", stop: null, calls: { dryRun: 1, denied: 1 } });
     expect(s.agents.length).toBeGreaterThanOrEqual(6);
