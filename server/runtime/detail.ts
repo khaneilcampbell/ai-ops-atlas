@@ -11,6 +11,8 @@ import type { Db } from "../data/db";
 import type { D1 } from "../live";
 import { readStop } from "../opsControl";
 import type { RuntimeDetail } from "../../src/infra/cloudDetail";
+import { runIdFromKey } from "./queue";
+import { runAiSummary } from "../intelligence/agentConfigStore";
 
 export type { RuntimeDetail };
 
@@ -51,8 +53,8 @@ export async function runtimeDetail(db: Db, live: D1 | undefined, agentIds: read
         return { days: first == null ? 0 : Math.round(((now - first) / 86_400_000) * 10) / 10, cpuP95: num(r?.cpu_p95), memP95: num(r?.mem_p95) };
       })
       .catch(() => null),
-    db.query<{ id: string; state: string; agent_id: string; work: string; mission_code: string | null; title: string | null; worker_id: string | null; created_at: string | Date; claimed_at: string | Date | null; finished_at: string | Date | null; error: string | null; mem: number | null }>(
-      `SELECT id, state, agent_id, work, envelope->>'mission_code' AS mission_code, envelope->>'title' AS title, worker_id,
+    db.query<{ id: string; state: string; agent_id: string; work: string; run_key: string | null; mission_code: string | null; title: string | null; worker_id: string | null; created_at: string | Date; claimed_at: string | Date | null; finished_at: string | Date | null; error: string | null; mem: number | null }>(
+      `SELECT id, state, agent_id, work, envelope->>'idempotency_key' AS run_key, envelope->>'mission_code' AS mission_code, envelope->>'title' AS title, worker_id,
               created_at, claimed_at, finished_at, error, (resources->>'mem_used_mb')::float8 AS mem
          FROM atlas.runtime_jobs ORDER BY created_at DESC LIMIT 20`,
     ),
@@ -63,6 +65,7 @@ export async function runtimeDetail(db: Db, live: D1 | undefined, agentIds: read
     readSpend(live, agentIds, now).catch(() => null),
     live ? readStop(live).then((s) => ({ active: s.active })).catch(() => null) : Promise.resolve(null),
   ]);
+  const ai = await runAiSummary(live, jobs.map((j) => (j.run_key ? runIdFromKey(j.run_key) : null))).catch(() => null);
   return {
     history,
     idle,
@@ -79,6 +82,8 @@ export async function runtimeDetail(db: Db, live: D1 | undefined, agentIds: read
       finishedAt: iso(j.finished_at),
       error: j.error ? j.error.slice(0, 300) : null,
       memUsedMb: num(j.mem),
+      // Model calls this job made and the saved setting revision they used (ATLAS-CTRL-001 Phase 2); null = log unread.
+      ai: ai ? (j.run_key ? ai.get(runIdFromKey(j.run_key)) ?? { calls: 0, models: [], configRev: null } : { calls: 0, models: [], configRev: null }) : null,
     })),
     agents: agents.map((a) => ({ agentId: a.agent_id, at: iso(a.at)!, state: a.state })),
     spend,
@@ -110,3 +115,4 @@ async function readSpend(live: D1 | undefined, agentIds: readonly string[], now:
   const byAgent = Object.fromEntries(rows.map((r) => [r.agent, Math.round(Number(r.usd) * 10_000) / 10_000]));
   return { monthUsd: Math.round(Object.values(byAgent).reduce((s, v) => s + v, 0) * 10_000) / 10_000, byAgent };
 }
+

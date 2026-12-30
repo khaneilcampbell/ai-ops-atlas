@@ -85,12 +85,7 @@ The n8n agent "Atlas Release Coordinator" (chat only, no tools, claude-sonnet-5-
 
 ## Building operators
 
-Dataset Census is `ops/building-agents/agents.py`, run by `.github/workflows/building-agents.yml` every 3 hours at :10. No model calls.
-
-- **Healthy:** the workflow's scheduled runs are green and the Data Intelligence Center shows a recent report in Atlas.
-- **Run it:** Actions → Building agents → Run workflow, pick `census` or `all`.
-- **When it fails:** a `401` or `403` from the feed means the `ATLAS_FEED_TOKEN` or `ATLAS_FEED_URL` repository secret is wrong. GitHub's schedule can run late by up to an hour; that is not a failure.
-- **Stop it:** disable the workflow in Actions. The Data Intelligence Center then shows their last report as stale.
+Dataset Census (Atlas · Data Freshness Count) was retired on 2026-12-27 at Khaneil's ask; its GitHub Action and script are deleted. No building operator runs now.
 
 ## Atlas Data Inventory
 
@@ -106,7 +101,7 @@ An owning agent with no model of its own. Its automations are Atlas CI, Re-run F
 
 ## Health Monitor
 
-An owning agent with no model of its own. Its automations are Dataset Census ([Building operators](#building-operators)), [Atlas Data Inventory](#atlas-data-inventory) and [Investment Operations](#investment-operations). Incident playbooks are off by default; see [docs/autonomous-operations.md](../autonomous-operations.md).
+An owning agent with no model of its own. Its automations are [Atlas Data Inventory](#atlas-data-inventory) and [Investment Operations](#investment-operations). Incident playbooks are off by default; see [docs/autonomous-operations.md](../autonomous-operations.md).
 
 ## Investment Operations
 

@@ -14,6 +14,7 @@ export type TruthWord =
   | "Blocked"
   | "Failed"
   | "Completed"
+  | "Dry run finished"
   | "Verified successful"
   | "Cancelled"
   | "Unknown";
@@ -65,6 +66,8 @@ export function missionLine(m: CardMission, receipt?: ReceiptRead): MissionLine 
     case "CANCELLED":
       return { ...base, word: "Cancelled", detail: "Doesn't count toward the goal", tone: "muted" };
     case "COMPLETED": {
+      // An accepted dry run proves nothing ran for real, whatever its receipt says.
+      if (m.mode === "dry_run") return { ...base, word: "Dry run finished", detail: "nothing real ran", tone: "muted" };
       if (receipt?.state === "ready" && receipt.outcome === "successful") return { ...base, word: "Verified successful", detail: "Receipt checked", tone: "good" };
       const why = receipt?.state === "ready" ? (receipt.reason ?? "receipt not successful") : receipt?.state === "loading" ? "checking its receipt" : "receipt not read";
       return { ...base, word: "Completed", detail: [dry, `not verified: ${why}`].filter(Boolean).join(" · "), tone: "muted" };

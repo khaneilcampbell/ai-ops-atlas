@@ -92,11 +92,13 @@ describe("Missions panel", () => {
     // Marcus's read-only finance review is Financial Intelligence's (2026-12-17). The OPS-001 IT Ops steps
     // (2026-12-18) are Security & Infrastructure's, AI Engineering's and Command Center's, on synthetic data only.
     // Priya's read-only browser check on the cloud worker is Security & Infrastructure's too (ATLAS-EXEC-001, 2026-12-18).
-    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
+    // Yusuf's read-only executive assessment on the cloud worker is Agent Operations' only live work (ATLAS-EXEC-002, 2026-12-30).
+    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center", "agent_operations"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
+    for (const w of LIVE_WORK) if (WORK_KINDS.find((k) => k.id === w)?.department === "agent_operations") expect(w).toBe("operations.executive_assessment");
     // Those three departments are live only for the synthetic incident, nothing that touches real systems, plus
     // Samuel's read-only repository health report on the cloud worker (Khaneil's card 2026-12-21; it changes nothing)
     // and Priya's read-only public site check (qa.browser_verify, ATLAS-EXEC-001).
-    const readOnlyLive = new Set(["engineering.repo_health", "qa.browser_verify"]);
+    const readOnlyLive = new Set(["engineering.repo_health", "qa.browser_verify", "operations.executive_assessment"]);
     for (const w of LIVE_WORK) if (!readOnlyLive.has(w) && ["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
   });
 

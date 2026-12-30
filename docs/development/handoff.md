@@ -1,3 +1,29 @@
+# Atlas handoff — 2026-12-26 (ATLAS-RUNTIME-001 runtime reliability)
+
+## Where it stands
+- All 26 `atlas.runtime_jobs` are classified: 2 reported (Andre's model-free `operations.cloud_review`, ATLAS-011 and
+  ATLAS-012), 24 failed from four causes, each before its fix was live: crew module path (9, #791; 3 of them ran 13 h
+  after the merge because the VM had not been rebuilt), 8-second limit on the crew model call (7, #827), Andre's
+  Gemini allowance spent by whole-crew retries (5, #830), Gemini slower than 110 s (3, #830 closes them cleanly).
+- No crew job has run since #830 went live (Dec 26 09:14Z). 0 jobs stuck. ATLAS-016 cancelled Dec 24.
+- Deployed worker: atlas-cloud-runtime-01 (E2.1.Micro, crew image), booted Dec 24 about 02:44Z from main at or after
+  59a01fe. Inferred only: the heartbeat said `atlas-runtime-worker/1`.
+- Draft PR #849 (this branch, `claude/project-thread-3zkjjc`): heartbeat version becomes
+  `atlas-runtime-worker/1+<commit>.<built UTC>` (`+unknown` if unproven). Live only after merge and one VM rebuild.
+- Report: project files `ai-ops-atlas/runtime-001/Atlas-Runtime-Reliability-2026-12-26.pdf`.
+
+## Next, in order (each waits on Khaneil)
+1. Merge #849, then Oracle stack `rebuild` +1 and Apply; check `runtime_workers.version` shows the merge commit.
+2. Start CLOUD-001 once ($0, no model) for the third consecutive canary pass on the new build.
+3. Proposed: one Leila PRODUCT-INTEL-001 pilot on Gemini free tier only, after thread 2's Andre quota check.
+
+## Known
+- Gemini latency can still fail a crew. A Retry restarts the whole crew (3 tries). Cancelling a mission while a job is
+  running has not been proven live.
+- Only the release thread merges; thread 2 owns ATLAS-016 and #818.
+
+---
+
 # Atlas handoff — 2026-12-25 (ATLAS-UX-006 design system)
 
 ## Where it stands

@@ -340,7 +340,8 @@ describe("directory", () => {
     // problem validation drafts were added the same day; 86 with the business data counts draft. 85 since
     // 2026-12-09: Shop Starter Delivery retired (Order Delivery is the one entry for that workflow). 86 since
     // 2026-12-26: the career assessment links its n8n draft.
-    expect(s.observable).toBe(86);
+    // 2026-12-27: Dataset Census (Atlas · Data Freshness Count) retired at Khaneil's ask.
+    expect(s.observable).toBe(85);
   });
 });
 

@@ -6,13 +6,20 @@
 // switch, emergency stop, Yusuf's grant and monthly share, runs per day, call cost.
 
 import { askClaude, type ClaudeEnv } from "../intelligence/claude";
-import { parsePlanSuggestion, plannerPrompt } from "../../src/missions/modelPlan";
+import { parsePlanSuggestion, plannerPrompt, PLANNER_LIMITS } from "../../src/missions/modelPlan";
 import { PLANNABLE_WORK, REVIEWS_OF_BUILT_WORK } from "../../src/missions/understand";
 
 /** Yusuf Demir plans missions, so his gateway grant and monthly share pay for the reading. */
 export const UNDERSTAND_AGENT = "agent-operations-lead";
 export const UNDERSTAND_MAX_CHARS = 600;
-const MAX_OUTPUT_TOKENS = 400;
+/**
+ * The same output ceiling the Director Planner already uses for this prompt. Yusuf's first live call
+ * (Dec 22, 1,061 tokens in) was cut off at exactly 400 tokens and failed, so 400 was too tight.
+ */
+export const UNDERSTAND_MAX_OUTPUT_TOKENS = PLANNER_LIMITS.maxOutputTokens;
+/** Yusuf keeps only the work and the reason; asking for less keeps the answer inside the ceiling. */
+export const UNDERSTAND_BRIEF_RULE =
+  'For this reading, answer with "successCriteria":[] and "deliverables":[] and a one-sentence "rationale": Atlas keeps only the work ids.';
 
 export type ModelReading =
   | { state: "read"; work: string[]; rationale: string; costUsd: number }
@@ -30,8 +37,9 @@ export function parseUnderstandBody(body: Record<string, unknown>): { ok: true; 
 
 /** One request in, the department work it needs out. Never throws; anything unexpected is "unread". */
 export async function readRequest(env: ClaudeEnv, text: string, runId: string, fetcher: typeof fetch = fetch, now = Date.now()): Promise<ModelReading> {
-  const { system, user } = plannerPrompt(text);
-  const a = await askClaude(env, { agent: UNDERSTAND_AGENT, runId, call: 1, taskType: "classification", complexity: "low", system, user, maxOutputTokens: MAX_OUTPUT_TOKENS, live: true }, fetcher, now);
+  const prompt = plannerPrompt(text);
+  const system = `${prompt.system}\n${UNDERSTAND_BRIEF_RULE}`;
+  const a = await askClaude(env, { agent: UNDERSTAND_AGENT, runId, call: 1, taskType: "classification", complexity: "low", system, user: prompt.user, maxOutputTokens: UNDERSTAND_MAX_OUTPUT_TOKENS, live: true }, fetcher, now);
   if (!a.ok) return { state: "unread", reason: a.reason };
   const parsed = parsePlanSuggestion(a.text);
   if (!parsed.ok) return { state: "unread", reason: parsed.reason };

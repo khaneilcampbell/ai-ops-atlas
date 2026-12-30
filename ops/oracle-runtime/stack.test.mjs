@@ -50,6 +50,29 @@ describe("Oracle runtime stack", () => {
     expect(read("host/atlas-runtime.service")).toMatch(/^TimeoutStartSec=infinity$/m);
   });
 
+  it("builds every worker image with the commit and time it came from, so a heartbeat names the deployed build", () => {
+    const service = read("host/atlas-runtime.service");
+    expect(service).toMatch(/^ExecStartPre=\/bin\/sh \/opt\/atlas\/src\/ops\/oracle-runtime\/host\/prepare-image\.sh$/m);
+    const prep = read("host/prepare-image.sh");
+    expect(prep).toContain('export ATLAS_BUILD_COMMIT="$(git -C "$src" rev-parse HEAD)"');
+    expect(prep).toContain('export ATLAS_BUILD_TIME="$(date -u +%Y%m%dT%H%MZ)"');
+    // Always ends in the local build when no matching ready-made image is there.
+    expect(prep.trim().split("\n").pop()).toBe("exec /usr/bin/docker compose -f compose.yaml build --pull");
+    // The run-time identity is the VM's own clone, whichever image is used.
+    expect(prep).toMatch(/> \/run\/atlas\/build\.env/);
+    expect(compose).toMatch(/env_file: \[\/run\/atlas\/worker\.env, \/run\/atlas\/build\.env\]/);
+    // The image is built from the same folder cloud-init cloned, which nothing pulls afterwards.
+    expect(init).toMatch(/git clone --quiet \$ATLAS_REPO \/opt\/atlas\/src/);
+    expect(init).not.toMatch(/git -C \/opt\/atlas\/src (pull|fetch)/);
+    expect(compose.match(/ATLAS_BUILD_COMMIT: \$\{ATLAS_BUILD_COMMIT:-unknown\}/g)).toHaveLength(2);
+    for (const file of ["Dockerfile", "Dockerfile.crew", "Dockerfile.browser"]) {
+      const df = read(`worker/${file}`);
+      expect(df).toMatch(/ARG ATLAS_BUILD_COMMIT=unknown\nARG ATLAS_BUILD_TIME=unknown\nENV ATLAS_BUILD_COMMIT=\$ATLAS_BUILD_COMMIT/);
+      // Declared after the last COPY/RUN, so a new commit never reinstalls CrewAI on the Micro.
+      expect(df.slice(df.indexOf("ARG ATLAS_BUILD_COMMIT"))).not.toMatch(/^(RUN|COPY) /m);
+    }
+  });
+
   it("moves between shapes by building the new VM before removing the old one", () => {
     const vm = main.match(/resource "oci_core_instance" "runtime" \{([\s\S]*?)\n\}/)[1];
     expect(vm).toMatch(/create_before_destroy = true/);
@@ -80,6 +103,29 @@ describe("Oracle runtime stack", () => {
     expect(main).toMatch(/prohibit_public_ip_on_vnic = true/); // bastion subnet
     expect(compose).not.toMatch(/^\s*ports:/m);
     expect(compose).not.toMatch(/docker\.sock/);
+  });
+
+  // ATLAS-RUNTIME-002 (Khaneil, 2026-12-30): ready-made images make a rebuild faster without trusting them blindly.
+  it("uses a ready-made image only when its label matches this checkout's worker files, else builds locally", () => {
+    const prep = read("host/prepare-image.sh");
+    const wf = readFileSync(new URL("../../.github/workflows/worker-image.yml", import.meta.url), "utf8");
+    // Both sides compute the tag with the same script, so they can't disagree.
+    expect(prep).toContain('sh "$here/host/image-key.sh" "$src" "$dockerfile"');
+    expect(wf).toContain("sh ops/oracle-runtime/host/image-key.sh . '${{ matrix.dockerfile }}'");
+    expect(wf).toContain("--label org.atlas.worker-inputs='${{ steps.key.outputs.tag }}'");
+    expect(prep).toMatch(/if \[ "\$label" = "\$tag" \]; then\n\s+docker tag "\$image:\$tag" atlas-runtime-worker:local/);
+    // Every input of the two Dockerfiles is in the key and in the workflow's paths.
+    const key = read("host/image-key.sh");
+    for (const p of ["ops/oracle-runtime/worker", "ops/crew-runtime/requirements.txt", "ops/crew-runtime/atlas_crew"]) {
+      expect(key).toContain(p);
+      expect(wf).toContain(`- ${p}`);
+    }
+    for (const df of ["Dockerfile", "Dockerfile.crew"])
+      for (const m of read(`worker/${df}`).matchAll(/^COPY (\S+)/gm)) expect(key.includes(m[1].replace(/\/$/, "")) || m[1].startsWith("ops/oracle-runtime/worker"), m[1]).toBe(true);
+    // Main only, no Oracle key, only its own token with package write.
+    expect(wf).toMatch(/if: github\.ref == 'refs\/heads\/main'/);
+    expect(wf).not.toMatch(/OCI_|secrets\.(?!GITHUB_TOKEN)/);
+    expect(wf).toMatch(/packages: write/);
   });
 
   it("keeps the backup bucket private and off atlas-key, so no service grant is needed", () => {

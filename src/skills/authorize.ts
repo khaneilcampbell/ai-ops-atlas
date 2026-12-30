@@ -6,7 +6,7 @@ import type { SkillProvider, SkillRegistry } from "./types";
 // server gateway call it before any provider is contacted, and a refusal names the rule that refused.
 // Order matters only for which reason is reported first; every rule must pass.
 
-export type RefusalRule = "unknown_skill" | "not_approved" | "not_assigned" | "tool_not_granted" | "provider_not_allowed" | "approval_missing" | "over_budget";
+export type RefusalRule = "unknown_skill" | "not_executable" | "not_approved" | "not_assigned" | "tool_not_granted" | "provider_not_allowed" | "approval_missing" | "over_budget";
 
 export type Authorization =
   | { ok: true; skillId: string; version: string }
@@ -33,6 +33,7 @@ export function authorizeSkill(req: AuthorizeRequest): Authorization {
   const no = (rule: RefusalRule, reason: string): Authorization => ({ ok: false, skillId: req.skillId, rule, reason });
   const s = skillById(req.skillId, reg);
   if (!s) return no("unknown_skill", `${req.skillId} is not in the skill registry`);
+  if (s.kind === "reference") return no("not_executable", `${s.name} is reference knowledge; agents read it, they don't run it`);
   if (s.status !== "approved" || !s.version) return no("not_approved", `${s.name} is ${s.status}, not approved`);
   if (!req.assigned.includes(s.id)) return no("not_assigned", `${req.agentId} is not assigned ${s.name}`);
   const granted = (req.grants ?? AGENT_GRANTS)[req.agentId] ?? [];

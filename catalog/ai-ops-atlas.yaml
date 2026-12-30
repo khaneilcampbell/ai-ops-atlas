@@ -1266,15 +1266,13 @@ agents:
     framework: GitHub Actions (Python, standard library)
     owned_by: atlas-health-monitor            # owning agent, added at Khaneil's request 2026-11-13
     runtime: GitHub-hosted runner
-    status: active
-    trigger: Every 3 hours, or by hand
-    source: ops/building-agents/agents.py
-    observe:
-      agent_feed: true
-    alerts:
-      failures: true
-      report_within: 7h
+    status: retired
+    trigger: Retired 2026-12-27 at Khaneil's ask; its GitHub Action and script are removed
+    # Retired 2026-12-27: Khaneil found its fresh/stale count annoying and pointless.
     last_run: null
+    history:
+      - at: 2026-12-27
+        event: "Retired at Khaneil's ask (\"annoying and pointless\"): the 3-hourly count and its silent alerts are gone. The Building agents GitHub Action and ops/building-agents/agents.py are deleted. Atlas Data Inventory still covers the data play"
     permissions:
       - 'GITHUB_TOKEN: public repository metadata read'
       - 'ATLAS_FEED_TOKEN: add-only reports to /api/hooks/agents'
@@ -2230,6 +2228,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Market Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-20
         event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Intelligence Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
+      - at: 2026-12-21
+        event: "Aire District launch (ATLAS-COM-002, Khaneil 2026-12-21): assigned Market Intelligence (sourced trend, competitor and pricing evidence for each collection) for Benjaire's first consumer brand. No new agent and no new permission. Made so far, all $0: three logo concepts, the five-design Launch Collection and five rendered videos (campaign AD-001, QA passed, waiting on Khaneil's approval). Nothing is registered, listed, published or paid; accounts, domain, listings and launch need Khaneil's approval"
     links:
       - label: n8n workflow draft (Atlas · Skill Runner, unpublished)
         url: https://khancam15.app.n8n.cloud/workflow/mA8Z82Yor3gnRSVK
@@ -2974,7 +2974,7 @@ agents:
       identity:
         display_name: Priya Raman
         accent: "#0D9488"
-        intro: "I watch whether Atlas itself is healthy. Atlas · Data Freshness Count counts the catalog every 3 hours, and Atlas · Map Inventory Sheet keeps the map list current. I report health; I don't repair anything."
+        intro: "I watch whether Atlas itself is healthy. Atlas · Map Inventory Sheet keeps the map list current. I report health; I don't repair anything."
         voice: "Status first, then numbers with timestamps. Says \"not connected\" plainly."
         appearance: "South Indian woman in her mid 30s, medium brown skin, black hair in a low ponytail, small gold stud earrings, sage-green cardigan over a charcoal t-shirt"
         portrait:
@@ -3000,13 +3000,12 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Email ops when a Flow or Shop workflow fails, Flag scheduled workflows that did not run on time, Count catalog data every 3 hours, Keep the map inventory list current, Group verified operational events into incidents, Run and verify approved read-only recovery playbooks]
+        tasks: [Email ops when a Flow or Shop workflow fails, Flag scheduled workflows that did not run on time, Keep the map inventory list current, Group verified operational events into incidents, Run and verify approved read-only recovery playbooks]
         tools: [Its automations]
         outputs: [The results of its automations, Incidents and recovery logs in Mission Control]
         inputs:
           - The catalog and map inventory
         dependencies:
-          - dataset-census
           - atlas-data-inventory
           - benjaire-flow-errors
           - benjaire-flow-missed-runs
@@ -3043,7 +3042,6 @@ agents:
         owns: []
         accountable_to: Khaneil
         automations:
-          dataset-census: observe
           atlas-system-health-check: understand
           atlas-data-inventory: observe
           agent-self-reports: understand
@@ -3139,13 +3137,12 @@ agents:
           level: observe
           evidence:
             state: configured
-            proof: Census and inventory keep no success record
+            proof: Data Inventory keeps no success record
           trigger: schedule
-          cadence: 0 */3 * * *
+          cadence: 20 7 * * *
           inputs:
           - Datasets
           runs:
-          - dataset-census
           - atlas-data-inventory
           deliverable:
             key: data-census

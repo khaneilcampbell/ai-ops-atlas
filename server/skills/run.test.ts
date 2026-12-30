@@ -67,7 +67,7 @@ describe("POST skills/<id>/run", () => {
     const r = await owner("POST", "skills/knowledge-synthesis/run", { agentId: "documentation-lead" });
     expect(r.status).toBe(200);
     expect(r.json.result).toBe("dry_run");
-    expect(r.json.skill).toBe("skill:knowledge-synthesis@1.1.0");
+    expect(r.json.skill).toBe("skill:knowledge-synthesis@1.2.0");
     expect(r.json.check.pass).toBe(true);
     expect(r.json.deliverable.retire).toHaveLength(2);
     expect(JSON.stringify(r.json.deliverable)).not.toContain("Never handed over");
@@ -85,7 +85,7 @@ describe("POST skills/<id>/run", () => {
     const r = await owner("POST", "skills/knowledge-synthesis/run", { agentId: "documentation-lead", submit: true });
     expect(r.status).toBe(201);
     const [run] = await db.query<J>("SELECT agent_id, input_ref, status, cost_usd::float AS cost FROM atlas.agent_runs WHERE id = $1", [r.json.runId]);
-    expect(run).toMatchObject({ agent_id: "documentation-lead", input_ref: "skill:knowledge-synthesis@1.1.0", status: "succeeded", cost: 0 });
+    expect(run).toMatchObject({ agent_id: "documentation-lead", input_ref: "skill:knowledge-synthesis@1.2.0", status: "succeeded", cost: 0 });
     const [mem] = await db.query<J>("SELECT verification, run_id, tags FROM atlas.memory_items WHERE id = $1", [r.json.memoryId]);
     expect(mem.verification).toBe("unverified");
     expect(mem.run_id).toBe(r.json.runId);
@@ -97,13 +97,13 @@ describe("POST skills/<id>/run", () => {
     expect(again.json.deliverable.items.length + again.json.deliverable.retire.length).toBe(3);
 
     let ev = await owner("GET", "skills/evidence");
-    expect(ev.json.runs).toEqual([expect.objectContaining({ agentId: "documentation-lead", skillId: "knowledge-synthesis", version: "1.1.0", passedChecks: true, ownerVerdict: null, costUsd: 0 })]);
+    expect(ev.json.runs).toEqual([expect.objectContaining({ agentId: "documentation-lead", skillId: "knowledge-synthesis", version: "1.2.0", passedChecks: true, ownerVerdict: null, costUsd: 0 })]);
 
     expect((await owner("POST", `memory/${r.json.memoryId}/review`, { action: "verify" })).status).toBe(200);
     ev = await owner("GET", "skills/evidence");
     expect(ev.json.runs[0].ownerVerdict).toBe("keep");
     const p = proficiency(
-      { assigned: true, controlled: { version: "1.1.0", passed: 4, total: 4 }, version: "1.1.0", runs: ev.json.runs },
+      { assigned: true, controlled: { version: "1.2.0", passed: 4, total: 4 }, version: "1.2.0", runs: ev.json.runs },
       Date.now(),
     );
     expect(p.level).toBe(2); // one kept run; Level 3 needs three

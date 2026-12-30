@@ -13,7 +13,7 @@ The agent feed (`/api/hooks/agents` → D1 `events` → `/api/events` → `src/l
 
 | Agent | Building | Last report seen |
 | --- | --- | --- |
-| dataset-census | Data Intelligence Center | 2026-11-17 03:48 UTC, ok |
+| dataset-census (retired 2026-12-27) | Data Intelligence Center | 2026-11-17 03:48 UTC, ok |
 | Flow missed-run check (5 agents) | Benjaire HQ | 2026-11-16 16:00 UTC, ok |
 | commerce-loop | Commerce Pipeline | 2026-11-16 15:00 UTC, failed |
 

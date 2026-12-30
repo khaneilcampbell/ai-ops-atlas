@@ -232,7 +232,7 @@ export async function fetchSiteBrief(fetcher: typeof fetch = fetch, app = isTaur
 export function missionReason(path: string): string {
   if (path === "missions") return "create an Atlas mission";
   const action = path.split("/").pop() ?? "";
-  const words: Record<string, string> = { start: "start", pause: "pause", resume: "resume", cancel: "stop", accept: "accept", "close-partial": "close", retry: "retry a task in" };
+  const words: Record<string, string> = { start: "start", pause: "pause", resume: "resume", cancel: "stop", accept: "accept", "close-partial": "close", retry: "retry a task in", "free-ai-only": "change the AI rule for" };
   return `${words[action] ?? action} this Atlas mission`;
 }
 
@@ -290,6 +290,8 @@ export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
 
 export type MissionAction = "start" | "pause" | "resume" | "cancel" | "accept" | "close-partial" | "advance";
 export const missionAction = (id: string, action: MissionAction, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(id)}/${action}`, {}, fetcher);
+/** "Free AI only for this mission" on or off (ATLAS-CTRL-001 Phase 4). On holds every paid AI step; it never widens anything. */
+export const setMissionFreeAiOnly = (id: string, on: boolean, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(id)}/free-ai-only`, { on }, fetcher);
 export const retryMissionTask = (id: string, taskId: string, fetcher: typeof fetch = fetch) =>
   post(`${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/retry`, {}, fetcher);
 export const checkMissionsNow = (fetcher: typeof fetch = fetch) => post("tick", {}, fetcher);

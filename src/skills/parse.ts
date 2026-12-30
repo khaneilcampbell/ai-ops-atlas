@@ -1,5 +1,5 @@
 import * as yaml from "js-yaml";
-import { MEMORY_WRITES, REQUIRED_SECTIONS, SKILL_OBJECTIVES, SKILL_PROVIDERS, SKILL_RISKS, SKILL_STATUSES, type MemoryWrite, type SkillDepartment, type SkillEntry, type SkillObjective, type SkillPackage, type SkillProvider, type SkillRisk, type SkillStatus } from "./types";
+import { MEMORY_WRITES, REQUIRED_SECTIONS, SKILL_DOMAINS, SKILL_KINDS, SKILL_OBJECTIVES, SKILL_PROVIDERS, SKILL_RISKS, SKILL_STATUSES, type MemoryWrite, type SkillDepartment, type SkillDomain, type SkillEntry, type SkillKind, type SkillObjective, type SkillPackage, type SkillProvider, type SkillRisk, type SkillStatus } from "./types";
 
 // Plain parsing of the skill registry and SKILL.md files. No file access here: callers pass text in
 // (Vite bundles it in the app; tests read the files). Anything unexpected becomes a problem string.
@@ -8,6 +8,9 @@ import { MEMORY_WRITES, REQUIRED_SECTIONS, SKILL_OBJECTIVES, SKILL_PROVIDERS, SK
 export const SKILL_NAME_RE = /^(?!-)(?!.*--)[a-z0-9-]{1,64}(?<!-)$/;
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** A repository-relative file path: no leading slash, no "..", no URL. */
+const REPO_PATH_RE = /^(?!\/)(?!.*\.\.)(?!.*:\/\/)[A-Za-z0-9._/-]+$/;
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
@@ -48,12 +51,18 @@ export function parseRegistryYaml(text: string): { departments: SkillDepartment[
     if (!status) problems.push(`${id}: unknown status ${String(s.status)}`);
     const objectives = strs(s.objectives).filter((o): o is SkillObjective => (SKILL_OBJECTIVES as readonly string[]).includes(o));
     if (!objectives.length || objectives.length !== strs(s.objectives).length) problems.push(`${id}: objectives must be ascend, genesis or frontier`);
+    const domain = oneOf<SkillDomain>(s.domain, SKILL_DOMAINS);
+    if (!domain) problems.push(`${id}: domain must be one of ${SKILL_DOMAINS.join(", ")}`);
+    const kind = s.kind === undefined ? "executable" : oneOf<SkillKind>(s.kind, SKILL_KINDS);
+    if (!kind) problems.push(`${id}: kind must be executable or reference`);
     const providers = strs(s.providers).filter((p): p is SkillProvider => (SKILL_PROVIDERS as readonly string[]).includes(p));
     if (providers.length !== strs(s.providers).length) problems.push(`${id}: unknown provider`);
     const entry: SkillEntry = {
       id,
       name: typeof s.name === "string" ? s.name : id,
       category: typeof s.category === "string" ? s.category : "",
+      domain: domain ?? "",
+      kind: kind ?? "executable",
       status: status ?? "draft",
       objectives,
       tools: strs(s.tools),
@@ -63,6 +72,20 @@ export function parseRegistryYaml(text: string): { departments: SkillDepartment[
       history: [],
     };
     if (entry.status !== "planned") {
+      const rv = isObj(s.review) ? s.review : null;
+      if (rv && typeof rv.last === "string" && DATE_RE.test(rv.last) && typeof rv.every_days === "number" && Number.isInteger(rv.every_days) && rv.every_days > 0 && rv.every_days <= 365)
+        entry.review = { last: rv.last, everyDays: rv.every_days };
+      else problems.push(`${id}: review needs last (YYYY-MM-DD) and every_days (1-365)`);
+    }
+    if (entry.status !== "planned" && entry.kind === "reference") {
+      // Reference knowledge: read, never run. It names the file it points at and holds no tools or model.
+      if (typeof s.reference === "string" && REPO_PATH_RE.test(s.reference)) entry.reference = s.reference;
+      else problems.push(`${id}: a reference skill names a repository file in reference`);
+      if (entry.tools.length || entry.providers.length || s.model_tier !== undefined || s.budget !== undefined) problems.push(`${id}: a reference skill has no tools, providers, model tier or budget`);
+    } else if (entry.status !== "planned") {
+      if (s.reference !== undefined) problems.push(`${id}: only a reference skill has a reference`);
+      if (s.standard === undefined || s.standard === 1 || s.standard === 2) entry.standard = (s.standard as 1 | 2 | undefined) ?? 1;
+      else problems.push(`${id}: standard must be 1 or 2`);
       if (typeof s.version !== "string" || !VERSION_RE.test(s.version)) problems.push(`${id}: version must look like 1.0.0`);
       else entry.version = s.version;
       entry.risk = oneOf<SkillRisk>(s.risk, SKILL_RISKS);

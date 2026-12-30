@@ -8,19 +8,42 @@ Phase 1 audit, architecture and backlog: <https://claude.ai/artifact/61kWUxCPVUh
 
 | Piece | Location | Notes |
 |---|---|---|
-| Portable method | `skills/<id>/SKILL.md` | Open Agent Skills format (`name`, `description`, `metadata`). Sections: Purpose, Inputs, Method, Quality requirements, Deliverable, Failure handling, Evaluation. Under 500 lines. No permissions, no scripts. |
+| Portable method | `skills/<id>/SKILL.md` | Open Agent Skills format (`name`, `description`, `metadata`). Sections: Purpose, Inputs, Method, Quality requirements, Deliverable, Failure handling, (standard 2) Safety restrictions, Evaluation. Under 500 lines. No permissions, no scripts. |
 | Eval cases | `skills/<id>/evals/cases.yaml` | Fixed sample deliverables with the verdict the checks must give, plus rubric items for a reviewer model (off until model spend is approved). |
 | Governance | `catalog/skills/skills.yaml` | Status, version history with sha256, risk, tools, providers, model tier, budget, memory policy, approvals, rollback, provenance, programs (Ascend, Genesis, Frontier). |
 | Assignments | `catalog/*.yaml` agent `registry.skills` (foundational, departmental, specialized) | Assigning a skill grants nothing. |
-| Logic | `src/skills/` | `parse.ts`, `registry.ts` (`SKILL_REGISTRY`, `skillsOf`, `assignmentProblems`), `authorize.ts`, `quality.ts`. |
+| Logic | `src/skills/` | `parse.ts`, `registry.ts` (`SKILL_REGISTRY`, `skillsOf`, `assignmentProblems`), `authorize.ts`, `quality.ts`, `card.ts` (standard skill card, domain coverage). |
+
+## The skill standard (ATLAS-KNOW-001, 2026-12-30)
+
+The shared skill library is this registry; there is no second list (the vault's `wiki/skills/` notes are
+generated from it). Every skill carries:
+
+- **domain**: one of 12 competency domains (`SKILL_DOMAINS`): AI engineering, software development,
+  cybersecurity, cloud infrastructure, business strategy, financial analysis, project management, research and
+  intelligence, marketing and commerce, quality assurance, workflow automation, document and presentation
+  generation. `category` still names the governing department.
+- **kind**: `executable` (a checked SKILL.md an agent runs) or `reference` (knowledge an agent reads, such as an
+  Academy competency; it names its file in `reference`, holds no tools or model, and `authorizeSkill` refuses it
+  with `not_executable`). A document is never an executable skill until the registry checks its package.
+- **review**: `{ last, every_days }`; the card flags an overdue review.
+- **standard**: 2 adds a `## Safety restrictions` section (at least two bullets, after Failure handling). 13 of
+  14 approved skills are on standard 2. `deep-research` stays on 1 until its n8n Skill Runner draft is updated
+  (its version is pinned there).
+
+`skillCard(skill, agents)` assembles the standard card from the registry, the SKILL.md and the catalog: id,
+purpose, applicable agents (from `registry.skills`, never stored), tools with names, inputs, method, outputs,
+validation, safety, risk, approvals, version, last review, review due, and the gaps that keep it from the current
+standard. `domainCoverage` shows approved, planned and staffed skills per domain. Tests:
+`src/skills/standard.test.ts`.
 
 ## Rules the code enforces
 
 - **A skill never adds a tool.** `authorizeSkill` passes only when the agent's `AGENT_GRANTS`
   (`src/intelligence/capabilities.ts`) already hold every tool the skill lists. Refusals name the rule:
-  `unknown_skill`, `not_approved`, `not_assigned`, `tool_not_granted`, `provider_not_allowed`,
+  `unknown_skill`, `not_executable`, `not_approved`, `not_assigned`, `tool_not_granted`, `provider_not_allowed`,
   `approval_missing`, `over_budget`.
-- **Planned skills never run.** The 52 departmental skills are in the taxonomy as `planned` only.
+- **Planned skills never run.** The 55 departmental skills are in the taxonomy as `planned` only.
 - **Versions are pinned.** Each approved skill's package sha256 must equal its last `history` entry, so
   any edit needs a new version (test: `src/skills/skills.test.ts`). Rollback = revert, the previous
   version is back.
