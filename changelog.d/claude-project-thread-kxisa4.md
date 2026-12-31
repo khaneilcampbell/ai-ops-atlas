@@ -1,1 +1,1 @@
-- 2026-12-31 · Every live mission result now gets Atlas's free rules check as it comes in. A result that fails shows "Failed Atlas checks" and the reasons on the mission's outcome card. Nothing is spent, no Task Center items are added, and you can still accept the mission (#PR)
+- 2026-12-31 · Every live mission result now gets Atlas's free rules check as it comes in. A result that fails shows "Failed Atlas checks" and the reasons on the mission's outcome card. Nothing is spent, no Task Center items are added, and you can still accept the mission (#898)
