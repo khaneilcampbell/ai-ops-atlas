@@ -6,6 +6,7 @@ import type { MissionEnvelope } from "../missions/engine";
 import type { RepoHealthEnv } from "./repoHealth";
 import { runIdOf } from "./repoHealth";
 import type { JobRow } from "./queue";
+import { reasoningShape } from "../intelligence/claude";
 import { CLAUDE_SYSTEM, collectExecFacts, execAggregate, normalGapKey, execAssessInfer, validateExecAssessment, EXEC_ASSESS_AGENT, EXEC_ASSESS_WORK, EXEC_ROUTE, EXEC_TOOLS, OWNERS, type ExecFacts, type ExecSources } from "./executiveAssessment";
 import { RUNTIME_ADAPTERS } from "../../src/missions/adapters";
 import { TEMPLATES } from "../../src/missions/templates";
@@ -264,6 +265,18 @@ describe("executive assessment: fixes from ATLAS-022's first live run (2026-12-3
 });
 
 describe("executive assessment: the reasoning call", () => {
+  it("asks Claude Haiku with thinking off, so the answer gets the whole output ceiling (ATLAS-023 was cut off by default thinking)", async () => {
+    const { e, src } = env();
+    const m = models();
+    await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    const body = JSON.parse(m.seen[0].body) as { model: string; max_tokens: number; thinking?: unknown; output_config?: unknown };
+    expect(body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 1_000, thinking: { type: "disabled" } });
+    expect(body.output_config).toBeUndefined();
+    // Sonnet 5.5 and Opus 5.5 refuse thinking off: they get the lowest effort instead.
+    expect(reasoningShape("claude-sonnet-5-5")).toEqual({ output_config: { effort: "low" } });
+    expect(reasoningShape("claude-opus-5-5")).toEqual({ output_config: { effort: "low" } });
+  });
+
   it("answers from Claude Haiku first with one call inside the step's cap, and asks Gemini nothing", async () => {
     const { e, sqlite, src } = env();
     const m = models();
