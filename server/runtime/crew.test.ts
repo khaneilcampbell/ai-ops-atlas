@@ -409,6 +409,18 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
       expect(urls.filter((u) => u.includes("anthropic"))).toHaveLength(1);
     });
 
+    // ATLAS-021, 2026-12-31 03:05Z: Andre's last investigation step (an "advanced" call) was cut off at Claude's
+    // flat 2,000-token limit three times; Gemini gets 4,000 for that slot.
+    it("gives Claude the same output room as Gemini for the call's slot, and the gateway lets it through", async () => {
+      const sent: number[] = [];
+      const fetcher = (async (_u: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body)).max_tokens), anthropicOk(JSON.stringify(PLAN)))) as unknown as typeof fetch;
+      const db = sqliteD1();
+      await crewInfer(claudeEnv(db), ops, planBody, { fetcher }, NOW); // action_plan: light
+      const security = { task_key: "security_review", call: OPS_MAX_STEPS + 1, sources: [], prior: { ops_review: { overall: "degraded" } }, live: true, steps: [], feedback: [] };
+      await crewInfer(claudeEnv(db), ops, security, { fetcher }, NOW, async () => ({ missions: [{ state: "running", n: 1 }], open_tasks: [{ state: "blocked", n: 3 }] })); // security_review: advanced
+      expect(sent).toEqual([2_000, 4_000]);
+    });
+
     it("keeps the route in step with the mission adapters and the agents' Claude shares", async () => {
       const { CREW_ROUTE } = await import("./crew");
       const { RUNTIME_ADAPTERS } = await import("../../src/missions/adapters");

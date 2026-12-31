@@ -6,13 +6,17 @@
 // the call cap all apply, and the cost shows in API Usage.
 
 import { askClaude, type ClaudeEnv } from "./claude";
-import { inferUserText, resolveContext, sensitiveFindings, SYSTEM_RULES, type InferRequest, type ResolvedContext } from "./gemini";
+import { inferUserText, MAX_OUTPUT, resolveContext, sensitiveFindings, SYSTEM_RULES, type InferRequest, type ResolvedContext } from "./gemini";
 import { evidenceRefs, GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 import { GEMINI_PILOT } from "../../src/intelligence/providers";
 import { readAgentConfig } from "./agentConfigStore";
 
 /** Output tokens Claude may use for one crew answer (the gateway caps it again by the agent's limits). */
-export const CLAUDE_CREW_MAX_OUTPUT = 2_000;
+/**
+ * Claude gets the same output room as Gemini for the crew call's slot. A flat 2,000 cut off Andre's last
+ * investigation step (an "advanced" call) on ATLAS-021, 2026-12-31 03:05Z, three times.
+ */
+export const claudeCrewMaxOutput = (slot: InferRequest["slot"]) => MAX_OUTPUT[slot];
 
 export type ClaudeInferAnswer =
   | { status: "done"; id: string; model: string; answer: unknown; unsupportedCitations: string[]; usage: { inputTokens: number; outputTokens: number; costUsd: number } }
@@ -76,7 +80,7 @@ export async function claudeInfer(env: ClaudeEnv, r: InferRequest, runId: string
 
   const a = await askClaude(env, {
     agent: r.agent, runId, call: 1, taskType: "research", complexity: "low",
-    system: claudeSystem(r.schema), user: inferUserText(r, resolved), maxOutputTokens: CLAUDE_CREW_MAX_OUTPUT, live: r.live,
+    system: claudeSystem(r.schema), user: inferUserText(r, resolved), maxOutputTokens: claudeCrewMaxOutput(r.slot), live: r.live,
   }, withSignal(deps.fetcher ?? fetch, deps.signal), now);
   if (!a.ok) return { status: a.state, reason: a.reason, id: a.logId, costUsd: a.costUsd !== undefined && Number.isFinite(a.costUsd) ? a.costUsd : 0 };
 

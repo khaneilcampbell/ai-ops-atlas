@@ -403,3 +403,10 @@ the site it is now the task's `max_cost_usd`, at least $0.05 and at most the wor
 (`crewBudgetUsd` in `server/runtime/crew.ts`); without a key it stays $0. It is a backstop only: the gateway's
 reservation still refuses any call past the agent's monthly share or Atlas's stop (tested). Crew reports now
 carry their Claude cost from the gateway log (all `<run>.c<call>` rows), so the mission's spend shows it.
+
+**Claude's answer length (2026-12-31).** Claude crew calls had a flat 2,000-token output limit, and the crews'
+`lightLimits` capped output at 2,000 too, so Andre's last investigation step (an "advanced" call, 4,000 on
+Gemini) was cut off three times on ATLAS-021 (03:05Z). Claude now gets Gemini's room for the call's slot
+(`claudeCrewMaxOutput`, `MAX_OUTPUT` in `server/intelligence/gemini.ts`), and the three crew agents'
+`lightLimits` allow 4,000 output. Worst case per Haiku call: 24k in + 4k out = $0.0044, under the $0.02 light
+call cap; the monthly shares are unchanged.
