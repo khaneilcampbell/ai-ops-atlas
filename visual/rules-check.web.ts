@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { goTo, openAtlas, settle } from "./atlas";
 import { answer } from "./github";
 import type { Db } from "../server/data/db";
@@ -76,6 +76,8 @@ type Data = Awaited<ReturnType<typeof engineData>>;
 
 /** The report as a live, unchecked result; with the check, its atlas-rules failure on the receipt. */
 function asLive(data: Data): Data {
+  type Row = Record<string, unknown> & { key: string; version: number; at: string };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a screenshot fixture edits the served JSON in place
   const d = structuredClone(data) as any;
   const id = d.o.missions[0].id;
   for (const m of d.o.missions) m.mode = "live";
@@ -83,7 +85,7 @@ function asLive(data: Data): Data {
   for (const x of d.details[id].deliverables) x.dryRun = false;
   const r = d.receipts[id];
   r.mode = "live";
-  const report = d.details[id].deliverables.find((x: any) => x.key === "executive-report");
+  const report = d.details[id].deliverables.find((x: Row) => x.key === "executive-report") as Row;
   if (!BEFORE)
     r.verification.reviews.latest.push({
       deliverableKey: report.key, version: report.version, lens: "commercial", reviewer: "atlas-rules", verdict: "verification_failed", method: "rules", at: report.at,
