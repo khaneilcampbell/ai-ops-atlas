@@ -130,7 +130,7 @@ describe("Andre: monthly memo", () => {
     expect(f.inquiries["2026-11"]).toMatchObject({ received: 2, spam: 1 });
     const sent = JSON.stringify(out.claudeBody);
     for (const pii of ["buyer@example.com", "Jane Doe", "jane@doe-studio.net", "secret"]) expect(sent).not.toContain(pii);
-    expect(out.claudeBody.model).toBe("claude-sonnet-5-5");
+    expect(out.claudeBody.model).toBe("claude-sonnet-5-6");
   });
   it("leaves test submissions out of the inquiry counts and says how many", () => {
     const withTests = [...inquiries,

@@ -319,7 +319,7 @@ agents:
     purpose: >-
       Owns the brute-force detection lab: the detection search for repeated failed logons, the case notes written from its results, and the tests that keep both working. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: Khaneil runs the detection and case notes; tests run on every change

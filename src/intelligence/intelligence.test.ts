@@ -194,7 +194,7 @@ describe("model routing", () => {
   it("uses no AI for deterministic work and the right tier for the rest", () => {
     expect(routeModel({ taskType: "validation" })).toMatchObject({ tier: 0, model: null, estimatedUsd: 0 });
     expect(routeModel({ taskType: "classification" })).toMatchObject({ tier: 1, model: "claude-haiku-5-5" });
-    expect(routeModel({ taskType: "research", complexity: "high" })).toMatchObject({ tier: 2, model: "claude-sonnet-5-5" });
+    expect(routeModel({ taskType: "research", complexity: "high" })).toMatchObject({ tier: 2, model: "claude-sonnet-5-6" });
     expect(routeModel({ taskType: "summary", complexity: "high" }).tier).toBe(2);
   });
 

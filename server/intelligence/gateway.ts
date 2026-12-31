@@ -309,7 +309,7 @@ export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now
       reasons.push(`${provider} is switched off in Atlas${sw.reason ? ` (${sw.reason})` : ""}.`);
       continue;
     }
-    const route = routeModel({ taskType: r.taskType, complexity: r.complexity, sensitivity: r.sensitivity, estInputTokens: r.estInputTokens, estOutputTokens: r.maxOutputTokens, provider, frontier: policy.frontier });
+    const route = routeModel({ taskType: r.taskType, complexity: r.complexity, sensitivity: r.sensitivity, estInputTokens: r.estInputTokens, estOutputTokens: r.maxOutputTokens, provider, frontier: policy.frontier, agent: r.agent });
     if (route.tier === 0 || !route.model) return deny(route.held ?? "This work runs without a model.");
     const slot = (Object.entries(PROVIDER_MODELS[provider]).find(([, p]) => p.model === route.model)?.[0] ?? "light") as ModelSlot;
     const lim = limitsFor(r, slot);

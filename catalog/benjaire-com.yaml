@@ -351,7 +351,7 @@ agents:
     purpose: >-
       n8n agent that researches, scores and recommends the next best product for Benjaire each month, running five research roles in order and emailing Khaneil the brief.
     framework: n8n Agent
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-5. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: 'Schedule: 09:00 ET on the 1st of each month (task "Monthly next-product report")'
@@ -605,7 +605,7 @@ agents:
     purpose: >-
       Builds a long list of 6 to 10 product ideas for Benjaire with dated, linked demand signals from web search.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-5. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -679,7 +679,7 @@ agents:
     purpose: >-
       Maps who already sells each shortlisted idea, their prices, ratings and review complaints, and proposes a differentiation angle.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-5. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -751,7 +751,7 @@ agents:
     purpose: >-
       Defines who would buy each shortlisted idea, their pains in their own words, buying triggers and the cheapest channels to reach them.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-5. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -823,7 +823,7 @@ agents:
     purpose: >-
       Ranks candidate ideas with the Benjaire weighted scorecard and picks one top recommendation plus two runners-up.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-5. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -894,7 +894,7 @@ agents:
     purpose: >-
       Turns the research and scorecard into a decision-ready brief of about 900 words with a 30-day validation plan and numeric success metrics.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-5. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -1673,7 +1673,7 @@ agents:
     purpose: >-
       Makes sure every benjaire.com inquiry is received, sorted, answered and followed up: the contact form, Claude intake sorting, reply drafts in Atlas, status links, reply reminders and the Monday digest. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: A contact form submission, plus scheduled reminders and the Monday digest
@@ -1913,7 +1913,7 @@ agents:
     purpose: >-
       Looks after every Benjaire shop buyer: sends the day 2 and day 12 follow up emails once per order. Each paid order is verified and delivered by Order Delivery in the commerce pipeline. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: none on purpose (src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: A completed checkout, plus scheduled follow ups
@@ -2063,7 +2063,7 @@ agents:
       Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Since 2026-12-06 it also has a monthly performance memo
       n8n workflow (published in n8n), which counts last month's paid orders, inquiries and products and has Claude Sonnet write the memo.
     framework: Atlas agent (on request) and its monthly memo n8n workflow
-    model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); Claude Haiku first, free Gemini as backup, in his CrewAI operations crew (since 2026-12-30); none otherwise
+    model: "Claude Sonnet 5.6 in its monthly memo workflow (moved from 5.5 on 2026-12-31, n8n run 3926) (one call a month, capped at $0.15 a run); Claude Haiku first, free Gemini as backup, in his CrewAI operations crew (since 2026-12-30); none otherwise. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: On request through Atlas missions and the Task Center
     status: active
     trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)

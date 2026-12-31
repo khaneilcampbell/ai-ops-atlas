@@ -12,6 +12,8 @@ const PRICES = {
   'claude-haiku-5-5': { provider: 'anthropic', in: 0.1, out: 0.5 },
   'claude-sonnet-5-5': { provider: 'anthropic', in: 2, out: 10 },
   'claude-opus-5-5': { provider: 'anthropic', in: 4, out: 20 },
+  'claude-sonnet-5-6': { provider: 'anthropic', in: 2, out: 10 },
+  'claude-opus-5-6': { provider: 'anthropic', in: 4, out: 20 },
   'gpt-6-luna': { provider: 'openai', in: 0.1, cached: 0.01, out: 0.5 },
   'gpt-6.1-terra': { provider: 'openai', in: 1, cached: 0.05, out: 5 },
   'gpt-6.2-sol': { provider: 'openai', in: 2, cached: 0.1, out: 10 },

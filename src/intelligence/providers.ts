@@ -5,7 +5,7 @@
 // keeps equal to this file.
 //
 // Prices are published list prices, used only for estimates and for stopping before a cap. Billed
-// cost always comes from the provider's own console. Checked 2026-12-08:
+// cost always comes from the provider's own console. Checked 2026-12-08 (Claude rechecked 2026-12-31):
 //   Anthropic https://platform.claude.com/docs/en/about-claude/pricing
 //   OpenAI    https://developers.openai.com/api/docs/pricing
 
@@ -29,9 +29,10 @@ export interface ModelPrice {
 export const PROVIDER_MODELS: Readonly<Record<ProviderId, Readonly<Record<ModelSlot, ModelPrice>>>> = {
   anthropic: {
     light: { model: "claude-haiku-5-5", provider: "anthropic", inputPerM: 0.1, outputPerM: 0.5 },
-    advanced: { model: "claude-sonnet-5-5", provider: "anthropic", inputPerM: 2, outputPerM: 10 },
-    code: { model: "claude-opus-5-5", provider: "anthropic", inputPerM: 4, outputPerM: 20 },
-    frontier: { model: "claude-sonnet-5-5", provider: "anthropic", inputPerM: 2, outputPerM: 10 },
+    // Khaneil, 2026-12-31 ("assign all agents a claude model"): the 5.6 Sonnet and Opus, same list price as 5.5.
+    advanced: { model: "claude-sonnet-5-6", provider: "anthropic", inputPerM: 2, outputPerM: 10 },
+    code: { model: "claude-opus-5-6", provider: "anthropic", inputPerM: 4, outputPerM: 20 },
+    frontier: { model: "claude-sonnet-5-6", provider: "anthropic", inputPerM: 2, outputPerM: 10 },
   },
   openai: {
     light: { model: "gpt-6-luna", provider: "openai", inputPerM: 0.1, cachedInputPerM: 0.01, outputPerM: 0.5 },
@@ -54,10 +55,20 @@ export const OPENAI_WEB_SEARCH_USD_PER_CALL = 0.01;
 /** Claude web search: $10 per 1,000 searches (Anthropic pricing, checked 2026-12-09). */
 export const ANTHROPIC_WEB_SEARCH_USD_PER_CALL = 0.01;
 
+/**
+ * Claude models Atlas still prices but no slot names: the 5.5 Sonnet and Opus that n8n workflows and the Mac
+ * app's own reviews may still call until they move to 5.6. Same list prices (checked 2026-12-31).
+ */
+export const OTHER_CLAUDE_MODELS: readonly ModelPrice[] = [
+  { model: "claude-sonnet-5-5", provider: "anthropic", inputPerM: 2, outputPerM: 10 },
+  { model: "claude-opus-5-5", provider: "anthropic", inputPerM: 4, outputPerM: 20 },
+];
+
 /** Every model the gateway knows, by name, for pricing a provider-reported usage line. */
 export function priceOfModel(model: string): ModelPrice | null {
   const m = model.toLowerCase();
-  for (const p of PROVIDERS) for (const slot of Object.values(PROVIDER_MODELS[p])) if (m === slot.model || m.startsWith(`${slot.model}-`)) return slot;
+  const known = [...PROVIDERS.flatMap((p) => Object.values(PROVIDER_MODELS[p])), ...OTHER_CLAUDE_MODELS];
+  for (const slot of known) if (m === slot.model || m.startsWith(`${slot.model}-`)) return slot;
   return null;
 }
 
@@ -117,7 +128,8 @@ export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
   // Khaneil replaced that key on 2026-12-26 (the old one expired 2026-12-28).
   // Khaneil, 2026-12-30 (card "Crews: Claude first, Gemini backup"): +$1.00 for the three crew agents' Claude
   // shares (Leila $0.50, Andre $0.40, Connor $0.10) on top of 12.5 (PR 876, Yusuf's $10).
-  anthropic: { platformLimitUsd: 25, atlasStopUsd: 13.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
+  // Khaneil's card 2026-12-31 ("Yes, both"): +$0.50 for Daniel's and Eleanor's Claude shares, so 14.
+  anthropic: { platformLimitUsd: 25, atlasStopUsd: 14, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
   // INTEL-001 (Khaneil, 2026-12-18): $0. Free-tier Google AI Studio project only, no billing account.
   // The site holds the key and calls Gemini itself (server/intelligence/gemini.ts); n8n never does.
   gemini: { platformLimitUsd: 0, atlasStopUsd: 0, where: { label: "Google AI Studio rate limits", url: "https://aistudio.google.com/rate-limit" }, enableVar: "INTELLIGENCE_GEMINI" },
@@ -153,15 +165,16 @@ export interface AgentIntelligence {
  * The six pilot agents (Khaneil's brief, 2026-12-08; minimal OpenAI usage, 2026-12-15). Claude is first
  * for every agent that has a Claude share, so GPT runs only as a fallback or when a validation run asks
  * for the other provider. OpenAI shares add up to $3.50 under the $4 Atlas stop and the $5 platform
- * limit. Anthropic shares stay within $1 of the Atlas stop below ($13.50: $12.50 with Yusuf's $10 from PR 876, plus the crews' $1.00, 2026-12-30).
+ * limit. Anthropic shares stay within $1 of the Atlas stop below ($14.00: $12.50 with Yusuf's $10 from PR 876, plus the crews' $1.00, 2026-12-30, plus Daniel's and Eleanor's $0.50, 2026-12-31).
  */
 export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-executive": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.5, openai: 1 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
   "market-research": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 1.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
   "career-studio-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.5 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
   "development-hub-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
-  "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
-  "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
+  // Khaneil's card 2026-12-31 ("Yes, both"): Daniel and Eleanor get a Claude share ($0.25 each) and ask Claude first; GPT stays the fallback.
+  "atlas-release-manager": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only check of release notes (Claude first, GPT as fallback); never fixes or merges." },
+  "documentation-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check (Claude first, GPT as fallback); never edits." },
   // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
   "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 10 }, runsPerDay: 40, frontier: false, lightLimits: { input: 24_000, output: 2_000 }, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request). His executive assessment on the Oracle worker (EXEC-ASSESS-001) uses this share first (Claude Haiku, capped at $0.01 a step), with Gemini's free tier as the backup; plans nothing himself. He also studies books Khaneil adds to the Learning Library, one chapter-sized call at a time (light slot, up to 24,000 tokens in), capped at $0.10 a book (ATLAS-LEARN-001)." },
   // Khaneil, 2026-12-30 (card "Crews: Claude first, Gemini backup", after Gemini's free daily quota stopped

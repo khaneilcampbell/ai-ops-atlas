@@ -1304,7 +1304,7 @@ agents:
     purpose: >-
       Runs the commerce pipeline end to end: drafts the next product listing and design, publishes it after Khaneil approves, delivers each order, reports Monday sales, and keeps the pipeline scripts tested. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: Its automations run on schedules, approvals and orders

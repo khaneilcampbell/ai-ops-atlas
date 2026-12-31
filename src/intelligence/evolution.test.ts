@@ -50,8 +50,8 @@ describe("AI capability registry", () => {
   it("derives agents from grants and budgets; every one is a catalog agent", () => {
     for (const r of AI_RESOURCES) expect(authorizedAgents(r).filter((a) => !ids.has(a))).toEqual([]);
     expect(authorizedAgents(resource("anthropic-api")!)).toContain("market-research");
-    // Daniel and Eleanor have gateway grants but no Claude budget.
-    expect(authorizedAgents(resource("anthropic-api")!)).not.toContain("atlas-release-manager");
+    // Daniel and Eleanor got Claude shares on Khaneil's card of 2026-12-31.
+    expect(authorizedAgents(resource("anthropic-api")!)).toContain("atlas-release-manager");
     expect(authorizedAgents(resource("claude-code-runner")!)).toEqual(["atlas-engineer"]);
   });
 
