@@ -24,12 +24,11 @@ vault work (ATLAS-KNOW-001, `ops/vault-sync/`, `server/knowledge/search.ts`).
    task lessons. **0** knowledge candidates have ever been reviewed, **0** per-agent knowledge
    grants exist, and **none** of the 91 memories records what kind of truth it is (fact, decision,
    assumption, history). Atlas records 1 decision; Khaneil's real decisions live in project threads.
-2. **What is actually reachable?** Inside Claude sessions, Gmail works again (it was expired on
-   Dec 26), along with Calendar, Notion and Drive. Those connectors are **Claude-assisted only** and
-   can't be handed to Atlas agents. Atlas's own runtime has 20 n8n credentials; its Gmail credential
-   is used to **send** review emails and has never been tested for reading. **No Atlas capability
-   reads Gmail or Calendar.** ChatGPT (Plus) has no API or connector path; the only routes are a data
-   export or the context pack. No ChatGPT or Claude conversation export exists on the Mac yet.
+2. **What is actually reachable?** Claude's own connectors are **Claude-assisted only** and can't be
+   handed to Atlas agents. **No Atlas capability reads mail or calendars**, and no agent can read
+   personal data. ChatGPT has no API or connector path on the current plan; the only routes are a
+   data export or the context pack. No conversation export has been given to Atlas yet. Details are
+   in the private PDF.
 3. **What is the smallest meaningful next step?** The conversation-to-knowledge pipeline is already
    built and has never been fed: the Mac app reads a ChatGPT or Claude export on the device, screens
    it with no model and no network, and sends only the passages Khaneil ticks to the review queue.
@@ -75,34 +74,15 @@ own that.
 
 ## 2. Connector capability matrix
 
-Four states, never merged: **Configured** (a credential or connector exists), **Connected** (a
-read-only call answered today), **Authorized** (an Atlas agent has a capability that uses it),
-**Tested** (a real run produced a result Atlas recorded). "Claude-assisted" means the connector
-works only inside a Claude session and can't be given to Atlas agents.
-
-| Service | Method | Configured | Connected (today) | Authorized agents | Tested | Operations | Sensitivity | Costs / limits | Missing | Recommended use |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Gmail | Claude connector | Yes | **Yes** (labels read 06:20Z) | None (Claude-assisted) | Probe only | Search, read, draft, send, label | High | None | Can't reach Atlas runtime | Claude-prepared inbox digest on request |
-| Gmail | n8n OAuth credential | Yes | Not probed (would need a run) | Review-email workflows (send) | Send: yes; read: **never** | Send; read scope unknown | High | n8n executions | Read scope and an Atlas capability | Pilot A source, after OK |
-| Google Calendar | Claude connector | Yes | **Yes** (2 calendars) | None | Probe only | Events, free/busy, create | Medium-high | None | No runtime credential | Pilot A "today's commitments" |
-| Google Sheets | n8n OAuth | Yes | Yes (registry refresh) | Registry workflows | Yes, every 4 h | Read, write | Medium | n8n executions | - | Keep |
-| Google Drive | Claude connector | Yes | Dec 26 | None | Probe only | Search, read, create | Medium-high | - | No runtime credential | Reference documents |
-| Notion | Claude connector + n8n MCP OAuth | Yes | **Yes** (Benjaire's Workspace) | None | Never | Pages, databases | Medium | - | No Atlas workflow | Low priority |
-| GitHub | n8n OAuth, site token, Actions | Yes | Yes | Engineering runner, QA read, PR delivery | CI yes; Engineering 0 runs | Read repo, PRs, runs | Low-medium | Public repo: Actions free; API 5,000/h | Engineering never ran | Pilot A engineering status |
-| Obsidian vault | Mac files, daily launchd sync | Yes | Yes (sync through Dec 30) | None | Sync yes | Generated notes, manual notes | Medium | None | raw/wiki/outputs, Mac read path (KNOW-001 PR 4) | Wiki indexes (Phase 3) |
-| ChatGPT | Plus plan: context pack (manual), `/mcp` built but off | Pack yes | No live link | None | Pack generated Dec 17 | Export only | High | Plus has no API or custom connector | A data export | Pilot B source |
-| Claude conversations | Account data export | No export yet | - | None | Never | Export only | High | - | A data export | Pilot B source |
-| Anthropic (Claude) | Gateway (site key) + n8n credential | Yes | Yes | Yusuf ($10/mo), Leila, Andre, Connor crews, n8n steps | Yes: 11 done in 30 days | Reasoning | Per data class | $25/mo workspace | - | Judgment steps only |
-| Gemini | Site key, free tier | Yes | Yes | Yusuf, Leila, Andre, Connor | Yes: 80 done in 30 days | Classification, summaries | Public and aggregate only | 3.8 Flash 20/day free | - | Cheap screening |
-| OpenAI | Gateway code | Code only | Never called | Shares set, unused | **Never** | - | - | - | Key and proof | Not now (Claude focus) |
-| Supabase | `atlas_app` role (site); Claude MCP (admin) | Yes | Yes | Site only | Yes | Records | High | Free plan, 24 MB of 500 MB | - | Canonical store |
-| Cloudflare (Pages, D1, R2) | Site bindings | Yes | Yes (D1 read) | Site only | Yes | Library, logs, config | Medium | Workers Paid $5/mo | - | Output Library |
-| Oracle worker + CrewAI | Pull worker, runtime token | Yes | Yes (heartbeat 06:15Z) | Yusuf, Leila, Andre, Connor job kinds | 2 of 47 jobs reported in 7 days | Missions | Per job | Always Free Micro, 952 MB | Reliability | Pilot execution |
-| n8n | Cloud | Yes | Yes | ~49 live workflows | Yes | Deterministic automation | Per workflow | ~40 runs/day; plan size unconfirmed | - | Deterministic steps |
-| Stripe | 2 n8n keys + Claude connector | Yes | Claude: expired Dec 26, not rechecked | Shop sales read (n8n) | Read yes | Read sales; write key exists | Financial | - | - | Business priorities, read only |
-| Canva, Orshot, Resend, Firecrawl, Serper | n8n / site keys | Yes | Not rechecked | Commerce and research workflows | Earlier runs | Render, send, fetch, search | Low-medium | Canva credits empty since Dec 1 | - | Not needed here |
-| Robinhood | Claude connector | Yes | Not probed on purpose | **Never an agent tool** | Never | Trades, transfers | Financial | Money | - | Excluded |
-| Calendly, Zoom, Airtable, Figma, Gamma, Higgsfield, Lovable, Adobe, SketchUp | Claude connectors | Yes | Dec 26 | None | - | Various | Varies | Credits | - | Not needed for this program |
+The full matrix (service, method, configured, connected, authorized agents, tested, operations,
+sensitivity, costs, missing capabilities, recommended use) is kept in the **private** Phase 1 PDF
+in the project files, not in this public repository, because it describes which outside accounts
+are connected and how they are reached. It keeps four states apart and never treats them as equal:
+**Configured** (a credential or connector exists), **Connected** (a read-only call answered),
+**Authorized** (an Atlas agent holds a capability in `src/intelligence/capabilities.ts` that uses
+it) and **Tested** (a real run produced a result Atlas recorded). Connectors that work only inside a
+Claude session are Claude-assisted and are never given to Atlas agents
+(`docs/integrations/connector-intelligence.md`).
 
 ## 3. Agent permission summary
 
@@ -171,7 +151,7 @@ first v2 run (or the one-time setup re-run) hasn't happened. This program adds, 
 | 4 | Goal owner proposals | 9 objectives have no owner | Every objective has someone working it | departments routing | Deterministic suggestion | $0 | Khaneil picks owners |
 | 5 | Decision capture | Decisions live in threads, 1 in Atlas | Decision history Atlas can retrieve | `atlas.decisions` | From Pilot B passages | $0 | Khaneil confirms each |
 | 6 | Workflow opportunity scan (Pilot C) | Find repeated manual work | Inactive drafts for top gaps | catalog, n8n executions, Agent Factory | Deterministic analysis | $0 | Before any draft is published |
-| 7 | Inbox triage digest | Surface mail that needs Khaneil | Saves daily triage | n8n Gmail credential | Read workflow + rules; Haiku later | n8n executions | New read scope |
+| 7 | Inbox triage digest | Surface mail that needs Khaneil | Saves daily triage | Existing mail credential | Read workflow + rules; Haiku later | n8n executions | New read scope |
 | - | Stale record clean-up, finding -> repair | Already decided in thread 47 | - | Yusuf self-repair plan | - | - | Thread 47 |
 
 ## 7. Phased roadmap
@@ -217,7 +197,7 @@ failure behavior, disable switch and test data. Nothing published without Khanei
 | Prompt injection from mail, documents, chats | Intake sets aside instruction-like passages; agents get no tools from text | Gmail path not built yet; keep the same guard |
 | Personal data reaching outside models | `data_class`, `outside_model_ok` limited to shared/internal; personal topics excluded | Needs per-agent `knowledge_access` before agents get personal items |
 | Credential exposure | Secrets dropped at intake; no connector sign-in is copied to Atlas | - |
-| Over-broad access | Claude connectors stay Claude-assisted; deny by default in capabilities | Gmail n8n credential scope unknown |
+| Over-broad access | Claude connectors stay Claude-assisted; deny by default in capabilities | Mail credential scope to confirm |
 | Agents granting themselves access | Grants only in code, merged by Khaneil | - |
 | Usage limits | No new polling in Phases 2-3 | Gmail reads would add n8n executions |
 | Wrong "facts" | Epistemic kinds; Khaneil confirms decisions | 91 existing memories carry no kind |
@@ -236,6 +216,5 @@ failure behavior, disable switch and test data. Nothing published without Khanei
 4. Budget: $0 for Pilots A and B as designed; optional Claude Haiku ranking inside Yusuf's existing
    $10/month share.
 
-**Verified evidence for this report:** Supabase and D1 read-only queries (06:20Z), Gmail labels,
-Calendar list and Notion identity calls (06:20Z), n8n credential list and workflow search, Mac vault
-listing (read-only grant), repository `main` at 993d561.
+**Verified evidence for this report:** read-only database and log queries and connector identity
+checks on 2026-12-31 (listed in the private PDF), repository `main` at 993d561.
