@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
-import { accountabilityQueues, decideGoalLink, defaultReviewerContext, proposeGoalLink, recordMeasurement, recordVerdict, requestReview, reviewsOf } from "./engine";
+import { accountabilityQueues, checkOnArrival, decideGoalLink, defaultReviewerContext, proposeGoalLink, recordMeasurement, recordVerdict, requestReview, reviewsOf } from "./engine";
 import { deliverableStage } from "../../src/accountability/lifecycle";
 import { accountabilityRoute } from "./routes";
 import { missionReceiptOf, missionReviews } from "../missions/engine";
@@ -131,6 +131,33 @@ describe("accountability engine (controlled fixtures)", () => {
     const [task] = await db.query<{ description: string }>(`SELECT description FROM atlas.tasks WHERE id = $1`, [r.remediationTaskId]);
     expect(task.description).toMatch(/https source/);
     await expect(db.query(`INSERT INTO atlas.deliverable_reviews (deliverable_id, mission_id, lens, reviewer, verdict, checks_passed, evidence, method, idempotency_key, correlation_id) VALUES ($1, $2, 'financial', 'atlas-rules', 'passed', true, '[{"kind":"x","ref":"y"}]', 'rules', 'rules-pass-1', 'corr-practice-1')`, [id, missionId])).rejects.toThrow();
+  });
+
+  it("the free check on arrival records a failure without assigning anyone or opening a Task Center item", async () => {
+    const bad = await submit(1, COSTING, JSON.stringify([{ kind: "n8n_execution", ref: "1" }]));
+    const first = await checkOnArrival(db, bad, { test: true });
+    expect(first).toMatchObject({ checked: true, passed: false });
+    expect(first.failures.length).toBeGreaterThan(0);
+    await checkOnArrival(db, bad, { test: true }); // a repeat changes nothing
+    const rows = await db.query<{ reviewer: string; verdict: string; remediation_task_id: string | null }>(`SELECT reviewer, verdict, remediation_task_id FROM atlas.deliverable_reviews`);
+    expect(rows).toEqual([{ reviewer: "atlas-rules", verdict: "verification_failed", remediation_task_id: null }]);
+    expect(await db.query(`SELECT id FROM atlas.tasks`)).toEqual([]);
+    // A review started by hand later keeps the same gate verdict, not a second one.
+    await requestReview(db, bad, ctx, { test: true });
+    expect(await db.query(`SELECT id FROM atlas.deliverable_reviews`)).toHaveLength(1);
+  });
+
+  it("the free check records nothing for work that passes, and skips dry runs", async () => {
+    const good = await submit(1);
+    expect(await checkOnArrival(db, good, { test: true })).toEqual({ checked: true, passed: true, failures: [] });
+    const [{ id: dry }] = await db.query<{ id: string }>(
+      `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by)
+       VALUES ($1, $2, 'unit-economics', 2, 'Unit economics', 'md', 'Dry run placeholder', '[]', false, '{}', true, $3) RETURNING id`,
+      [missionId, taskId, ANDRE],
+    );
+    expect(await checkOnArrival(db, dry, { test: true })).toMatchObject({ checked: false });
+    expect(await db.query(`SELECT id FROM atlas.deliverable_reviews`)).toEqual([]);
+    expect(await db.query(`SELECT id FROM atlas.tasks`)).toEqual([]);
   });
 
   it("only an assigned reviewer records a verdict", async () => {

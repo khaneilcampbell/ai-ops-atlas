@@ -12,7 +12,7 @@
 .outcome-answer.bad .v { color: var(--bad); }
 .outcome-pill { display: inline-block; font-size: var(--text-xs); padding: 1px 7px; border-radius: 9px; background: var(--sage-200); color: var(--ink-3); }
 .outcome-answer.warn .outcome-pill, .outcome-pill.simulated, .outcome-pill.produced { background: var(--gold-soft); color: var(--gold-deep); }
-.outcome-answer.bad .outcome-pill, .outcome-pill.missing { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.outcome-answer.bad .outcome-pill, .outcome-pill.missing, .outcome-pill.failed { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 .outcome-answer.good .outcome-pill, .outcome-pill.verified { color: var(--good); }
 .outcome-h { font-size: var(--text-sm); font-weight: 600; margin: 10px 0 4px; }
 .outcome-products { list-style: none; margin: 0; padding: 0; }

@@ -146,6 +146,23 @@ describe("Mission Outcome", () => {
     expect(o.next[0]).toMatch(/^Review Readiness review/);
   });
 
+  it("a deliverable that failed Atlas's free rules check says so and why, and counts as not verified", () => {
+    const d = detail({}, [task()], [deliverable({ verified: true })]);
+    const rules = [{ deliverableKey: "market-brief", version: 1, lens: "commercial", reviewer: "atlas-rules", verdict: "verification_failed" as const, method: "rules", at: "2026-12-20T10:02:01.000Z", findings: ["Sources: no https source"] }];
+    const r = missionReceipt(d, rules);
+    expect(r.reasons).toContain("1 deliverable failed Atlas's rules check.");
+    expect(r.reasons.join(" ")).not.toMatch(/independent review/);
+    const o = missionOutcome(r, d.deliverables, NOW);
+    expect(o.products[0]).toMatchObject({ status: "failed", note: "Failed Atlas's rules check: Sources: no https source." });
+    expect(o.answers.verified.value).not.toBe("Yes");
+    expect(o.outstanding).toContain("Market brief failed Atlas's rules check.");
+    expect(o.next.join(" ")).toMatch(/Read why Market brief failed Atlas's rules check/);
+    expect(o.next.join(" ")).not.toMatch(/independent reviews sent back/);
+    // An older version's failure doesn't follow the fixed version.
+    const fixed = detail({}, [task()], [deliverable({ version: 2 })]);
+    expect(missionOutcome(missionReceipt(fixed, rules), fixed.deliverables, NOW).products[0]!.status).toBe("verified");
+  });
+
   it("names a planned deliverable no step filed as missing, and lists it as outstanding", () => {
     const d = detail({}, [task(), task({ id: "t2", key: "price", title: "Pricing", work: "business.profitability", deliverables: ["pricing"] })]);
     const o = outcome(d);

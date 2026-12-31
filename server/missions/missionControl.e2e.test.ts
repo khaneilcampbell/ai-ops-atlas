@@ -273,6 +273,32 @@ describe("Mission Control vertical slice", () => {
   });
 });
 
+describe("Atlas's free rules check on live deliverables (Khaneil's pick, 2026-12-31)", () => {
+  // Only the tables the check writes (0022 and what it references), so the rest of the engine runs as above.
+  const withAccountability = async () => {
+    for (const f of ["0007_life_strategy.sql", "0010_decision_journal.sql", "0012_outcome_evaluations.sql", "0016_strategic_foundation.sql", "0017_decisions_actions.sql", "0022_accountability.sql"]) await pg.exec(MIG(f));
+  };
+
+  it("records a failed check on the deliverable without opening Task Center items or blocking acceptance", async () => {
+    await withAccountability();
+    const { m, d, sent } = await sendFromConversation();
+    await finish(m, d, sent, (e) => ({ evidence_refs: [{ kind: "n8n_execution", ref: `12${e.attempt}0` }] }));
+    const rules = await db.query<{ reviewer: string; verdict: string; remediation_task_id: string | null }>(
+      "SELECT reviewer, verdict, remediation_task_id FROM atlas.deliverable_reviews WHERE mission_id = $1",
+      [m.id],
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.every((r) => r.reviewer === "atlas-rules" && r.verdict === "verification_failed" && r.remediation_task_id === null)).toBe(true);
+    expect(await db.query("SELECT id FROM atlas.tasks WHERE created_by = 'accountability-engine'")).toEqual([]);
+    expect(await db.query("SELECT id FROM atlas.deliverable_reviews WHERE verdict = 'assigned'")).toEqual([]);
+    const v = await missionView(db, m.id);
+    expect(v.state).toBe("COMPLETED");
+    const receipt = await missionReceiptOf(db, m.id);
+    expect(receipt.outcome).toBe("unverified");
+    expect(receipt.reasons.join(" ")).toMatch(/failed Atlas's rules check/);
+  });
+});
+
 describe("Mission Control overview reads (Hyperdrive allowance, Khaneil 2026-12-30)", () => {
   it("reads many missions in a fixed number of queries, with the same result as one at a time", async () => {
     const { m } = await sendFromConversation();

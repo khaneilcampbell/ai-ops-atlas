@@ -12,7 +12,7 @@ import "../../styles/outcome.css";
 // and in Workflow Intelligence, both read from the site's receipt and the mission's stored deliverables, so
 // the two can never disagree. Read only: it opens records, it never starts, reruns or regenerates anything.
 
-const ICON: Record<OutcomeProduct["status"], string> = { verified: "✓", produced: "DOC", simulated: "SIM", missing: "—" };
+const ICON: Record<OutcomeProduct["status"], string> = { verified: "✓", produced: "DOC", failed: "!", simulated: "SIM", missing: "—" };
 
 function Answer({ n, a }: { n: number; a: OutcomeAnswer }) {
   return (
