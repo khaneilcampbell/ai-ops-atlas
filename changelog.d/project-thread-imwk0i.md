@@ -1,0 +1,1 @@
+- 2026-12-31 · Learning Library groundwork: Atlas can read an EPUB or a long PDF into chapters, show what studying it would cost, and check that principle cards are in our own words before they reach Knowledge review (nothing on screen yet)
