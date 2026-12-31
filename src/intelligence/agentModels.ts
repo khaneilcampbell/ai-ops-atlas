@@ -47,12 +47,12 @@ export const AGENT_MODELS: Readonly<Record<string, AgentModel>> = {
   "trade-desk": { tier: "opus", why: "Marcus studies Khaneil's investments; careful reasoning matters most with money. Read only, never advice.", today: "Works in Khaneil's Claude Code sessions, which choose their own model." },
   // Sonnet: analysis, strategy and writing.
   "agent-operations-lead": { tier: "sonnet", why: "Yusuf is Chief of Staff: he ranks gaps and plans department work. His quick Ask Atlas reads stay on Haiku." },
-  "benjaire-product-lab": { tier: "sonnet", why: "Leila leads product research and makes the final recommendation. Her crew's many calls stay on Haiku.", today: "Her monthly n8n agent still calls Claude Sonnet 5.5." },
-  "benjaire-product-lab-scoring": { tier: "sonnet", why: "Scores ideas against Benjaire's weighted scorecard; judgment over speed.", today: "Its n8n step still calls Claude Sonnet 5.5." },
-  "benjaire-product-lab-brief": { tier: "sonnet", why: "Writes the decision-ready product brief Khaneil reads.", today: "Its n8n step still calls Claude Sonnet 5.5." },
+  "benjaire-product-lab": { tier: "sonnet", why: "Leila leads product research and makes the final recommendation. Her crew's many calls stay on Haiku.", },
+  "benjaire-product-lab-scoring": { tier: "sonnet", why: "Scores ideas against Benjaire's weighted scorecard; judgment over speed." },
+  "benjaire-product-lab-brief": { tier: "sonnet", why: "Writes the decision-ready product brief Khaneil reads." },
   "benjaire-ops-monitor": { tier: "sonnet", why: "Andre analyzes Benjaire's business performance and writes the monthly memo. His crew's calls stay on Haiku." },
   "market-research": { tier: "sonnet", why: "Nadia turns market and price facts into analysis with sources.", today: "Her weekly n8n price facts step uses Claude Haiku 5.5." },
-  "commerce-operations-manager": { tier: "sonnet", why: "Sofia runs the commerce pipeline: listings, designs and copy buyers see.", today: "The commerce n8n workflow still calls Claude Sonnet 5.5." },
+  "commerce-operations-manager": { tier: "sonnet", why: "Sofia runs the commerce pipeline: listings, designs and copy buyers see.", },
   "career-studio-lead": { tier: "sonnet", why: "Grace plans Khaneil's career moves from role requirements; strategy, not lookup." },
   "development-hub-lead": { tier: "sonnet", why: "Elijah builds learning plans and certification paths." },
   "repo-intelligence": { tier: "sonnet", why: "Samuel writes structured repository health reports from GitHub facts.", },
@@ -62,9 +62,9 @@ export const AGENT_MODELS: Readonly<Record<string, AgentModel>> = {
   "benjaire-inquiry-manager": { tier: "sonnet", why: "Claire answers Benjaire's clients; replies need care. Sorting inquiries stays on Haiku.", today: "Flow intake classifies inquiries with Claude Haiku 5.5." },
   // Haiku: fast, fixed-format work.
   "atlas-health-monitor": { tier: "haiku", why: "Priya counts what Atlas reads and lists problems; fast and fixed-format." },
-  "benjaire-product-lab-research": { tier: "haiku", why: "Gathers 6 to 10 product ideas with dated demand signals; search-heavy, many calls.", today: "Its n8n step still calls Claude Sonnet 5.5." },
-  "benjaire-product-lab-competitors": { tier: "haiku", why: "Maps who already sells each idea and their prices; fact gathering.", today: "Its n8n step still calls Claude Sonnet 5.5." },
-  "benjaire-product-lab-customers": { tier: "haiku", why: "Collects buyer pains and triggers in their own words; fact gathering.", today: "Its n8n step still calls Claude Sonnet 5.5." },
+  "benjaire-product-lab-research": { tier: "haiku", why: "Gathers 6 to 10 product ideas with dated demand signals; search-heavy, many calls.", today: "Runs inside Leila's monthly n8n agent, which uses one model for every role: Claude Sonnet 5.6 since 2026-12-31." },
+  "benjaire-product-lab-competitors": { tier: "haiku", why: "Maps who already sells each idea and their prices; fact gathering.", today: "Runs inside Leila's monthly n8n agent, which uses one model for every role: Claude Sonnet 5.6 since 2026-12-31." },
+  "benjaire-product-lab-customers": { tier: "haiku", why: "Collects buyer pains and triggers in their own words; fact gathering.", today: "Runs inside Leila's monthly n8n agent, which uses one model for every role: Claude Sonnet 5.6 since 2026-12-31." },
   // No model, on purpose.
   "benjaire-shop-manager": { tier: "none", why: "Mateo's buyer emails are fixed text that Khaneil approves; no model keeps them predictable." },
 };

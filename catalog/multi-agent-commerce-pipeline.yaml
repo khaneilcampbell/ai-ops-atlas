@@ -29,7 +29,7 @@ agents:
     framework: n8n
     owned_by: commerce-operations-manager            # owning agent, added at Khaneil's request 2026-11-13
     feeds: [shopify-publisher]   # verified 2026-11-24: its approval email links the approve form that Approve and Publish Product runs on
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6 (moved from 5.5 on 2026-12-31, n8n version 8b84ded8)
     runtime: n8n Cloud
     status: active
     trigger: Monday and Thursday 10am New York (published in n8n), at most 2 new designs per 7 days
@@ -74,7 +74,7 @@ agents:
       classification:
         type: B
         confidence: verified
-        evidence: The n8n workflow is a fixed schedule with two Claude steps (claude-sonnet-5-5), one writing the brief and one agent step limited to two Canva tools
+        evidence: The n8n workflow is a fixed schedule with two Claude steps (claude-sonnet-5-6), one writing the brief and one agent step limited to two Canva tools
       mission:
         problem: Turning a product idea into a finished Canva template and listing images takes hours by hand.
         outcomes:
@@ -82,12 +82,12 @@ agents:
           - Khaneil approves every product before it goes on sale
       responsibilities:
         tasks: [Pick the oldest idea or a retry, Write the listing and Canva brief with Claude, Make the product in Canva, Render six listing images in Orshot, Save the draft, Email Khaneil an approval link, Email Khaneil when a run fails]
-        tools: [n8n Cloud, Claude (claude-sonnet-5-5), Canva, Orshot, n8n data tables, Resend]
+        tools: [n8n Cloud, Claude (claude-sonnet-5-6), Canva, Orshot, n8n data tables, Resend]
         inputs: [Ideas from the Add product idea form]
         outputs: [Canva product, Orshot listing images, Draft row in commerce_products, Approval email]
         dependencies:
           - Add product idea form
-          - Claude (claude-sonnet-5-5)
+          - Claude (claude-sonnet-5-6)
           - Canva
           - Orshot
           - Resend
