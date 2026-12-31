@@ -1,1 +1,1 @@
-- 2026-12-31 · When a cloud crew fails its own checks, Atlas now keeps the list of which checks failed and why, instead of only "7 check(s) failed" (#896)
+- 2026-12-31 · Every live mission result now gets Atlas's free rules check as it comes in. A result that fails shows "Failed Atlas checks" and the reasons on the mission's outcome card. Nothing is spent, no Task Center items are added, and you can still accept the mission (#PR)

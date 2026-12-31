@@ -80,6 +80,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { checkOnArrival } from "../accountability/engine";
 import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } from "../../src/missions/itOpsIncident";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
@@ -1903,7 +1904,7 @@ async function runLocal(
   };
   if (steps.length) lines.push("What each step found:", ...steps.map((st) => `- ${st.x.title}: ${clipTo(st.summary, share)}`));
   if (fileLine) lines.push(fileLine);
-  await addDeliverable(
+  const reportId = await addDeliverable(
     db,
     m,
     t,
@@ -1912,6 +1913,7 @@ async function runLocal(
     [{ kind: "task", ref: `mission:${m.id}` }, ...files.map((f) => ({ kind: "file", ref: f.ref!, ...(f.title ? { title: f.title } : {}) }))],
     false,
   );
+  await checkFiled(db, m, [reportId]);
   await moveTask(
     db,
     m,
@@ -1941,7 +1943,7 @@ async function runIncidentVerify(db: Db, m: MissionRow, t: TaskRow): Promise<voi
   });
   const live = m.mode === "live";
   const summary = live ? verificationSummary(result) : "Dry run: there are no real findings to check, so nothing was verified.";
-  await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed);
+  await checkFiled(db, m, [await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed)]);
   await moveTask(db, m, t, "completed", MISSION_COORDINATOR, {}, live ? (result.passed ? "Findings verified against the answer key" : "Findings failed the answer-key check") : "Dry run: nothing to verify");
 }
 
@@ -1954,11 +1956,12 @@ async function addDeliverable(
   evidence: unknown[],
   verified: boolean,
   check?: { reason: string; factCheck: FactCheck | null },
-): Promise<void> {
+): Promise<string | null> {
   const d = DELIVERABLES[key];
-  await db.query(
+  const [row] = await db.query<{ id: string }>(
     `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by)
-     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)`,
+     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)
+     RETURNING id`,
     [
       m.id,
       t.id,
@@ -1977,6 +1980,27 @@ async function addDeliverable(
       t.agent_id,
     ],
   );
+  return row?.id ?? null;
+}
+
+/**
+ * Runs the free rules check on live deliverables once a step has filed them all, so the "each deliverable
+ * has its own content" check sees every sibling (Khaneil's pick, 2026-12-31). It only records a failure for
+ * the receipt and outcome card: it never assigns reviewers, opens Task Center items, spends or blocks
+ * acceptance, and a problem in it never fails the mission step.
+ */
+async function checkFiled(db: Db, m: MissionRow, ids: ReadonlyArray<string | null>): Promise<void> {
+  const filed = ids.filter((x): x is string => !!x);
+  if (m.mode !== "live" || !filed.length) return;
+  const [r] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
+  if (!r?.t) return;
+  for (const id of filed) {
+    try {
+      await checkOnArrival(db, id);
+    } catch (e) {
+      console.warn(`Atlas's rules check on deliverable ${id} didn't run: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 
 const UNCLEAR_SEND =
@@ -2628,17 +2652,21 @@ async function complete(
     ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
     : msg.summary;
   const check = verification(msg, suspicious, recheck);
+  const filed: Array<string | null> = [];
   for (const key of json<string[]>(t.deliverables, []))
-    await addDeliverable(
-      db,
-      m,
-      t,
-      key,
-      summary,
-      msg.evidence_refs,
-      check.verified,
-      check,
+    filed.push(
+      await addDeliverable(
+        db,
+        m,
+        t,
+        key,
+        summary,
+        msg.evidence_refs,
+        check.verified,
+        check,
+      ),
     );
+  await checkFiled(db, m, filed);
   await moveTask(
     db,
     m,
@@ -3739,13 +3767,19 @@ export async function missionDeliverables(
 export async function missionReviews(db: Db, id: string): Promise<ReceiptReview[]> {
   const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
   if (!t?.t) return [];
-  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; created_at: unknown }>(
-    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.created_at
+  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; findings: unknown; created_at: unknown }>(
+    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.findings, r.created_at
        FROM atlas.deliverable_reviews r JOIN atlas.mission_deliverables d ON d.id = r.deliverable_id
       WHERE r.mission_id = $1 AND NOT r.test ORDER BY r.created_at LIMIT 500`,
     [id],
   );
-  return rows.map((r) => ({ deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)! }));
+  return rows.map((r) => {
+    const findings = json<Array<{ finding?: unknown }>>(r.findings, [])
+      .map((f) => (typeof f?.finding === "string" ? f.finding.slice(0, 300) : ""))
+      .filter(Boolean)
+      .slice(0, 12);
+    return { deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)!, ...(findings.length ? { findings } : {}) };
+  });
 }
 
 /** GET /api/missions/<id>/receipt: the Mission Receipt, derived from the records above (src/missions/receipt.ts). */
