@@ -49,20 +49,32 @@ export function bookFormat(name: string, size: number, head: Uint8Array): { form
   return { error: "Choose an EPUB, a PDF with text, or a .md or .txt file. Word files go through ordinary Add knowledge." };
 }
 
-/** XHTML to paragraphs: block ends become blank lines, tags and scripts go, entities are decoded. */
+/** Applies a removal until nothing changes, so a nested "<scr<script>ipt>" can't leave a tag behind. */
+function untilStable(text: string, step: (t: string) => string): string {
+  for (let i = 0; i < 20; i++) {
+    const next = step(text);
+    if (next === text) return next;
+    text = next;
+  }
+  return text.replace(/[<>]/g, " ");
+}
+
+const stripTags = (t: string) => untilStable(t, (x) => x.replace(/<[^<>]*>/g, "")).replace(/[<>]/g, " ");
+
+/**
+ * XHTML to plain text: block ends become blank lines, tags and scripts go, entities are decoded.
+ * The result is only ever plain text (sent to the study call fenced as data, never rendered as HTML).
+ */
 export function xhtmlText(xhtml: string): { title: string; text: string } {
-  const body = xhtml.replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, "");
+  const body = untilStable(xhtml, (x) => x.replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, ""));
   const heading = body.match(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1] ?? "";
-  const text = body
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|h[1-6]|li|blockquote|section|tr)>/gi, "\n\n")
-    .replace(/<[^>]+>/g, "")
+  const text = stripTags(body.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|h[1-6]|li|blockquote|section|tr)>/gi, "\n\n"))
     .split("\n")
     .map((l) => xmlDecode(l.replace(/&nbsp;/gi, " ")).replace(/\s+/g, " ").trim())
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { title: xmlDecode(heading.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim(), text };
+  return { title: xmlDecode(stripTags(heading)).replace(/\s+/g, " ").trim(), text };
 }
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i"))?.[1] ?? tag.match(new RegExp(`\\b${name}\\s*=\\s*'([^']*)'`, "i"))?.[1] ?? null;

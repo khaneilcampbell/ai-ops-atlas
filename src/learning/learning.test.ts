@@ -111,6 +111,13 @@ describe("EPUB", () => {
     expect(t.text).not.toContain("p{}");
   });
 
+  it("leaves no tag behind from nested or broken markup (CodeQL multi-character sanitization)", () => {
+    const t = xhtmlText("<html><body><h1>Ti<scr<script>ipt>tle</h1><p>A <scr<b>ipt>x</p><scri<script>x</script>pt>y</script><p>z <img src=x onerror=1</p></body></html>");
+    expect(t.title).not.toMatch(/[<>]/);
+    expect(t.text).not.toMatch(/<\s*script/i);
+    expect(t.text).not.toMatch(/<[a-z]/i);
+  });
+
   it("reads chapters in reading order and leaves out short front matter", async () => {
     const book = await readEpub(fixtureEpub());
     if ("error" in book) throw new Error(book.error);
