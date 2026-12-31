@@ -10,8 +10,7 @@ import { professionalProfile } from "../../src/organization/brief";
 import { agentDayLeft, infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
 import { claudeKey, type ClaudeEnv } from "../intelligence/claude";
 import { claudeInfer } from "../intelligence/claudeInfer";
-import { AGENT_INTELLIGENCE, PROVIDER_MODELS, costUsd, type GeminiMissionType } from "../../src/intelligence/providers";
-import { agentRoom } from "../intelligence/gateway";
+import type { GeminiMissionType } from "../../src/intelligence/providers";
 import { runIdFromKey, type JobRow } from "./queue";
 import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
 import { longEnough, postN8nWebhook, type N8nWebhookEnv } from "../n8nWebhook";
@@ -259,50 +258,11 @@ export async function crewQuotaHold(db: NonNullable<GeminiEnv["LIVE"]>, job: Job
   return null;
 }
 
-/** The worst a crew agent's Claude call can cost: the light model at the agent's own token limits. */
-export function crewClaudeCallUsd(agent: string): number {
-  const lim = AGENT_INTELLIGENCE[agent]?.lightLimits ?? { input: 8_000, output: 1_000 };
-  return costUsd(PROVIDER_MODELS.anthropic.light, lim.input, lim.output);
-}
-
-/**
- * RND-01, with a Claude key on the site (Claude answers first): before a live crew's first call, every agent
- * in it needs room for the whole run on Claude (runs left today, and its Claude share this month) or, failing
- * that, on Gemini's free backup. If neither covers an agent, the crew doesn't start and uses nothing; the
- * mission step waits for the earlier reset instead of failing halfway (2026-12-31 08:45Z: Andre's crew ran
- * past his 24 runs a day, then Gemini's free requests were gone too, and the step failed).
- */
-export async function crewClaudeHold(db: NonNullable<GeminiEnv["LIVE"]>, job: JobRow, now: number): Promise<{ reason: string; retryAt: string } | null> {
-  const runId = crewRunId(job);
-  for (const [agent, need] of Object.entries(crewCallsByAgent(job))) {
-    const c = await agentRoom(db, agent, "anthropic", now);
-    const perCall = crewClaudeCallUsd(agent);
-    const runsShort = c.runsLeft < need;
-    const moneyShort = c.shareLeftUsd < need * perCall;
-    if (!runsShort && !moneyShort) continue;
-    const g = await agentDayLeft(db, agent, runId, true, now);
-    if (g.runStarted) return null;
-    if (g.left >= need) continue;
-    // A run that already made a Claude call (a retried first call) finishes; only a fresh run waits.
-    const begun = Number((await db.prepare("SELECT COUNT(*) AS n FROM intelligence_log WHERE run_id LIKE ? AND state <> 'denied'").bind(`${runId.slice(0, 112)}.c%`).all<{ n: number }>()).results[0]?.n ?? 0);
-    if (begun > 0) return null;
-    const who = professionalProfile(agent)?.name ?? agent;
-    const claude = runsShort
-      ? `has ${c.runsLeft} of ${c.runsPerDay} Claude runs left today`
-      : `has $${c.shareLeftUsd.toFixed(2)} of its $${c.shareUsd.toFixed(2)} Claude share left this month`;
-    const claudeReset = Date.parse(runsShort && !moneyShort ? c.dayResetAt : c.monthResetAt);
-    const retryAt = new Date(Math.min(claudeReset, Date.parse(g.resetAt))).toISOString();
-    return { reason: `${who} ${claude} and ${g.left} free Gemini requests, and this crew can need ${need}, so it didn't start and used none. It tries again when one of them resets.`, retryAt };
-  }
-  return null;
-}
-
 export async function crewInfer(env: GeminiEnv & ClaudeEnv & SearchEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader, search: typeof serperSearch = serperSearch) {
   if (!crewSwitchOn(env)) return { status: 503, body: { state: "refused", reason: "The CrewAI runtime isn't switched on for the site (ATLAS_CREW_RUNTIME)." } };
-  // Room for the whole run before the first call: Gemini's free quota when Gemini answers first, else
-  // Claude's runs and share with Gemini as the backup (RND-01).
-  if (b.call === 1 && b.live === true && env.LIVE) {
-    const hold = claudeKey(env) ? await crewClaudeHold(env.LIVE, job, now) : await crewQuotaHold(env.LIVE, job, now);
+  // The free-quota hold only matters when Gemini answers first; with a Claude key on the site, Claude does.
+  if (b.call === 1 && b.live === true && env.LIVE && !claudeKey(env)) {
+    const hold = await crewQuotaHold(env.LIVE, job, now);
     if (hold) return { status: 200, body: { state: "deferred", reason: hold.reason, retry_at: hold.retryAt, tools: [] } };
   }
   let aggregate: string | undefined;

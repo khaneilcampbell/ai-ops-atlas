@@ -346,30 +346,6 @@ export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now
   return deny(reasons.join(" ") || "No provider could take this call.");
 }
 
-/**
- * Room an agent has left on one provider before the gateway would refuse its next run (RND-01): runs left
- * today against runsPerDay and dollars left this month against its share, with when each resets. Read
- * only, live rows only. Callers check it before starting work that needs several runs, so the work waits
- * instead of failing halfway.
- */
-export async function agentRoom(db: D1, agent: string, provider: ProviderId, now: number): Promise<{ runsLeft: number; runsPerDay: number; shareLeftUsd: number; shareUsd: number; dayResetAt: string; monthResetAt: string }> {
-  await ensure(db);
-  const policy = AGENT_INTELLIGENCE[agent];
-  const runsPerDay = policy?.runsPerDay ?? 0;
-  const shareUsd = policy?.monthlyUsd[provider] ?? 0;
-  const runsToday = Number((await db.prepare("SELECT COUNT(DISTINCT run_id) AS n FROM intelligence_log WHERE agent = ? AND state <> 'denied' AND at >= ? AND live = 1").bind(agent, dayStart(now)).all<{ n: number }>()).results[0]?.n ?? 0);
-  const mine = shareUsd > 0 ? await spent(db, monthStart(now), provider, agent) : 0;
-  const d = new Date(now);
-  return {
-    runsLeft: Math.max(0, runsPerDay - runsToday),
-    runsPerDay,
-    shareLeftUsd: Math.max(0, shareUsd - mine),
-    shareUsd,
-    dayResetAt: new Date(Date.parse(dayStart(now)) + 86_400_000 + 60_000).toISOString(),
-    monthResetAt: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 1)).toISOString(),
-  };
-}
-
 function limitsFor(r: ReserveRequest, slot: ModelSlot) {
   const own = slot === "light" ? AGENT_INTELLIGENCE[r.agent]?.lightLimits : undefined;
   const tierMax = own ?? (slot === "light" ? { input: 8_000, output: 1_000 } : { input: 32_000, output: 4_000 });

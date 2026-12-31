@@ -1,2 +1,1 @@
 - 2026-12-31 · Atlas now pauses a kind of cloud job that keeps failing (5 failures in a row, or most of the last few hours) instead of sending it again, and tells you on the step when it will try once more. Nothing is spent while it waits (#895)
-- 2026-12-31 · A crew that would run out of AI runs or money partway now waits for the limit to reset instead of starting and failing. It checks Claude's runs and monthly money, and Gemini's free backup, before using anything (#895)
