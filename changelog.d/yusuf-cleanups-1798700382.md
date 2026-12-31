@@ -1,0 +1,1 @@
+- 2026-12-31 · After each live assessment, Yusuf now tidies three kinds of records himself: engineering incidents whose check has passed since, steps left open on missions that already finished, and model-call holds that never closed. He writes the reason on each record he changes and deletes nothing (#890)
