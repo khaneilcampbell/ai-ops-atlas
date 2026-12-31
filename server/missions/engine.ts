@@ -33,6 +33,7 @@ import { assignAgents } from "../../src/missions/assign";
 import { decideScheduledStart, deferralKey, dueOrder, validateSchedule, type MissionSchedule } from "../../src/missions/schedule";
 import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
+import { budgetAdmission, budgetAsk, budgetBinding, budgetReason, budgetWarning } from "../../src/missions/budgetAdmission";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
 import { injectionIn, secretIn } from "../../src/intelligence/guard";
 import {
@@ -1216,7 +1217,7 @@ async function approvalState(
   db: Db,
   approvalId: string | null,
   binding: Parameters<typeof bindingHash>[0],
-  key: "mission" | "gate",
+  key: "mission" | "gate" | "budget",
 ): Promise<ApprovalState> {
   if (!approvalId)
     return { ok: false, state: "invalid", reason: "No approval was filed." };
@@ -1432,6 +1433,26 @@ async function step(
   // Approvals Khaneil decided in the Task Center.
   for (const t of tasks) {
     if (t.state !== "awaiting_approval") continue;
+    // RND-01: a budget raise Khaneil decided (one approval per over-budget step).
+    const raise = t.kind === "approval_gate" ? null : await budgetRaiseOf(db, t.approval_id);
+    if (raise) {
+      const check = await approvalState(d, db, t.approval_id, budgetBinding(m.id, t.plan_key, { ...raise, agent: t.agent_id, work: t.work, maxCostUsd: t.max_cost_usd }), "budget");
+      if (check.ok) {
+        // Raised only from the amount Khaneil saw; if the budget changed meanwhile the step is checked again.
+        const now = await db.query<{ n: number }>("UPDATE atlas.missions SET budget_usd = $3, updated_at = now() WHERE id = $1 AND budget_usd = $2 RETURNING 1 AS n", [m.id, raise.fromUsd, raise.toUsd]);
+        if (now.length) {
+          m.budget_usd = raise.toUsd;
+          await logEvent(db, { missionId: m.id, taskId: t.id, kind: "budget.raised", actor: EXECUTIVE_OWNER, detail: `Khaneil raised the budget from $${raise.fromUsd.toFixed(2)} to $${raise.toUsd.toFixed(2)} for "${t.title}".`, key: `budget-raised-${t.approval_id}` });
+        }
+        await moveTask(db, m, t, "ready", EXECUTIVE_OWNER, {}, now.length ? `Khaneil raised the budget to $${raise.toUsd.toFixed(2)}` : "The budget changed since the ask; checked again");
+        moved = true;
+      } else if (check.state !== "pending") {
+        const reason = `Khaneil kept the budget at $${raise.fromUsd.toFixed(2)} (${check.reason}), so this step didn't run. Press Retry to ask again.`;
+        await moveTask(db, m, t, "blocked", EXECUTIVE_OWNER, { blocked_reason: short(reason, 1000) }, reason);
+        moved = true;
+      }
+      continue;
+    }
     const binding =
       t.kind === "approval_gate"
         ? gateBinding(m.id, t.plan_key, authorizedBy(tasks, t))
@@ -1588,6 +1609,27 @@ async function step(
     const reserved = fresh
       .filter((x) => x.state === "dispatching" || x.state === "running")
       .reduce((s, x) => s + x.max_cost_usd, 0);
+    // RND-01: a live paid step past the budget asks Khaneil to raise it instead of stopping the mission;
+    // 80% used is noted once per budget amount. A raise past the autonomy ceiling isn't offered: the step
+    // is refused below as before.
+    if (m.mode === "live" && t.max_cost_usd > 0 && t.max_cost_usd <= MISSION_LIMITS.maxTaskCostUsd) {
+      const adm = budgetAdmission({ budgetUsd: m.budget_usd, spentUsd: spent, reservedUsd: reserved, costUsd: t.max_cost_usd });
+      if (adm.kind === "raise") {
+        const over = d.ceiling
+          ? await d.ceiling().then((c) => (typeof c === "string" ? [c] : ceilingRefusals(c, { mode: m.mode, autonomy: m.autonomy, budgetUsd: adm.toUsd, deadline: null, now: nowOf(d) }))).catch(() => ["The autonomy ceiling couldn't be read."])
+          : [];
+        if (!over.length) {
+          const reason = budgetReason(t.max_cost_usd, adm, m.budget_usd);
+          const raise = { fromUsd: m.budget_usd, toUsd: adm.toUsd };
+          await fileApprovalRow(d, db, m, t, budgetAsk(m.code, t.title, t.agent_id, adm, m.budget_usd), reason, "budget", budgetBinding(m.id, t.plan_key, { ...raise, agent: t.agent_id, work: t.work, maxCostUsd: t.max_cost_usd }), raise);
+          await moveTask(db, m, t, "awaiting_approval", MISSION_COORDINATOR, {}, reason);
+          moved = true;
+          continue;
+        }
+      } else if (adm.kind === "warn") {
+        await logEvent(db, { missionId: m.id, taskId: t.id, kind: "budget.warning", actor: MISSION_COORDINATOR, detail: budgetWarning(adm, m.budget_usd), key: `budget-warn-${m.id}-${m.budget_usd.toFixed(2)}` });
+      }
+    }
     const a = authorizeMissionTask({
       missionAutonomy: m.autonomy,
       mode: m.mode,
@@ -1666,6 +1708,14 @@ function taskBinding(m: MissionRow, t: TaskRow) {
   };
 }
 
+/** The raise a budget approval asks for (RND-01), or null for any other approval. */
+async function budgetRaiseOf(db: Db, approvalId: string | null): Promise<{ fromUsd: number; toUsd: number } | null> {
+  if (!approvalId) return null;
+  const [a] = await db.query<{ payload: unknown }>("SELECT payload FROM atlas.approvals WHERE id = $1", [approvalId]);
+  const b = json<Record<string, { fromUsd?: unknown; toUsd?: unknown }>>(a?.payload, {}).budget;
+  return b && typeof b.fromUsd === "number" && typeof b.toUsd === "number" ? { fromUsd: b.fromUsd, toUsd: b.toUsd } : null;
+}
+
 async function fileApprovalRow(
   d: Deps,
   db: Db,
@@ -1673,8 +1723,9 @@ async function fileApprovalRow(
   t: TaskRow,
   action: string,
   context: string,
-  key: "gate" | "mission",
+  key: "gate" | "mission" | "budget",
   binding: Parameters<typeof bindingHash>[0],
+  extra: Record<string, unknown> = {},
 ): Promise<void> {
   const hash = await bindingHash(binding);
   const [a] = await db.query<{ id: string }>(
@@ -1684,7 +1735,7 @@ async function fileApprovalRow(
       short(action, 500),
       short(context, 4000),
       JSON.stringify({
-        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash },
+        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash, ...extra },
       }),
       MISSION_COORDINATOR,
       new Date(

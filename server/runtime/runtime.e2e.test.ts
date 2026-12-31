@@ -77,8 +77,9 @@ async function deps(online: boolean): Promise<Deps> {
   return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db, now: () => clock }) };
 }
 
-async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
+async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence", prep?: (missionId: string) => Promise<unknown>) {
   const m = await createMission(d, { objective, template, mode: "live", noGoalReason: "it is a test mission for the runtime." }, OWNER);
+  if (prep) await prep(m.id);
   for (let i = 0; i < 8; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);
@@ -273,6 +274,68 @@ describe("cloud runtime: automatic run brake (RND-02)", () => {
     await history("operations.cloud_review", "reported", 10);
     await startCloudMission(await deps(true));
     expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+});
+
+// RND-01: the budget approval card. The step's worst case is set against the mission's own budget.
+describe("missions: budget approval before a paid step (RND-01)", () => {
+  const step = async (id: string) => (await missionView(db, id)).tasks.find((x) => x.key === "readiness")!;
+  const queued = () => db.query<{ work: string }>("SELECT work FROM atlas.runtime_jobs WHERE state = 'queued'");
+  const budgetOf = async (id: string) => Number((await db.query<{ b: number }>("SELECT budget_usd::float8 AS b FROM atlas.missions WHERE id = $1", [id]))[0].b);
+  const events = (id: string, kind: string) => db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = $2", [id, kind]);
+  /** Sets the readiness step's worst case to the mission's budget plus `over` dollars (negative: under it). */
+  const cost = (over: number) => (id: string) => db.query("UPDATE atlas.mission_tasks SET max_cost_usd = (SELECT budget_usd FROM atlas.missions WHERE id = $1) + $2 WHERE mission_id = $1 AND plan_key = 'readiness'", [id, over]);
+
+  it("pauses a step that would go past the budget, asks once, and sends nothing", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const t = await step(m.id);
+    expect(t.state).toBe("awaiting_approval");
+    expect(await queued()).toEqual([]);
+    const asks = await db.query<{ proposed_action: string; context: string }>("SELECT proposed_action, context FROM atlas.approvals WHERE status = 'pending'");
+    expect(asks).toHaveLength(1);
+    expect(asks[0].proposed_action).toMatch(/Raise the budget from \$\d+\.\d\d to \$\d+\.\d\d so .+ can run/);
+    expect(asks[0].context).toMatch(/Approve raising the budget by \$0\.10 to .+Nothing was sent or spent\./);
+    await advance(d, m.id);
+    expect(await db.query("SELECT 1 FROM atlas.approvals WHERE status = 'pending'")).toHaveLength(1);
+  });
+
+  it("approving raises the budget by what the step needs and sends it", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const before = await budgetOf(m.id);
+    await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
+    await advance(d, m.id);
+    expect(await budgetOf(m.id)).toBeCloseTo(before + 0.1, 4);
+    expect((await events(m.id, "budget.raised"))[0].detail).toMatch(/Khaneil raised the budget from/);
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+
+  it("rejecting keeps the budget and the step waits with the reason", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const before = await budgetOf(m.id);
+    await db.query("UPDATE atlas.approvals SET status = 'rejected', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
+    await advance(d, m.id);
+    const t = await step(m.id);
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/Khaneil kept the budget at \$.+so this step didn't run\. Press Retry to ask again\./);
+    expect(await budgetOf(m.id)).toBe(before);
+    expect(await queued()).toEqual([]);
+  });
+
+  it("records one warning at 80% and still sends the step", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", (id) => db.query("UPDATE atlas.mission_tasks SET max_cost_usd = (SELECT budget_usd FROM atlas.missions WHERE id = $1) * 0.9 WHERE mission_id = $1 AND plan_key = 'readiness'", [id]));
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+    await advance(d, m.id);
+    const w = await events(m.id, "budget.warning");
+    expect(w).toHaveLength(1);
+    expect(w[0].detail).toMatch(/^90% of the \$\d+\.\d\d budget is used or held/);
   });
 });
 

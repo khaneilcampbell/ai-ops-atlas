@@ -1,1 +1,2 @@
 - 2026-12-31 · Atlas now pauses a kind of cloud job that keeps failing (5 failures in a row, or most of the last few hours) instead of sending it again, and tells you on the step when it will try once more. Nothing is spent while it waits (#895)
+- 2026-12-31 · A mission that runs short of budget no longer stops for good. Atlas notes when 80% is used, and before a step would go over, it pauses that step and asks you to raise the budget by exactly what it needs. Approve and it runs; reject and the budget stays as it was (#895)
