@@ -1,0 +1,1 @@
+- 2026-12-31 · Yusuf's Claude assessment, and Atlas's other Claude calls, no longer run out of room: Claude now answers without spending its output allowance on hidden thinking first (#PR)
