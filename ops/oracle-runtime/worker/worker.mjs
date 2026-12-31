@@ -137,7 +137,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     }
     const after = await sample().catch(() => ({}));
     const body = result.error
-      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
+      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: Array.isArray(result.findings) && result.findings.length ? result.findings : [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
       : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0, ...(result.screenshot ? { screenshot_base64: result.screenshot.base64, screenshot_sha256: result.screenshot.sha256 } : {}) };
     const r = await api("report", body);
     if (result.error || !r.accepted) counts.failed_jobs++;
