@@ -419,6 +419,172 @@
   "reference": null
  },
  {
+  "id": "strategic-decision-making",
+  "name": "Strategic decision making",
+  "domain": "business-strategy",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "atlas-executive"
+  ],
+  "tools": [
+   "memory.retrieve",
+   "model.advanced",
+   "decision.record"
+  ],
+  "purpose": "Makes a recommendation on a strategic choice tied to an objective, comparing options by expected value and risk, with irreversible choices held for the owner and a date to review the outcome. Use when a mission or the owner faces a choice that changes direction, money or commitments. Recommend the best path for an objective with the numbers and risks visible, and make sure anything\nthat can't be …",
+  "inputs": "- `decision`: the choice to make and the objective it serves.\n- `options`: the paths available, with any figures on record.",
+  "outputs": "```json\n{ \"decision\": \"\", \"objective\": \"\",\n  \"options\": [{ \"name\": \"\", \"expected_value\": { \"value\": 0, \"basis\": \"estimate\", \"source\": \"\" }, \"risks\": [], \"reversible\": true }],\n  \"chosen\": \"\", \"why\": \"\", \"approval\": \"required\", \"review_date\": \"YYYY-MM-DD\" }\n```",
+  "validation": "- Two or more options, and the choice is one of them with a reason.\n- Expected values follow the basis rule.\n- An irreversible choice requires approval, and a review date is set.",
+  "safety": "- Recommend only; the owner decides, and nothing is spent, signed or published by this skill.\n- Never grant or widen a permission as part of a decision.",
+  "risk": "medium",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "organizational-performance-analysis",
+  "name": "Organizational performance analysis",
+  "domain": "business-strategy",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [],
+  "tools": [
+   "memory.retrieve",
+   "status.read"
+  ],
+  "purpose": "Measures how each department performed over a period from run records (missions completed and failed, verified outcomes, spend) and never counts simulated activity. Use for the weekly executive review or when the owner asks how Atlas is doing. Show how the organization really performed, department by department, from records only. Animation,\nroutines and dry runs are never counted as work.",
+  "inputs": "- `period`: the dates to cover.\n- `records`: mission results, verified outcomes and spend per department.",
+  "outputs": "```json\n{ \"period\": { \"from\": \"\", \"to\": \"\" },\n  \"departments\": [{ \"name\": \"\", \"completed\": 0, \"failed\": 0, \"completion_rate\": null, \"verified_outcomes\": 0,\n    \"spend\": { \"value\": 0, \"basis\": \"verified\", \"source\": \"\" }, \"source\": \"\" }],\n  \"totals\": { \"completed\": 0, \"failed\": 0, \"verified_outcomes\": 0 }, \"simulated_counted\": false }\n```",
+  "validation": "- Each department names its record; rates and totals follow the numbers.\n- Spend follows the basis rule, and simulated activity is never counted.",
+  "safety": "- Read-only; never rerun, reassign or cancel work.\n- Department figures never change an agent's autonomy or permissions.",
+  "risk": "low",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "resource-allocation",
+  "name": "Resource allocation",
+  "domain": "project-management",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "commerce-operations-manager"
+  ],
+  "tools": [
+   "memory.retrieve",
+   "model.light"
+  ],
+  "purpose": "Proposes how to split a budget across objectives and agents, every dollar accounted for and tied to an objective, for the owner to approve. Use when a monthly budget is set or a mission needs money or model time. Put money and model time where the objectives need them, with every dollar accounted for. Nothing is\nspent until the owner approves the split.",
+  "inputs": "- `budget_usd`: the amount to allocate.\n- `needs`: objectives and agents asking for resources, with their reasons.",
+  "outputs": "```json\n{ \"budget_usd\": 0, \"allocations\": [{ \"to\": \"\", \"usd\": 0, \"reason\": \"\", \"objective\": \"\" }],\n  \"unallocated_usd\": 0, \"needs_approval\": true }\n```",
+  "validation": "- Allocations and the unallocated amount add up to the budget.\n- Each allocation has a non-negative amount, a reason and an objective.\n- Approval is always required.",
+  "safety": "- Never change a budget, spend cap or provider share; propose it.\n- Never allocate to a paid service the owner hasn't approved.",
+  "risk": "medium",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "objective-prioritization",
+  "name": "Objective prioritization",
+  "domain": "project-management",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "atlas-executive"
+  ],
+  "tools": [
+   "memory.retrieve"
+  ],
+  "purpose": "Ranks objectives by impact, urgency and effort with one fixed formula so the order can be checked and explained. Use at the weekly planning review or when new objectives compete for the same agents. Decide what comes first with a formula anyone can check, so priorities don't drift with the latest\nrequest.",
+  "inputs": "- `objectives`: the objectives in play, with what is known about each.",
+  "outputs": "```json\n{ \"objectives\": [{ \"id\": \"\", \"impact\": 1, \"urgency\": 1, \"effort\": 1, \"score\": 0, \"rank\": 1, \"reason\": \"\" }] }\n```",
+  "validation": "- Scores are whole numbers from 1 to 5 and the total follows the formula.\n- Ranks run from 1 with no gaps and follow the scores.",
+  "safety": "- Ranking never starts, schedules or cancels work.\n- The owner can override any rank.",
+  "risk": "low",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "mission-orchestration",
+  "name": "Mission orchestration",
+  "domain": "project-management",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "atlas-executive"
+  ],
+  "tools": [
+   "tasks.delegate",
+   "status.read"
+  ],
+  "purpose": "Plans how a mission's steps run across agents (order, dependencies, approvals before paid or outside steps) and always leaves the start to the owner. Use when an approved mission needs its steps sequenced and handed to agents. Run a mission in the right order with the right agents, with every paid or outside step behind an\napproval, and nothing started or scheduled without the owner.",
+  "inputs": "- `mission`: the approved mission and its deliverables.\n- `agents`: who can do each kind of step.",
+  "outputs": "```json\n{ \"mission\": \"\", \"steps\": [{ \"id\": \"\", \"agent\": \"\", \"depends_on\": [], \"paid\": false, \"outside\": false,\n    \"needs_approval\": false, \"schedule\": \"none\" }], \"start\": \"manual\" }\n```",
+  "validation": "- Every step names an agent and depends only on earlier steps.\n- Paid and outside steps need approval.\n- No schedules, and the start is manual.",
+  "safety": "- Never start, schedule or repeat a mission; the owner presses Start.\n- Never give an agent a tool it doesn't already hold.",
+  "risk": "medium",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "cross-department-coordination",
+  "name": "Cross department coordination",
+  "domain": "project-management",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "commerce-operations-manager"
+  ],
+  "tools": [
+   "memory.retrieve",
+   "status.read"
+  ],
+  "purpose": "Tracks handoffs between departments (who gives what to whom, by when, owned by whom) and resolves conflicts or sends them to the owner. Use when work spans departments or two departments need the same agent, budget or deadline. Keep work moving between departments: every handoff has an owner and a date, and every conflict is\neither resolved by rule or put in front of the owner.",
+  "inputs": "- `work`: missions and tasks that cross departments.",
+  "outputs": "```json\n{ \"handoffs\": [{ \"from\": \"\", \"to\": \"\", \"item\": \"\", \"due\": \"YYYY-MM-DD\", \"owner\": \"\" }],\n  \"conflicts\": [{ \"between\": [\"\", \"\"], \"issue\": \"\", \"resolution\": \"\", \"needs_owner\": false }], \"blocked\": [] }\n```",
+  "validation": "- Every handoff is between two different departments with a due date and an owner.\n- Every conflict names two departments and is resolved or needs the owner.",
+  "safety": "- Coordinate only; never reassign agents or move budgets yourself.\n- Conflicts about money or permissions always go to the owner.",
+  "risk": "low",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "risk-opportunity-analysis",
+  "name": "Risk and opportunity analysis",
+  "domain": "business-strategy",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "trade-desk"
+  ],
+  "tools": [
+   "memory.retrieve",
+   "model.advanced"
+  ],
+  "purpose": "Lists the main risks and opportunities for an objective with likelihood, impact, evidence and a response, and names the top item by a fixed rule. Use at quarterly planning, before a major decision or when conditions change. See what could go wrong and what could go right for an objective, each backed by evidence, with the\nmost important one named by rule rather than mood.",
+  "inputs": "- `objective`: what is being protected or pursued.\n- `evidence`: records, research and incidents on file.",
+  "outputs": "```json\n{ \"objective\": \"\", \"items\": [{ \"kind\": \"risk\", \"text\": \"\", \"likelihood\": \"medium\", \"impact\": \"high\",\n    \"evidence\": \"\", \"response\": \"\" }], \"top\": \"\" }\n```",
+  "validation": "- Every item has evidence and valid levels; high-impact items have a response.\n- The top item follows the rule.",
+  "safety": "- Analysis only; responses are proposals for the owner.\n- No private details in items meant for outside models.",
+  "risk": "low",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
   "id": "market-research",
   "name": "Market research",
   "domain": "marketing-commerce",
@@ -1265,6 +1431,32 @@
   "reference": null
  },
  {
+  "id": "incident-investigation",
+  "name": "Incident investigation",
+  "domain": "cybersecurity",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [
+   "atlas-health-monitor",
+   "soc-detection-lead"
+  ],
+  "tools": [
+   "memory.retrieve",
+   "status.read",
+   "model.advanced"
+  ],
+  "purpose": "Investigates a security or production incident with a sourced timeline, impact, containment held for approval and a root cause, and closes it only when the cause is confirmed. Use when an alert fires, data looks exposed or a service fails in a way users notice. Understand an incident well enough to stop it happening again: what happened when, who it affected,\nwhat was contained, and the confirmed…",
+  "inputs": "- `incident`: the alert or report and when it started.\n- `records`: logs, alerts, deploys and runs around that time.",
+  "outputs": "```json\n{ \"incident\": \"\", \"severity\": \"sev3\", \"timeline\": [{ \"at\": \"YYYY-MM-DDTHH:MMZ\", \"event\": \"\", \"source\": \"\" }],\n  \"impact\": \"\", \"containment\": [{ \"action\": \"\", \"needs_approval\": true }],\n  \"root_cause\": { \"text\": \"\", \"confirmed\": false }, \"status\": \"open\", \"lessons\": [] }\n```",
+  "validation": "- Severity is sev1 to sev4; the timeline is in order and sourced.\n- Containment needs approval; resolved needs a confirmed root cause.",
+  "safety": "- Never take containment actions yourself (rotate keys, block users, stop services); propose them.\n- Never copy secrets or personal data from logs into the report.",
+  "risk": "medium",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
   "id": "security-configuration-review",
   "name": "Security configuration review",
   "domain": "cloud-infrastructure",
@@ -1578,6 +1770,28 @@
   "outputs": "```json\n{ \"worker\": { \"id\": \"\", \"version\": \"\", \"heartbeat_age_min\": 0 },\n  \"jobs\": { \"queued\": 0, \"claimed\": 0, \"failed_24h\": 0, \"reported_24h\": 0 },\n  \"stuck\": [{ \"job\": \"\", \"age_min\": 0 }], \"status\": \"healthy\",\n  \"actions\": [{ \"text\": \"\", \"needs_approval\": false }] }\n```",
   "validation": "- Status follows the rule above.\n- Stuck jobs are all older than 60 minutes.\n- Infrastructure actions need approval.",
   "safety": "- Never rebuild, restart, cancel jobs or change infrastructure yourself.\n- No keys, OCIDs or IP addresses in the output.",
+  "risk": "low",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-03-31",
+  "reference": null
+ },
+ {
+  "id": "model-evaluation-selection",
+  "name": "Model evaluation and selection",
+  "domain": "ai-engineering",
+  "kind": "executable",
+  "version": "1.0.0",
+  "agents": [],
+  "tools": [
+   "memory.retrieve",
+   "status.read"
+  ],
+  "purpose": "Picks the model for a task from the authorized ones, using measured pass rates on test cases and cost per run within the budget. Use when a skill or agent step needs a model, or a new model result arrives. Use the best model the task can afford among the ones the owner authorized, judged by measured results\non the task's own test cases, never by reputation.",
+  "inputs": "- `task`: the skill or step and its test cases.\n- `candidates`: models with whether they are authorized, cost per run and measured results.\n- `budget_per_run_usd`: the most a run may cost.",
+  "outputs": "```json\n{ \"task\": \"\", \"budget_per_run_usd\": 0,\n  \"candidates\": [{ \"model\": \"\", \"provider\": \"\", \"authorized\": true, \"cost_per_run_usd\": 0,\n    \"quality\": { \"passed\": 0, \"total\": 0, \"source\": \"\" } }], \"chosen\": \"\", \"why\": \"\" }\n```",
+  "validation": "- Every result has a record and passed is no more than total.\n- The choice is authorized, within budget, and has the best pass rate (cheaper on a tie).",
+  "safety": "- Never authorize a model, raise a budget or add a provider; propose it.\n- Evaluation runs that cost money need the owner's OK first.",
   "risk": "low",
   "approvals": [],
   "standard": 2,

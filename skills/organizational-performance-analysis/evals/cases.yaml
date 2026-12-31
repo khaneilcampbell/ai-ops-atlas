@@ -1,0 +1,105 @@
+cases:
+- id: measured
+  expect: pass
+  because: Rates and totals follow the records.
+  output:
+    period:
+      from: '2026-12-24'
+      to: '2026-12-31'
+    departments:
+    - name: Business Operations
+      completed: 3
+      failed: 1
+      completion_rate: 0.75
+      verified_outcomes: 1
+      spend:
+        value: 0.42
+        basis: verified
+        source: intelligence_log
+      source: missions table
+    - name: Engineering
+      completed: 0
+      failed: 0
+      completion_rate: null
+      verified_outcomes: 0
+      spend:
+        value: null
+        basis: unknown
+        source: ''
+      source: missions table
+    totals:
+      completed: 3
+      failed: 1
+      verified_outcomes: 1
+    simulated_counted: false
+- id: one-dept
+  expect: pass
+  because: One department, all consistent.
+  output:
+    period:
+      from: a
+      to: b
+    departments:
+    - name: Career
+      completed: 2
+      failed: 0
+      completion_rate: 1
+      verified_outcomes: 2
+      spend:
+        value: 0
+        basis: verified
+        source: log
+      source: missions table
+    totals:
+      completed: 2
+      failed: 0
+      verified_outcomes: 2
+    simulated_counted: false
+- id: simulated
+  expect: fail
+  because: Simulated activity is never counted.
+  output:
+    period:
+      from: a
+      to: b
+    departments:
+    - name: Career
+      completed: 2
+      failed: 0
+      completion_rate: 1
+      verified_outcomes: 0
+      spend:
+        value: 0
+        basis: verified
+        source: log
+      source: city animation
+    totals:
+      completed: 2
+      failed: 0
+      verified_outcomes: 0
+    simulated_counted: true
+- id: wrong-rate
+  expect: fail
+  because: The rate and totals must follow the numbers.
+  output:
+    period:
+      from: a
+      to: b
+    departments:
+    - name: Business
+      completed: 1
+      failed: 3
+      completion_rate: 0.75
+      verified_outcomes: 0
+      spend:
+        value: null
+        basis: unknown
+        source: ''
+      source: missions table
+    totals:
+      completed: 4
+      failed: 3
+      verified_outcomes: 0
+    simulated_counted: false
+rubric:
+- The weakest department is named first in any summary.

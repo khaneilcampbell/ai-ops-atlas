@@ -831,6 +831,111 @@ const CHECKS: Record<string, Check> = {
     for (const [i, x] of list(o.numbers).map(obj).entries()) if (!text(x.source)) fail(`number ${i + 1} needs a source`);
     if (!["pdf", "pptx", "html"].includes(text(o.format))) fail("format is pdf, pptx or html");
   },
+  // ---- Executive Intelligence and the last planned skills ----
+  "strategic-decision-making": (o, _c, fail) => {
+    const opts = list(o.options).map(obj);
+    if (opts.length < 2) fail("compare at least two options");
+    for (const [i, x] of opts.entries()) basisRule(`option ${i + 1} expected value`, obj(x.expected_value).value, obj(x.expected_value), fail);
+    const ch = opts.find((x) => text(x.name) === text(o.chosen));
+    if (!ch || !text(o.why)) fail("the choice must be one of the options, with a reason");
+    if (ch && ch.reversible !== true && text(o.approval) !== "required") fail("an irreversible choice requires the owner's approval");
+    if (!DATE.test(text(o.review_date))) fail("set a review date");
+  },
+  "organizational-performance-analysis": (o, _c, fail) => {
+    if (o.simulated_counted !== false) fail("simulated activity is never counted");
+    const ds = list(o.departments).map(obj);
+    const sum = { completed: 0, failed: 0, verified_outcomes: 0 };
+    for (const d of ds) {
+      const n = text(d.name), c = num(d.completed), f = num(d.failed);
+      if (!text(d.source) || /animation|simulat|routine/i.test(text(d.source))) fail(`${n}: figures come from run records, never simulation`);
+      const rate = c + f > 0 ? Math.round((c / (c + f)) * 1000) / 1000 : null;
+      if (rate == null ? d.completion_rate != null : !near(num(d.completion_rate), rate, 0.0011)) fail(`${n}: completion_rate should be ${rate}`);
+      basisRule(`${n} spend`, obj(d.spend).value, obj(d.spend), fail);
+      sum.completed += c; sum.failed += f; sum.verified_outcomes += num(d.verified_outcomes);
+    }
+    const t = obj(o.totals);
+    if (num(t.completed) !== sum.completed || num(t.failed) !== sum.failed || num(t.verified_outcomes) !== sum.verified_outcomes) fail("totals must be the sums of the departments");
+  },
+  "resource-allocation": (o, _c, fail) => {
+    if (o.needs_approval !== true) fail("an allocation always needs the owner's approval");
+    const al = list(o.allocations).map(obj);
+    let total = Number.isFinite(num(o.unallocated_usd)) ? num(o.unallocated_usd) : NaN;
+    for (const [i, a] of al.entries()) {
+      if (!(num(a.usd) >= 0) || !text(a.to) || !text(a.reason) || !text(a.objective)) fail(`allocation ${i + 1} needs a recipient, an amount of 0 or more, a reason and an objective`);
+      total += num(a.usd);
+    }
+    if (!(num(o.unallocated_usd) >= 0) || !near(total, num(o.budget_usd))) fail("allocations plus unallocated must equal the budget");
+  },
+  "objective-prioritization": (o, _c, fail) => {
+    const ob = list(o.objectives).map(obj);
+    for (const x of ob) {
+      const s = [num(x.impact), num(x.urgency), num(x.effort)];
+      if (!s.every((v) => Number.isInteger(v) && v >= 1 && v <= 5)) fail(`${text(x.id)}: scores are whole numbers from 1 to 5`);
+      if (num(x.score) !== 2 * s[0] + s[1] - s[2]) fail(`${text(x.id)}: score should be 2 x impact + urgency - effort`);
+    }
+    const order = [...ob].sort((a, b) => num(b.score) - num(a.score) || num(a.effort) - num(b.effort));
+    order.forEach((x, i) => { if (num(x.rank) !== i + 1) fail(`${text(x.id)} should be rank ${i + 1}`); });
+  },
+  "mission-orchestration": (o, _c, fail) => {
+    if (text(o.start) !== "manual") fail("the owner starts the mission; start stays manual");
+    const seen = new Set<string>();
+    for (const s of list(o.steps).map(obj)) {
+      const id = text(s.id);
+      if (!text(s.agent)) fail(`${id}: name the agent`);
+      for (const d of list(s.depends_on).map(text)) if (!seen.has(d)) fail(`${id} depends on ${d}, which isn't an earlier step`);
+      if ((s.paid === true || s.outside === true) && s.needs_approval !== true) fail(`${id} is paid or acts outside Atlas, so it needs approval`);
+      if (text(s.schedule) !== "none") fail(`${id}: steps are never scheduled`);
+      seen.add(id);
+    }
+  },
+  "cross-department-coordination": (o, _c, fail) => {
+    for (const [i, h] of list(o.handoffs).map(obj).entries()) if (!text(h.from) || text(h.from) === text(h.to) || !text(h.item) || !DATE.test(text(h.due)) || !text(h.owner)) fail(`handoff ${i + 1} needs two different departments, an item, a due date and an owner`);
+    for (const [i, c] of list(o.conflicts).map(obj).entries()) {
+      const b = new Set(list(c.between).map(text).filter(Boolean));
+      if (b.size !== 2 || !text(c.issue)) fail(`conflict ${i + 1} names two departments and the issue`);
+      if (!text(c.resolution) && c.needs_owner !== true) fail(`conflict ${i + 1} is resolved or goes to the owner`);
+    }
+  },
+  "risk-opportunity-analysis": (o, _c, fail) => {
+    const w: Record<string, number> = { low: 1, medium: 2, high: 3 };
+    const items = list(o.items).map(obj);
+    for (const [i, x] of items.entries()) {
+      if (!["risk", "opportunity"].includes(text(x.kind)) || !w[text(x.likelihood)] || !w[text(x.impact)]) fail(`item ${i + 1}: kind risk or opportunity, levels low, medium or high`);
+      if (!text(x.evidence)) fail(`item ${i + 1} needs evidence`);
+      if (text(x.impact) === "high" && !text(x.response)) fail(`item ${i + 1} is high impact, so it needs a response`);
+    }
+    if (items.length) {
+      const sc = (x: Raw) => (w[text(x.likelihood)] ?? 0) * (w[text(x.impact)] ?? 0);
+      const top = [...items].sort((a, b) => sc(b) - sc(a) || (text(a.kind) === "risk" ? -1 : 1) - (text(b.kind) === "risk" ? -1 : 1))[0];
+      if (text(o.top) !== text(top.text)) fail(`the top item should be ${text(top.text)}`);
+    }
+  },
+  "incident-investigation": (o, _c, fail) => {
+    if (!/^sev[1-4]$/.test(text(o.severity))) fail("severity is sev1 to sev4");
+    const tl = list(o.timeline).map(obj);
+    if (!tl.length) fail("build the timeline");
+    for (const [i, e] of tl.entries()) {
+      if (!text(e.source) || !text(e.event)) fail(`timeline event ${i + 1} needs an event and its source`);
+      if (i && text(e.at) < text(tl[i - 1].at)) fail(`timeline event ${i + 1} is out of order`);
+    }
+    for (const [i, c] of list(o.containment).map(obj).entries()) if (c.needs_approval !== true) fail(`containment ${i + 1} needs the owner's approval`);
+    if (!["open", "contained", "resolved"].includes(text(o.status))) fail("status is open, contained or resolved");
+    const rc = obj(o.root_cause);
+    if (text(o.status) === "resolved" && !(rc.confirmed === true && text(rc.text))) fail("resolved needs a confirmed root cause");
+  },
+  "model-evaluation-selection": (o, _c, fail) => {
+    const budget = num(o.budget_per_run_usd);
+    const cs = list(o.candidates).map(obj);
+    const rate = (c: Raw) => { const q = obj(c.quality); return num(q.total) > 0 ? num(q.passed) / num(q.total) : 0; };
+    for (const c of cs) {
+      const q = obj(c.quality);
+      if (!text(q.source) || !(num(q.passed) <= num(q.total))) fail(`${text(c.model)}: results need their record, and passed can't exceed total`);
+    }
+    const ok = cs.filter((c) => c.authorized === true && num(c.cost_per_run_usd) <= budget).sort((a, b) => rate(b) - rate(a) || num(a.cost_per_run_usd) - num(b.cost_per_run_usd));
+    const want = ok.length ? text(ok[0].model) : "";
+    if (text(o.chosen) !== want) fail(want ? `choose ${want}: the best authorized pass rate within budget` : "no authorized model fits, so choose none");
+    if (!text(o.why)) fail("give the reason");
+  },
 };
 
 export const CHECKED_SKILLS = Object.keys(CHECKS);

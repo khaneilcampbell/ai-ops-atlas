@@ -342,13 +342,160 @@ skills:
     standard: 2
     review: { last: "2026-12-30", every_days: 90 }
   # Executive Intelligence (planned: built in priority order, Genesis first)
-  - { id: strategic-decision-making, name: Strategic decision making, category: executive, domain: business-strategy, status: planned, objectives: [frontier] }
-  - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, domain: business-strategy, status: planned, objectives: [frontier] }
-  - { id: resource-allocation, name: Resource allocation, category: executive, domain: project-management, status: planned, objectives: [frontier] }
-  - { id: objective-prioritization, name: Objective prioritization, category: executive, domain: project-management, status: planned, objectives: [frontier] }
-  - { id: mission-orchestration, name: Mission orchestration, category: executive, domain: project-management, status: planned, objectives: [frontier] }
-  - { id: cross-department-coordination, name: Cross department coordination, category: executive, domain: project-management, status: planned, objectives: [frontier] }
-  - { id: risk-opportunity-analysis, name: Risk and opportunity analysis, category: executive, domain: business-strategy, status: planned, objectives: [frontier] }
+  - id: strategic-decision-making
+    name: Strategic decision making
+    domain: business-strategy
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, model.advanced, decision.record]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.20, max_runs_day: 2 }
+    depends_on: [strategic-decision-analysis]
+    memory: { reads: approved, writes: decision_journal, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 172645eb94a93d7705152ee323fa02cf8a1a1f20d8c513f8c8c655f2c6673618, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
+  - id: organizational-performance-analysis
+    name: Organizational performance analysis
+    domain: business-strategy
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: low
+    tools: [memory.retrieve, status.read]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 2 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: f2dd77b1209bae84b6ccc1484da32fafcafd5deae570c87f060e65273b884a6c, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
+  - id: resource-allocation
+    name: Resource allocation
+    domain: project-management
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, model.light]
+    providers: [anthropic]
+    model_tier: 1
+    budget: { per_run_usd: 0.05, max_runs_day: 2 }
+    depends_on: [objective-prioritization]
+    memory: { reads: approved, writes: decision_journal, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 1df37f086312dc7c02963ae24d4ff9169003afaff0802605c91071338f828e98, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
+  - id: objective-prioritization
+    name: Objective prioritization
+    domain: project-management
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: low
+    tools: [memory.retrieve]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 4aa4dec8f373894256c97e96b349be6d961a14cf376da70d0df102ba4d9a96c2, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
+  - id: mission-orchestration
+    name: Mission orchestration
+    domain: project-management
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: medium
+    tools: [tasks.delegate, status.read]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [mission-decomposition, collaboration-delegation]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 2fa4004db4e25df04fc7fc129edeb04546614f04ba086d35db322e6d1de1e426, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
+  - id: cross-department-coordination
+    name: Cross department coordination
+    domain: project-management
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: low
+    tools: [memory.retrieve, status.read]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 82e9b430ae31ba3ba45867a21031466df19b99158321100cfd542cb3992aa110, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
+  - id: risk-opportunity-analysis
+    name: Risk and opportunity analysis
+    domain: business-strategy
+    kind: executable
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: low
+    tools: [memory.retrieve, model.advanced]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.20, max_runs_day: 2 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 6e28fce767311fd6cd5a4f8730214316dc669514a1a4a508451cbb9b5615e148, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
   # Business Operations and Commerce (planned: built in priority order, Genesis first)
   - id: market-research
     name: Market research
@@ -1123,7 +1270,28 @@ skills:
       - { version: 1.0.0, sha256: 31c95e809df66ee9337aa112c18681f5a05c683863949f30da8eaed95f725edd, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
     standard: 2
     review: { last: "2026-12-31", every_days: 90 }
-  - { id: incident-investigation, name: Incident investigation, category: security, domain: cybersecurity, status: planned, objectives: [frontier] }
+  - id: incident-investigation
+    name: Incident investigation
+    domain: cybersecurity
+    kind: executable
+    category: security
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: medium
+    tools: [memory.retrieve, status.read, model.advanced]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.20, max_runs_day: 4 }
+    depends_on: [root-cause-analysis]
+    memory: { reads: approved, writes: lesson_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 35ac03a50f92cc3cfbe5cdb62d85711f22882a2fc9298cca316b6fbb3d28ad81, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
   - id: security-configuration-review
     name: Security configuration review
     domain: cloud-infrastructure
@@ -1434,7 +1602,28 @@ skills:
       - { version: 1.0.0, sha256: 705b761512b155eefa58fbcba3028f7492e7ae3320fcb2214a40897aa9288447, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
     standard: 2
     review: { last: "2026-12-31", every_days: 90 }
-  - { id: model-evaluation-selection, name: Model evaluation and selection, category: engineering, domain: ai-engineering, status: planned, objectives: [frontier] }
+  - id: model-evaluation-selection
+    name: Model evaluation and selection
+    domain: ai-engineering
+    kind: executable
+    category: engineering
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: low
+    tools: [memory.retrieve, status.read]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 2 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: cf504e7308bb37703d8e10152c07f25c67a82b121c2322b27ad140b0002e1bbd, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
+    standard: 2
+    review: { last: "2026-12-31", every_days: 90 }
   - id: presentation-generation
     name: Presentation and slide deck generation
     domain: documents-presentations
