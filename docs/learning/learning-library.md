@@ -18,8 +18,14 @@ No book file or book text goes into this public repository, the database, R2 or 
    pdf.js, Markdown/text), split into chapters.
 3. Study plan: `src/learning/plan.ts` splits chapters into chunks, estimates tokens and cost from
    `src/intelligence/providers.ts`, and refuses a plan over the per-book cap ($0.10).
-4. Study (step L-2, not built yet): one call per chunk through the existing intelligence gateway on
-   Yusuf's Claude share, using `src/learning/prompt.ts` (book text fenced as untrusted data).
+4. Study (L-2): the Mac app sends one chunk at a time to `POST /api/hooks/app/learning/study`
+   (`server/learning/study.ts`) after Khaneil confirms the plan's cost. One light Claude call per chunk
+   through `askClaude` (gateway switch, emergency stop, Yusuf's grant and $10 monthly share, runs per
+   day, call cap), data marked internal, prompt from `src/learning/prompt.ts` (book text fenced as
+   untrusted data). The book's run ids start with `learn-<slug>-<file hash>`, and a chunk is refused
+   when that book's spend plus the call's worst case would pass $0.10. Nothing is stored; the gateway
+   log keeps numbers and ids only. Yusuf's light-slot input limit is 24,000 tokens so a chapter fits
+   one call (providers.ts).
 5. Cards checked: `src/learning/cards.ts` (shape, lengths, known domain, suggestions only for agents
    and objectives Atlas has, a copy check that refuses 12+ words in a row from the book, and the
    intake screening for secrets, private topics and instruction-like text).

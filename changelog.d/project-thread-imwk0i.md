@@ -1,1 +1,2 @@
 - 2026-12-31 · Learning Library groundwork: Atlas can read an EPUB or a long PDF into chapters, show what studying it would cost, and check that principle cards are in our own words before they reach Knowledge review (nothing on screen yet)
+- 2026-12-31 · Learning Library study step: the Mac app can ask Yusuf to study a book one chapter at a time on his Claude share, capped at 10 cents a book; nothing from the book is stored (no button yet)

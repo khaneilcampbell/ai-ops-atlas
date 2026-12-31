@@ -5,6 +5,7 @@ import { forApp as missionsForApp, type MissionEnv } from "../../../../server/mi
 import { opsForApp, type OpsEnv } from "../../../../server/opsControl";
 import { libraryChangeForApp, type OutputsEnv } from "../../../../server/outputs";
 import { agentConfigForApp, type AgentConfigEnv } from "../../../../server/intelligence/agentConfig";
+import { studyForApp } from "../../../../server/learning/study";
 
 // The Mac app's owner routes, with its website sync key instead of Access (it confirms with Touch ID
 // before anything that changes a record):
@@ -29,6 +30,7 @@ import { agentConfigForApp, type AgentConfigEnv } from "../../../../server/intel
 //   POST /api/hooks/app/library/<id>/<category|archive> | <id>/versions/<n>/<retry|restore>   Library changes
 //   GET  /api/hooks/app/agents/config?agent=<id>  one agent's AI settings (ATLAS-CTRL-001)
 //   POST /api/hooks/app/agents/config/validate | agents/config   check a change, or save or roll back (Touch ID)
+//   POST /api/hooks/app/learning/study   study one chunk of a book Khaneil chose (paid, capped; stores nothing)
 // Anything else is refused.
 type Ctx = { request: Request; env: DataEnv & MissionEnv & ExecutiveEnv & OpsEnv & OutputsEnv & AgentConfigEnv; params: { path?: string | string[] } };
 
@@ -56,6 +58,7 @@ export const onRequestPost = ({ request, env, params }: Ctx) => {
   if (parts[0] === "ops" && parts.length === 2) return opsForApp(request, env, parts[1]);
   if (parts[0] === "library") return libraryChangeForApp(request, env, parts.slice(1).join("/"));
   if (parts[0] === "agents") return agentConfigForApp(request, env, parts.slice(1).join("/"));
+  if (parts.length === 2 && parts[0] === "learning" && parts[1] === "study") return studyForApp(request, env);
   return refused(env, request);
 };
 

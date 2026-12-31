@@ -29,6 +29,8 @@ export interface ClaudeAsk {
   maxOutputTokens: number;
   /** false = a dry run: every check runs, nothing is sent to Anthropic and nothing is spent. */
   live: boolean;
+  /** What the data is (default public). Internal: Khaneil's own material, such as a book he studies; never confidential. */
+  sensitivity?: "public" | "internal";
 }
 
 export type ClaudeAnswer =
@@ -54,7 +56,7 @@ export async function askClaude(env: ClaudeEnv, a: ClaudeAsk, fetcher: typeof fe
   if (!env.LIVE) return { ok: false, state: "refused", reason: "The site's database isn't bound, so no Claude call can be checked." };
   if (a.live && !claudeKey(env)) return { ok: false, state: "refused", reason: "The site has no Anthropic key yet (Pages secret ANTHROPIC_API_KEY)." };
   const r = await reserve(env, {
-    agent: a.agent, mode: "independent", taskType: a.taskType, complexity: a.complexity, sensitivity: "public", runId: a.runId, call: a.call,
+    agent: a.agent, mode: "independent", taskType: a.taskType, complexity: a.complexity, sensitivity: a.sensitivity ?? "public", runId: a.runId, call: a.call,
     estInputTokens: estimate(a.system) + estimate(a.user), maxOutputTokens: a.maxOutputTokens, searches: 0, provider: "anthropic", live: a.live,
   }, now);
   if (!r.allow) return { ok: false, state: "refused", reason: r.reason, logId: r.id };
