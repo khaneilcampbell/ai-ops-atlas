@@ -47,3 +47,17 @@ L-1 reader, planner, card checks (this module) · L-2 study call (paid, capped, 
 · L-3 screen · L-4 first pilot book · L-5 knowledge search for Yusuf · L-6 retrieval eval · L-7
 learning proposals · L-8 candidate skills · L-9 vault wiki/outputs notes · L-10 practice ladder ·
 L-11 effectiveness metrics · L-12 second pilot book.
+
+## Screen (L-3, layout A)
+
+Library › Knowledge review › Add knowledge has two pills: "Files or paste" (unchanged) and "A book or
+long document" (`AddBook` in `src/views/library/KnowledgeReview.tsx`, file reader
+`src/views/library/bookFile.ts`, study loop `src/learning/client.ts`). The book is read on the device
+and the plan (chapters, words, calls, cost, cap) shows before anything is sent. "Study with Yusuf"
+asks once ("Yes, spend up to $0.10") and works only in the Mac app. Each part goes to the study route;
+a failed part is tried once more, a refusal stops the book and keeps what was studied. The kept
+cards show on screen, and "Send for review" queues them held (`hold: true`), so no agent reads a
+card until Khaneil approves it. Approval tags the memory row `learn:<slug>` and `practice:theory`
+(`withLearningTags`, read from the source ref by `server/memory/intake.ts`). The Library preview
+(`LIBRARY_PREVIEW_MAC=1 npm run preview:library`) answers the study step with made-up cards and
+calls no model.

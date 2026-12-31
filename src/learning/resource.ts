@@ -73,3 +73,18 @@ export function resourceProblem(r: Partial<LearningResource>): ResourceProblem {
 export function resourceTags(r: Pick<LearningResource, "slug" | "category" | "objectives">): string[] {
   return ["learning-resource", learnTag(r.slug), `category:${r.category}`, ...r.objectives.map((c) => `objective:${c}`)];
 }
+
+/**
+ * Tags a book's card carries into memory: its book and "practice:theory" until an outcome proves it
+ * (L-10). Read from the source ref, so the intake route needs no new field. Empty for any other source.
+ */
+export function learningTags(ref: string): string[] {
+  const slug = refSlug(ref);
+  return slug ? [learnTag(slug), "practice:theory"] : [];
+}
+
+/** Adds the learning tags to a memory row's comma-separated tags, without duplicates, within 500 characters. */
+export function withLearningTags(tags: unknown, ref: string): string {
+  const have = String(tags ?? "").split(",").filter(Boolean);
+  return [...new Set([...have, ...learningTags(ref)])].join(",").slice(0, 500);
+}

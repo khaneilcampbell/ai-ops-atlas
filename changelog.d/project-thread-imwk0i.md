@@ -1,2 +1,3 @@
 - 2026-12-31 · Learning Library groundwork: Atlas can read an EPUB or a long PDF into chapters, show what studying it would cost, and check that principle cards are in our own words before they reach Knowledge review (nothing on screen yet)
 - 2026-12-31 · Learning Library study step: the Mac app can ask Yusuf to study a book one chapter at a time on his Claude share, capped at 10 cents a book; nothing from the book is stored (no button yet)
+- 2026-12-31 · Add a book: in Library › Knowledge review › Add knowledge, pick "A book or long document", see its chapters and cost, and have Yusuf study it in the Mac app (one OK, capped at 10 cents); its cards wait in Waiting as theory until you approve each one
