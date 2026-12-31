@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { GEMINI_PILOT } from "../../src/intelligence/providers";
+import { AGENT_INTELLIGENCE, GEMINI_PILOT } from "../../src/intelligence/providers";
 import { GEMINI_SCHEMAS } from "../intelligence/geminiSchemas";
 import type { MissionEnvelope } from "../missions/engine";
-import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewBudgetUsd, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
+import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewClaudeHold, crewClaudeCallUsd, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewBudgetUsd, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
 import type { JobRow } from "./queue";
 import type { D1, D1Statement } from "../live";
 import { agentDayLeft } from "../intelligence/gemini";
@@ -329,6 +329,42 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
     expect(JSON.stringify(dry)).not.toMatch(/didn't start/);
   });
 
+  // RND-01: with Claude answering first, the crew needs room for the whole run on Claude or on Gemini's backup.
+  const claudeRuns = async (db: D1, agent: string, n: number, cost = 0) => {
+    await agentDayLeft(db, agent, "x", true, NOW);
+    for (let i = 0; i < n; i++) await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, cost_usd, live) VALUES (?, ?, ?, ?, 1, 'crew', 'operations_review', 'anthropic', 'm', 'done', 'test', ?, 1)").bind(`cl_${agent}_${i}_${cost}`, new Date(NOW - 60_000).toISOString(), agent, `claude-run-${i}-${cost}`, i === 0 ? cost : 0).run();
+  };
+
+  it("RND-01: starts when Claude has room, or when Gemini's backup covers an agent Claude can't", async () => {
+    const db = sqliteD1();
+    expect(await crewClaudeHold(db, ops, NOW)).toBeNull();
+    await claudeRuns(db, OPS_CREW.lead, AGENT_INTELLIGENCE[OPS_CREW.lead].runsPerDay - OPS_MAX_STEPS);
+    expect(await crewClaudeHold(db, ops, NOW)).toBeNull(); // 5 Claude runs left, but Gemini has 10
+  });
+
+  it("RND-01: holds a fresh crew when neither Claude nor Gemini can cover the run, until the sooner reset", async () => {
+    const db = sqliteD1();
+    await claudeRuns(db, OPS_CREW.lead, AGENT_INTELLIGENCE[OPS_CREW.lead].runsPerDay);
+    await use(db, OPS_CREW.lead, GEMINI_PILOT[OPS_CREW.lead].requestsPerDay);
+    const hold = await crewClaudeHold(db, ops, NOW);
+    expect(hold?.reason).toMatch(/has 0 of 24 Claude runs left today and 0 free Gemini requests, and this crew can need 6, so it didn't start and used none/);
+    expect(hold?.retryAt).toBe("2026-12-25T00:01:00.000Z"); // Claude's UTC day resets before Gemini's Pacific one
+    const r = await crewInfer({ ATLAS_CREW_RUNTIME: "on", LIVE: db, ANTHROPIC_API_KEY: "sk-ant-test" } as never, ops, { task_key: "ops_review", call: 1, sources: [], prior: {}, live: true, steps: [], feedback: [] }, { fetcher: (() => { throw new Error("no call may be made"); }) as never }, NOW);
+    expect(r.body).toMatchObject({ state: "deferred", retry_at: "2026-12-25T00:01:00.000Z", tools: [] });
+  });
+
+  it("RND-01: a used-up monthly Claude share holds until Gemini resets, and a run already begun is never held", async () => {
+    const db = sqliteD1();
+    await claudeRuns(db, OPS_CREW.security, 1, AGENT_INTELLIGENCE[OPS_CREW.security].monthlyUsd.anthropic!);
+    await use(db, OPS_CREW.security, GEMINI_PILOT[OPS_CREW.security].requestsPerDay);
+    const hold = await crewClaudeHold(db, ops, NOW);
+    expect(hold?.reason).toMatch(/Claude share left this month/);
+    expect(hold?.retryAt).toBe("2026-12-25T08:01:00.000Z");
+    expect(crewClaudeCallUsd(OPS_CREW.lead)).toBeGreaterThan(0);
+    await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, live) VALUES ('begun', ?, ?, ?, 1, 'crew', 'operations_review', 'anthropic', 'm', 'done', 'test', 1)").bind(new Date(NOW).toISOString(), OPS_CREW.lead, `${crewRunId(ops)}.c1`).run();
+    expect(await crewClaudeHold(db, ops, NOW)).toBeNull();
+  });
+
   it("stops Gemini's retries before the crew call's limit, so the request is closed and the crew hears why", async () => {
     const { CREW_CALL_TIMEOUT_MS, CREW_MODEL_BUDGET_MS } = await import("./api");
     expect(CREW_MODEL_BUDGET_MS).toBeLessThanOrEqual(CREW_CALL_TIMEOUT_MS - 10_000);
@@ -412,7 +448,6 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
     it("keeps the route in step with the mission adapters and the agents' Claude shares", async () => {
       const { CREW_ROUTE } = await import("./crew");
       const { RUNTIME_ADAPTERS } = await import("../../src/missions/adapters");
-      const { AGENT_INTELLIGENCE } = await import("../../src/intelligence/providers");
       const { AGENT_GRANTS } = await import("../../src/intelligence/capabilities");
       const route = CREW_ROUTE.map((p) => (p === "gemini_free" ? "gemini" : p));
       for (const w of [CREW_WORK, OPS_CREW_WORK]) expect(RUNTIME_ADAPTERS.find((a) => a.work === w)?.providers).toEqual(route);
