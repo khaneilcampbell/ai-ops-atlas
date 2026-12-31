@@ -1,1 +1,1 @@
-- 2026-12-31 · Yusuf now has his skills listed: 15 assigned, including the 9 executive skills. 8 of them can run today because his existing permissions already cover them. Listing a skill gives him no new permission (#PR)
+- 2026-12-31 · Yusuf now has his skills listed: 15 assigned, including the 9 executive skills. 8 of them can run today because his existing permissions already cover them. Listing a skill gives him no new permission (#905)
