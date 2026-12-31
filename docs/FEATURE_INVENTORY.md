@@ -140,6 +140,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Spend caps and finance tower | building panel | `finance/caps.ts`, `finance/benjaire.ts` | none | `catalog/workspace/finance.yaml` |
 | Investment Operations (trade desk, research) | building panel | `finance/investments.ts`, `tradingDesk.ts` | none | Rust `investments.rs` |
 | API usage | `views/Usage.tsx` (745) | `usage/*` | `atlas:usage`, `atlas:usagePeriod` | D1 `agent_usage`; `/api/usage/push` with `USAGE_SYNC_TOKEN`; Rust `local_usage.rs`, `usage_sync.rs` |
+| Service limits (gauge tiles in API usage) | `views/intel/ServiceLimits.tsx` | `infra/serviceLimits.ts`, `infra/useServiceLimits.ts` | none | `GET /api/data/limits` (`server/data/limits.ts`); Mac app read `limits` (Rust `live.rs`); plan sizes in `PLAN_LIMITS` |
 | Client inquiries | `views/ClientInquiries.tsx` | `inquiries/*` | `inquiries/state.ts` | D1 `inquiries`, `inquiry_replies`; `server/inquiryReply.ts` (email) |
 | Nina Petrova, website engineer (audit, reliability monitor, knowledge, Digital Authority goals, dashboard in her Overview, WEB-001 missions, Website Operations Studio) | Agents (Nina's entry), Output Library | `src/nina/knowledge.ts`, `src/nina/digitalAuthority.ts`, `src/nina/dashboard.ts`, `src/components/NinaDashboard.tsx`, `src/nina/studio.ts`, `ops/website-reliability/engine.cjs`, `server/websiteHealth.ts` | none | `/api/hooks/website-health` (sync key), n8n draft `TabixgdIOwQocr2R`, shared memory store; `docs/nina/` |
 

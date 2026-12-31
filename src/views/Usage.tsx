@@ -26,6 +26,7 @@ import {
 } from "../usage/model";
 import { SpendCaps } from "../components/ModuleWorkspaceLists";
 import { GeminiJourney } from "./intel/GeminiJourney";
+import { ServiceLimits } from "./intel/ServiceLimits";
 import "../styles/usage.css";
 import { formatDateTime, formatDay } from "../lib/timezone";
 
@@ -89,6 +90,7 @@ export function UsageView() {
       <section className="card card-pad usage-caps">
         <SpendCaps open />
       </section>
+      <ServiceLimits records={data.records} />
       <GeminiJourney />
 
       {syncConfigured(data.sync) && data.sync?.last_error && (
