@@ -1,0 +1,1 @@
+- 2026-12-31 · Mission reports now carry their steps' sources, say how confident they are (the lowest any step stated) and end with the next step. Research results keep the agent's cited findings, so Atlas's rules check can read them (#PR)
