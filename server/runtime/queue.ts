@@ -144,8 +144,30 @@ export async function heldJob(db: Db, jobId: string, workerId: string, now: numb
   return { ...r, envelope: (typeof r.envelope === "string" ? JSON.parse(r.envelope) : r.envelope) as MissionEnvelope };
 }
 
-/** Closes a job after its report was handed to the engine, and erases its nonce. */
-export async function finish(db: Db, jobId: string, state: "reported" | "failed", f: { executionId: string; error?: string; resources?: Record<string, number> }, now: number): Promise<void> {
+/**
+ * The site answered one of this job's model calls "deferred" (a free limit was used up; nothing ran). Kept on
+ * the job row the site owns, so the worker's later failure report becomes a deferral, not a failed attempt.
+ * Written by the site only, while this worker still holds the claim; the worker can't set or change it.
+ */
+export async function noteDeferral(db: Db, jobId: string, workerId: string, d: { reason: string; retryAt: string }): Promise<void> {
+  if (!Number.isFinite(Date.parse(d.retryAt))) return;
+  await db.query(
+    "UPDATE atlas.runtime_jobs SET envelope = envelope || jsonb_build_object('site_deferral', $3::jsonb) WHERE id = $1 AND worker_id = $2 AND state = 'claimed'",
+    [jobId, workerId, JSON.stringify({ reason: d.reason.slice(0, 600), retry_at: new Date(d.retryAt).toISOString() })],
+  );
+}
+
+/** The deferral the site recorded on a job, if any (noteDeferral). */
+export function siteDeferral(envelope: unknown): { reason: string; retryAt: string } | null {
+  const x = envelope && typeof envelope === "object" ? (envelope as Record<string, unknown>).site_deferral : null;
+  if (!x || typeof x !== "object") return null;
+  const r = x as Record<string, unknown>;
+  return typeof r.reason === "string" && typeof r.retry_at === "string" && Number.isFinite(Date.parse(r.retry_at)) ? { reason: r.reason, retryAt: r.retry_at } : null;
+}
+
+/** Closes a job after its report was handed to the engine, and erases its nonce. A deferred job closes as
+ *  cancelled (it never ran; the engine sends the task again as a new job once the limit resets). */
+export async function finish(db: Db, jobId: string, state: "reported" | "failed" | "cancelled", f: { executionId: string; error?: string; resources?: Record<string, number> }, now: number): Promise<void> {
   await db.query(
     "UPDATE atlas.runtime_jobs SET state = $2, finished_at = $3, execution_id = $4, error = $5, resources = $6::jsonb, envelope = envelope - 'nonce' WHERE id = $1",
     [jobId, state, new Date(now).toISOString(), f.executionId.slice(0, 120), f.error ? f.error.slice(0, 1000) : null, f.resources ? JSON.stringify(f.resources) : null],

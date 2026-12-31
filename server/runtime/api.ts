@@ -39,7 +39,7 @@ import { REPO_HEALTH_WORK, github, repoHealthInfer, runIdOf, type RepoHealthDeps
 import { n8nSnapshot, type N8nEnv } from "../n8n";
 import { engineeringEnabled, type ExecutiveEnv } from "../executive/api";
 import { keepServedContext, recheckReport } from "./recheck";
-import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
+import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, noteDeferral, runtimeConfigured, runtimeStatus, siteDeferral, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
 import { executionTool, toolEnabled } from "../../src/realWorld/tools";
 import { checkUrl } from "../../src/realWorld/urlGuard";
@@ -165,6 +165,9 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
           const r = await crewInfer(env as unknown as GeminiEnv & ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
+          // A free limit that resets: the site remembers it said so, so the crew's failure report waits instead.
+          const body = r.body as { state?: string; reason?: string; retry_at?: string };
+          if (body.state === "deferred" && typeof body.retry_at === "string") await noteDeferral(d.db, job.id, workerId, { reason: body.reason ?? "A free limit was used up.", retryAt: body.retry_at });
           return reply(r.status, r.body);
         }, CREW_CALL_TIMEOUT_MS);
       }
@@ -329,15 +332,19 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
     const ack = await receiveMessage(d, { ...base, cost_usd: 0, model_calls: 0, message_id: `rt-ack-${job.id}`, message_type: "task_acknowledgment", status: "acknowledged", summary: `Claimed by cloud worker ${workerId}.`, findings: [], deliverable_ids: [], evidence_refs: [] }, { role: "agent" });
     // A model-free review is verified only when Atlas's own rerun of its rules matches (recheck.ts).
     const recheck = completed ? await recheckReport(d.db, job, { summary, findings }) : undefined;
+    // The site itself deferred one of this job's model calls (noteDeferral): the failure is a wait, not a failure.
+    const deferral = completed ? null : siteDeferral(job.envelope);
     const out = await receiveMessage(
       d,
       completed
         ? { ...base, message_id: `rt-done-${job.id}`, message_type: "completion_report", status: "completed", summary: summary || "Done.", findings, deliverable_ids: e.deliverables, evidence_refs: evidence }
         : { ...base, message_id: `rt-fail-${job.id}`, message_type: "failure_notification", status: "failed", summary: summary || "The cloud worker couldn't finish the task.", findings, deliverable_ids: [], evidence_refs: evidence },
-      { role: "agent", recheck },
+      { role: "agent", recheck, ...(deferral ? { deferral } : {}) },
     );
     const accepted = out.status === 200 && out.body.accepted !== false;
-    await finish(d.db, job.id, completed && accepted ? "reported" : "failed", { executionId, error: accepted ? (completed ? undefined : summary) : String(out.body.message ?? "Refused by the mission engine."), resources }, now);
+    const state = completed && accepted ? "reported" : deferral && accepted ? "cancelled" : "failed";
+    const error = !accepted ? String(out.body.message ?? "Refused by the mission engine.") : completed ? undefined : deferral ? `Deferred: ${deferral.reason} Atlas sends the task again after ${deferral.retryAt}.` : summary;
+    await finish(d.db, job.id, state, { executionId, error, resources }, now);
     return reply(accepted ? 200 : out.status, { accepted, acknowledged: ack.status === 200, output_id: outputId, engine: out.body });
   });
 }
