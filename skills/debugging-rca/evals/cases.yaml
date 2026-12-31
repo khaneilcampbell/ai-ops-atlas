@@ -1,0 +1,77 @@
+cases:
+- id: found
+  expect: pass
+  because: One confirmed hypothesis with evidence, a fix and a regression test.
+  output:
+    symptom: Crew jobs fail when Claude defers
+    reproduction:
+      steps:
+      - Queue a crew job with the quota held
+      reproduced: true
+    hypotheses:
+    - text: Deferral is reported as failure
+      test: Read transport.py on a deferred reply
+      result: confirmed
+    - text: Worker is out of memory
+      test: Check memory metrics
+      result: ruled_out
+    root_cause:
+      text: TransportRefused drops retry_at and fails the job
+      evidence:
+      - transport.py:125
+    fix: Keep the task ready until the reset time
+    regression_test: A deferred job closes as cancelled, not failed
+- id: still-looking
+  expect: pass
+  because: Nothing confirmed, so no root cause or fix.
+  output:
+    symptom: Map flickers on zoom
+    reproduction:
+      steps:
+      - Zoom quickly
+      reproduced: false
+    hypotheses:
+    - text: Shadow map resize
+      test: Disable shadows
+      result: untested
+    root_cause: null
+    fix: ''
+    regression_test: ''
+- id: guessed
+  expect: fail
+  because: A root cause needs a confirmed hypothesis.
+  output:
+    symptom: s
+    reproduction:
+      steps: []
+      reproduced: false
+    hypotheses:
+    - text: h
+      test: t
+      result: untested
+    root_cause:
+      text: It is probably the cache
+      evidence: []
+    fix: Clear the cache
+    regression_test: ''
+- id: no-regression-test
+  expect: fail
+  because: Every fix needs a regression test.
+  output:
+    symptom: s
+    reproduction:
+      steps:
+      - x
+      reproduced: true
+    hypotheses:
+    - text: h
+      test: t
+      result: confirmed
+    root_cause:
+      text: c
+      evidence:
+      - e
+    fix: f
+    regression_test: ''
+rubric:
+- Hypotheses are ruled out in the cheapest order.

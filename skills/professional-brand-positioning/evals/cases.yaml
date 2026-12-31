@@ -1,0 +1,62 @@
+cases:
+- id: positioned
+  expect: pass
+  because: Short statement, sourced proof, posting needs approval.
+  output:
+    audience: Hiring managers for AI operations roles
+    positioning_statement: I build AI agent operations that stay safe and cheap, with approval gates and budgets.
+    proof_points:
+    - text: Atlas runs 20 agents with approval gates
+      source: github.com/khaneilcampbell/ai-ops-atlas
+    - text: Benjaire commerce automations
+      source: n8n commerce workflows
+    channels:
+    - name: GitHub profile
+      action: Publish the new README
+      needs_approval: true
+    - name: Notes
+      action: Draft three article ideas
+      needs_approval: false
+    tone: Plain and practical
+- id: draft-only
+  expect: pass
+  because: Drafting needs no approval.
+  output:
+    audience: Clients
+    positioning_statement: Automation for small creative shops.
+    proof_points:
+    - text: p1
+      source: s1
+    - text: p2
+      source: s2
+    channels: []
+    tone: Warm
+- id: auto-post
+  expect: fail
+  because: Posting needs approval.
+  output:
+    audience: a
+    positioning_statement: s
+    proof_points:
+    - text: p1
+      source: s1
+    - text: p2
+      source: s2
+    channels:
+    - name: LinkedIn
+      action: Post the announcement
+      needs_approval: false
+    tone: t
+- id: unproven
+  expect: fail
+  because: Two sourced proof points are needed.
+  output:
+    audience: a
+    positioning_statement: s
+    proof_points:
+    - text: p1
+      source: ''
+    channels: []
+    tone: t
+rubric:
+- A stranger understands the statement in one read.

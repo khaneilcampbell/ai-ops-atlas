@@ -1,0 +1,85 @@
+cases:
+- id: green
+  expect: pass
+  because: Everything ran and passed.
+  output:
+    change: Add inquiry triage checks
+    tests:
+    - name: inquiry-triage / sorted
+      kind: unit
+      covers: Labels and counts
+      status: pass
+    - name: inquiry-triage / contact-in-summary
+      kind: unit
+      covers: Contact details rejected
+      status: pass
+    commands_run:
+    - cmd: npm test
+      exit: 0
+    - cmd: npm run lint
+      exit: 0
+    summary:
+      passed: 2
+      failed: 0
+      skipped: 0
+    ready: true
+- id: red
+  expect: pass
+  because: A failure means not ready.
+  output:
+    change: c
+    tests:
+    - name: t
+      kind: unit
+      covers: x
+      status: fail
+    commands_run:
+    - cmd: npm test
+      exit: 1
+    summary:
+      passed: 0
+      failed: 1
+      skipped: 0
+    ready: false
+- id: skipped-but-ready
+  expect: fail
+  because: A skipped test means not ready.
+  output:
+    change: c
+    tests:
+    - name: t1
+      kind: unit
+      covers: x
+      status: pass
+    - name: t2
+      kind: e2e
+      covers: y
+      status: skipped
+    commands_run:
+    - cmd: npm test
+      exit: 0
+    summary:
+      passed: 1
+      failed: 0
+      skipped: 1
+    ready: true
+- id: counts-off
+  expect: fail
+  because: The summary must match the list.
+  output:
+    change: c
+    tests:
+    - name: t1
+      kind: unit
+      covers: x
+      status: pass
+    commands_run:
+    - cmd: npm test
+      exit: 0
+    summary:
+      passed: 3
+      failed: 0
+      skipped: 0
+    ready: true
+rubric:
+- Tests cover the behavior that changed, including a failing case.

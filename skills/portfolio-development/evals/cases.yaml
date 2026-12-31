@@ -1,0 +1,63 @@
+cases:
+- id: curated
+  expect: pass
+  because: Evidenced outcomes, nothing private in public.
+  output:
+    projects:
+    - name: Atlas
+      repo_url: https://github.com/khaneilcampbell/ai-ops-atlas
+      problem: One person running many AI agents safely
+      role: Sole engineer
+      outcomes:
+      - text: 20 agents with approval gates
+        evidence: catalog/agents
+      public: true
+      contains_private: false
+    featured: Atlas
+- id: private-kept
+  expect: pass
+  because: A project with private content stays private.
+  output:
+    projects:
+    - name: Benjaire ops
+      repo_url: https://github.com/khaneilcampbell/private-ops
+      problem: p
+      role: r
+      outcomes:
+      - text: o
+        evidence: e
+      public: false
+      contains_private: true
+    featured: Benjaire ops
+- id: leak
+  expect: fail
+  because: A public project can't contain private content.
+  output:
+    projects:
+    - name: n
+      repo_url: https://github.com/x/y
+      problem: p
+      role: r
+      outcomes:
+      - text: o
+        evidence: e
+      public: true
+      contains_private: true
+    featured: n
+- id: unproven
+  expect: fail
+  because: Outcomes need evidence and the featured project must be listed.
+  output:
+    projects:
+    - name: n
+      repo_url: http://example.com
+      problem: p
+      role: r
+      outcomes:
+      - text: o
+        evidence: ''
+      public: true
+      contains_private: false
+    featured: other
+rubric:
+- Outcomes say what changed for a user, not just what was built.

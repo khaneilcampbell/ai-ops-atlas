@@ -1,0 +1,65 @@
+cases:
+- id: scored
+  expect: pass
+  because: Evidence for each, the fail is a top risk, unknown not counted.
+  output:
+    controls:
+    - id: C1
+      name: Secret scanning
+      status: pass
+      evidence: GitHub setting on
+    - id: C2
+      name: Database backups
+      status: fail
+      evidence: No backup job found
+    - id: C3
+      name: Branch protection
+      status: unknown
+      evidence: ''
+    score:
+      passed: 1
+      total: 3
+    top_risks:
+    - control: C2
+      why: Data loss can't be undone
+- id: clean
+  expect: pass
+  because: All pass.
+  output:
+    controls:
+    - id: C1
+      name: Secret scanning
+      status: pass
+      evidence: setting on
+    score:
+      passed: 1
+      total: 1
+    top_risks: []
+- id: unknown-passed
+  expect: fail
+  because: Unknown never counts as passed.
+  output:
+    controls:
+    - id: C1
+      name: n
+      status: unknown
+      evidence: ''
+    score:
+      passed: 1
+      total: 1
+    top_risks: []
+- id: hidden-failure
+  expect: fail
+  because: Every failure is a top risk and needs evidence.
+  output:
+    controls:
+    - id: C1
+      name: n
+      status: fail
+      evidence: ''
+    score:
+      passed: 0
+      total: 1
+    top_risks: []
+rubric:
+- Top risks are ordered by what an attacker would try first.

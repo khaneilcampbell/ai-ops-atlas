@@ -1,0 +1,64 @@
+cases:
+- id: graded
+  expect: pass
+  because: Grades follow scores and caps.
+  output:
+    sources:
+    - url: https://docs.cloudflare.com/workers/platform/pricing/
+      publisher: Cloudflare
+      kind: primary
+      date: '2026-12-01'
+      conflicts_of_interest: []
+      score: 85
+      grade: high
+      reason: Official pricing page
+    - url: https://vendor.example.com/compare
+      publisher: Vendor
+      kind: vendor
+      date: '2026-11-02'
+      conflicts_of_interest:
+      - Sells the product
+      score: 75
+      grade: medium
+      reason: Vendor comparison
+- id: weak
+  expect: pass
+  because: A low score is low.
+  output:
+    sources:
+    - url: https://forum.example.com/t/1
+      publisher: Forum
+      kind: opinion
+      date: ''
+      conflicts_of_interest: []
+      score: 20
+      grade: low
+      reason: Anonymous post
+- id: vendor-high
+  expect: fail
+  because: Vendor pages are never high.
+  output:
+    sources:
+    - url: https://vendor.example.com
+      publisher: v
+      kind: vendor
+      date: '2026-12-01'
+      conflicts_of_interest: []
+      score: 90
+      grade: high
+      reason: r
+- id: mismatched
+  expect: fail
+  because: The grade must follow the score and the URL must be https.
+  output:
+    sources:
+    - url: http://example.com
+      publisher: p
+      kind: primary
+      date: '2026-12-01'
+      conflicts_of_interest: []
+      score: 30
+      grade: high
+      reason: r
+rubric:
+- Reasons name the single biggest factor.

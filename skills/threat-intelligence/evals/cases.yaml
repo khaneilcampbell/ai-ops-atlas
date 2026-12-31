@@ -1,0 +1,57 @@
+cases:
+- id: brief
+  expect: pass
+  because: Sourced, dated, relevant item has components and an action.
+  output:
+    as_of: '2026-12-31'
+    items:
+    - title: Pillow buffer overflow
+      source: https://github.com/advisories/GHSA-jw4v-r3mx-q8c2
+      published: '2026-12-27'
+      severity: high
+      affects:
+      - Pillow
+      relevant: true
+      action: Update Pillow to the fixed version
+    - title: Router flaw in another framework
+      source: https://example.com/adv/2
+      published: '2026-12-28'
+      severity: critical
+      affects: []
+      relevant: false
+      action: ''
+- id: quiet-week
+  expect: pass
+  because: Nothing relevant.
+  output:
+    as_of: '2026-12-31'
+    items: []
+- id: no-action
+  expect: fail
+  because: A relevant item needs components and an action.
+  output:
+    as_of: '2026-12-31'
+    items:
+    - title: t
+      source: https://example.com/a
+      published: '2026-12-27'
+      severity: high
+      affects: []
+      relevant: true
+      action: ''
+- id: unsourced
+  expect: fail
+  because: Items need an https source, a date and a known severity.
+  output:
+    as_of: '2026-12-31'
+    items:
+    - title: t
+      source: ''
+      published: ''
+      severity: scary
+      affects:
+      - x
+      relevant: true
+      action: a
+rubric:
+- The most severe relevant item comes first.

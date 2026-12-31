@@ -1,0 +1,47 @@
+cases:
+- id: proposed
+  expect: pass
+  because: Evidence for each, unverified, no overwrite.
+  output:
+    proposals:
+    - item_id: m-12
+      additions:
+      - field: tags
+        value: cloudflare
+        evidence: Text mentions Workers pricing
+      - field: source
+        value: https://developers.cloudflare.com/workers/platform/pricing/
+        evidence: Page cited in the note
+      verification: unverified
+      overwrite: false
+- id: none
+  expect: pass
+  because: Nothing to propose.
+  output:
+    proposals: []
+- id: self-verified
+  expect: fail
+  because: Enrichment never verifies or overwrites.
+  output:
+    proposals:
+    - item_id: m-1
+      additions:
+      - field: summary
+        value: v
+        evidence: e
+      verification: verified
+      overwrite: true
+- id: unsupported
+  expect: fail
+  because: Every addition needs evidence and a valid kind.
+  output:
+    proposals:
+    - item_id: m-1
+      additions:
+      - field: grade
+        value: v
+        evidence: ''
+      verification: unverified
+      overwrite: false
+rubric:
+- Additions help the next search find the item.

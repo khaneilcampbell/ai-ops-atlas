@@ -1,0 +1,73 @@
+cases:
+- id: healthy
+  expect: pass
+  because: Fresh heartbeat, nothing stuck, more reported than failed.
+  output:
+    worker:
+      id: atlas-cloud-runtime-01
+      version: atlas-runtime-worker/1+9c88227
+      heartbeat_age_min: 2
+    jobs:
+      queued: 0
+      claimed: 0
+      failed_24h: 1
+      reported_24h: 4
+    stuck: []
+    status: healthy
+    actions: []
+- id: down
+  expect: pass
+  because: Old heartbeat means down, and the rebuild waits for approval.
+  output:
+    worker:
+      id: atlas-cloud-runtime-01
+      version: v
+      heartbeat_age_min: 95
+    jobs:
+      queued: 3
+      claimed: 0
+      failed_24h: 0
+      reported_24h: 0
+    stuck: []
+    status: down
+    actions:
+    - text: Rebuild the worker from main
+      needs_approval: true
+- id: stuck-called-healthy
+  expect: fail
+  because: A stuck job means degraded.
+  output:
+    worker:
+      id: w
+      version: v
+      heartbeat_age_min: 3
+    jobs:
+      queued: 0
+      claimed: 1
+      failed_24h: 0
+      reported_24h: 2
+    stuck:
+    - job: j1
+      age_min: 140
+    status: healthy
+    actions: []
+- id: restart-unapproved
+  expect: fail
+  because: A restart needs the owner's approval.
+  output:
+    worker:
+      id: w
+      version: v
+      heartbeat_age_min: 50
+    jobs:
+      queued: 0
+      claimed: 0
+      failed_24h: 0
+      reported_24h: 0
+    stuck: []
+    status: down
+    actions:
+    - text: Restart the worker
+      needs_approval: false
+rubric:
+- Actions name the cheapest safe fix first.

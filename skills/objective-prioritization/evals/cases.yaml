@@ -1,0 +1,72 @@
+cases:
+- id: ranked
+  expect: pass
+  because: Scores and ranks follow the formula.
+  output:
+    objectives:
+    - id: reliability
+      impact: 5
+      urgency: 5
+      effort: 3
+      score: 12
+      rank: 1
+      reason: Jobs failing now
+    - id: skills
+      impact: 4
+      urgency: 3
+      effort: 2
+      score: 9
+      rank: 2
+      reason: Agents need skills
+- id: tie
+  expect: pass
+  because: A tie goes to the lower effort.
+  output:
+    objectives:
+    - id: a
+      impact: 3
+      urgency: 3
+      effort: 2
+      score: 7
+      rank: 1
+      reason: r
+    - id: b
+      impact: 3
+      urgency: 4
+      effort: 3
+      score: 7
+      rank: 2
+      reason: r
+- id: bad-score
+  expect: fail
+  because: The score must follow the formula.
+  output:
+    objectives:
+    - id: a
+      impact: 5
+      urgency: 5
+      effort: 3
+      score: 15
+      rank: 1
+      reason: r
+- id: bad-rank
+  expect: fail
+  because: Ranks follow the scores.
+  output:
+    objectives:
+    - id: a
+      impact: 1
+      urgency: 1
+      effort: 5
+      score: -2
+      rank: 1
+      reason: r
+    - id: b
+      impact: 5
+      urgency: 5
+      effort: 1
+      score: 14
+      rank: 2
+      reason: r
+rubric:
+- Reasons say why it is urgent now.

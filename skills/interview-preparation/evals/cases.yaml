@@ -1,0 +1,109 @@
+cases:
+- id: ready
+  expect: pass
+  because: Five questions, stories named, sourced facts, questions to ask.
+  output:
+    role: AI Operations Engineer, Example Labs
+    questions:
+    - q: Tell me about a system you built
+      kind: behavioral
+      answer_outline: Atlas agents and approval gates
+      story_source: Atlas repo
+    - q: A time something broke in production
+      kind: behavioral
+      answer_outline: Crew deferral bug and fix
+      story_source: Atlas PR 883
+    - q: How do you cap LLM costs
+      kind: technical
+      answer_outline: Per-agent budgets and gateway reserve
+      story_source: ''
+    - q: How would you monitor workflows
+      kind: technical
+      answer_outline: Silence and failure alerts
+      story_source: ''
+    - q: Why Example Labs
+      kind: company
+      answer_outline: Their agent ops product
+      story_source: ''
+    company_facts:
+    - text: Example Labs builds agent ops tools
+      source: https://example.com/about
+    questions_to_ask:
+    - How is on-call shared?
+    - What does success look like at 90 days?
+- id: minimal
+  expect: pass
+  because: Five questions, no company facts found.
+  output:
+    role: Automation Engineer
+    questions:
+    - q: q1
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    - q: q2
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    - q: q3
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    - q: q4
+      kind: company
+      answer_outline: a
+      story_source: ''
+    - q: q5
+      kind: behavioral
+      answer_outline: a
+      story_source: Atlas repo
+    company_facts: []
+    questions_to_ask:
+    - q
+    - r
+- id: thin
+  expect: fail
+  because: Too few questions and nothing to ask.
+  output:
+    role: r
+    questions:
+    - q: q1
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    company_facts: []
+    questions_to_ask: []
+- id: storyless
+  expect: fail
+  because: Behavioral answers need a real story; facts need https sources.
+  output:
+    role: r
+    questions:
+    - q: q1
+      kind: behavioral
+      answer_outline: a
+      story_source: ''
+    - q: q2
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    - q: q3
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    - q: q4
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    - q: q5
+      kind: technical
+      answer_outline: a
+      story_source: ''
+    company_facts:
+    - text: t
+      source: ''
+    questions_to_ask:
+    - a
+    - b
+rubric:
+- Answers fit in two minutes.
