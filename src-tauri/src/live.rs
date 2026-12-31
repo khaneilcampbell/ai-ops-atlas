@@ -503,6 +503,9 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         ["missions", "tick"] => false,
         // Ask Atlas's Claude reading of a request: plans, sends and changes nothing (spend is capped by the gateway).
         ["missions", "understand"] => false,
+        // Learning Library (ATLAS-LEARN-001): one chunk of a book Khaneil chose to study, after he confirmed
+        // the plan's cost in the app. Stores nothing; the site caps each book at $0.10 and the gateway caps the call.
+        ["learning", "study"] => false,
         ["missions", id, "advance"] if is_uuid(id) => false,
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
@@ -969,6 +972,9 @@ mod tests {
         assert_eq!(ok("missions/tick"), Some(false));
         assert_eq!(ok("missions/understand"), Some(false));
         assert_eq!(ok("missions/understand/x"), None);
+        assert_eq!(ok("learning/study"), Some(false));
+        assert_eq!(ok("learning/study/x"), None);
+        assert_eq!(ok("learning"), None);
         assert_eq!(ok(&format!("missions/{ID}/start")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/cancel")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/free-ai-only")), Some(true));

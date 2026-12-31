@@ -7,6 +7,7 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import { paidAiOf } from "../../src/missions/aiPreview";
 import {
+  closeOrphanSteps,
   FREE_AI_ONLY_EVENT,
   setFreeAiOnly,
   saveMissionLesson,
@@ -1876,5 +1877,32 @@ describe("scheduled starts (AUTO-001 step 1, migration 0024)", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as { schedule: { startBy: string } }).schedule.startBy).toBe("2026-11-29T19:00:00.000Z");
     expect(appMissionRoute("POST", `${m.id}/schedule`)).toBeNull(); // not on the Mac app's fixed list
+  });
+});
+
+describe("Yusuf's closed-mission steps clean-up", () => {
+  it("cancels open steps of a finished mission with a reason, and touches nothing else", async () => {
+    const m = await runningMission();
+    const other = await runningMission();
+    // The G-9 shape: the mission row says CANCELLED but its steps were left open.
+    await db.query("UPDATE atlas.missions SET state = 'CANCELLED' WHERE id = $1", [m.id]);
+    const before = (await view(m.id)).tasks.filter((t) => !["completed", "skipped", "cancelled", "failed"].includes(t.state)).length;
+    expect(before).toBeGreaterThan(0);
+    const moved = await closeOrphanSteps(deps(), "agent-operations-lead");
+    expect(moved).toHaveLength(before);
+    expect(new Set(moved.map((x) => x.missionCode))).toEqual(new Set([m.code]));
+    expect((await view(m.id)).tasks.every((t) => ["completed", "skipped", "cancelled", "failed"].includes(t.state))).toBe(true);
+    expect((await view(other.id)).tasks.some((t) => t.state !== "cancelled")).toBe(true);
+    const ev = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE mission_id = $1 AND to_state = 'cancelled'", [m.id]);
+    expect(ev).toHaveLength(before);
+    expect(ev[0]).toMatchObject({ actor: "agent-operations-lead" });
+    expect(ev[0].detail).toContain("Yusuf's clean-up");
+    expect(await closeOrphanSteps(deps(), "agent-operations-lead")).toEqual([]);
+  });
+
+  it("moves at most the limit per call", async () => {
+    const m = await runningMission();
+    await db.query("UPDATE atlas.missions SET state = 'COMPLETED' WHERE id = $1", [m.id]);
+    expect(await closeOrphanSteps(deps(), "agent-operations-lead", 2)).toHaveLength(2);
   });
 });

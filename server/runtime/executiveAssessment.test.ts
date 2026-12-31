@@ -6,6 +6,7 @@ import type { MissionEnvelope } from "../missions/engine";
 import type { RepoHealthEnv } from "./repoHealth";
 import { runIdOf } from "./repoHealth";
 import type { JobRow } from "./queue";
+import { reasoningShape } from "../intelligence/claude";
 import { CLAUDE_SYSTEM, collectExecFacts, execAggregate, normalGapKey, execAssessInfer, validateExecAssessment, EXEC_ASSESS_AGENT, EXEC_ASSESS_WORK, EXEC_ROUTE, EXEC_TOOLS, OWNERS, type ExecFacts, type ExecSources } from "./executiveAssessment";
 import { RUNTIME_ADAPTERS } from "../../src/missions/adapters";
 import { TEMPLATES } from "../../src/missions/templates";
@@ -120,7 +121,7 @@ function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "C
 const quick = { gemini: { sleep: async () => {} } };
 
 describe("executive assessment: wiring and permissions", () => {
-  it("is an Oracle-only, template-only work kind for Yusuf, Claude first with Gemini free as backup, started only by hand from its Ready-made chip, never on a schedule", () => {
+  it("is an Oracle-only, template-only work kind for Yusuf, Claude first with Gemini free as backup, started by hand from its Ready-made chip or by Yusuf's one daily run (Khaneil's standing approval), never by a signal", () => {
     expect(RUNTIME_ADAPTERS.find((a) => a.work === EXEC_ASSESS_WORK)).toMatchObject({ provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 2 });
     expect(workKind(EXEC_ASSESS_WORK)).toMatchObject({ department: "agent_operations", lead: EXEC_ASSESS_AGENT, evidence: true });
     expect(workKind(EXEC_ASSESS_WORK)?.signals.test("rank the production gaps")).toBe(false);
@@ -128,7 +129,8 @@ describe("executive assessment: wiring and permissions", () => {
     expect(t.budgetUsd).toBeLessThanOrEqual(0.1);
     expect(t.build().tasks.find((x) => x.work === EXEC_ASSESS_WORK)?.agentId).toBe(EXEC_ASSESS_AGENT);
     // The chip only fills the New mission form (PR #871): Khaneil still plans and approves it, and no template
-    // signal or schedule can start it (signals test above; Atlas has no schedule for EXEC-ASSESS-001).
+    // signal starts it (signals test above). The only schedule is the daily run Khaneil allowed on 2026-12-31
+    // (server/executive/dailyAssessment.ts: one a day, off unless ATLAS_YUSUF_DAILY=on, its own tests).
     expect(readyMade().map((r) => r.template)).toContain("EXEC-ASSESS-001");
     // Khaneil, 2026-12-30 10:06 AM ET: "Implement claude as the default model for Yusuf". Claude Haiku first,
     // Gemini's free tier the only fallback; no second paid provider, and the step's cap stays $0.01.
@@ -264,6 +266,18 @@ describe("executive assessment: fixes from ATLAS-022's first live run (2026-12-3
 });
 
 describe("executive assessment: the reasoning call", () => {
+  it("asks Claude Haiku with thinking off, so the answer gets the whole output ceiling (ATLAS-023 was cut off by default thinking)", async () => {
+    const { e, src } = env();
+    const m = models();
+    await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    const body = JSON.parse(m.seen[0].body) as { model: string; max_tokens: number; thinking?: unknown; output_config?: unknown };
+    expect(body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 1_000, thinking: { type: "disabled" } });
+    expect(body.output_config).toBeUndefined();
+    // Sonnet 5.5 and Opus 5.5 refuse thinking off: they get the lowest effort instead.
+    expect(reasoningShape("claude-sonnet-5-5")).toEqual({ output_config: { effort: "low" } });
+    expect(reasoningShape("claude-opus-5-5")).toEqual({ output_config: { effort: "low" } });
+  });
+
   it("answers from Claude Haiku first with one call inside the step's cap, and asks Gemini nothing", async () => {
     const { e, sqlite, src } = env();
     const m = models();

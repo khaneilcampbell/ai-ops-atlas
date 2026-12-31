@@ -6,6 +6,7 @@ import type { Db } from "../data/db";
 import type { OutputVersion } from "../../src/library/model";
 import { libraryIntakeRequest, libraryKnowledgeState } from "../../src/library/toKnowledge";
 import { memoryForMission } from "./center";
+import { cardRequests } from "../../src/learning/cards";
 
 // Knowledge intake (migration 0020, server/memory/intake.ts) against PGlite with 0001, 0003 and 0020
 // applied. Synthetic passages only: no real conversation reaches a test.
@@ -341,6 +342,22 @@ describe("knowledge intake routes", () => {
     expect(c).toMatchObject({ source_kind: "external_research", source_url: "https://www.etsy.com/legal/fees" });
     const http = await owner("POST", "memory/intake", { source: { kind: "document", ref: "x", url: "http://example.com", capturedAt: "2026-12-26T12:00:00Z" }, candidates: [{ text: PRICE, epistemic: "historical" }] });
     expect(http.status).toBe(400);
+  });
+
+  it("a book's cards wait for Khaneil and, approved, carry their book and practice:theory (ATLAS-LEARN-001)", async () => {
+    const book = { slug: "the-calm-workshop", title: "The Calm Workshop", author: "A. Example", category: "operations" as const, format: "epub" as const, outcome: "Daily routines", sha256: "c".repeat(64), objectives: [], agents: [], addedAt: "2026-12-31T10:00:00Z" };
+    const card = { title: "Anchor new work to a daily step", principle: "A new routine sticks when it starts right after the mission heartbeat already runs.", framework: null, application: "Run the operations check after the heartbeat.", limitation: null, domain: "operational_lessons" as const, agents: [], objectives: [], skill: null, chunk: "2", pages: "30-41" };
+    const [body] = cardRequests([card], book, "2026-12-31T10:00:00Z", true);
+    const sent = await owner("POST", "memory/intake", body);
+    expect(sent.status).toBe(201);
+    const [c] = await db.query<J>("SELECT memory_id, epistemic, source_ref FROM atlas.knowledge_candidates WHERE id = $1", [sent.json.queued[0]]);
+    expect(c).toMatchObject({ memory_id: null, epistemic: "assumption" });
+    expect(c.source_ref).toMatch(/^learn:the-calm-workshop /);
+    const ok = await owner("POST", `memory/intake/${sent.json.queued[0]}/decide`, { approve: true, subject: "Anchor new work to a daily step" });
+    expect(ok.status).toBe(201);
+    const [m] = await db.query<J>("SELECT tags FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
+    expect(String(m.tags).split(",")).toEqual(expect.arrayContaining(["learn:the-calm-workshop", "practice:theory"]));
+    expect(String(m.tags)).not.toContain("unreviewed");
   });
 
   it("answers 503 before the migration is applied", async () => {

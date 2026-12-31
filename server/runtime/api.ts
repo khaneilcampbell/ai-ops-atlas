@@ -38,6 +38,7 @@ import { EXEC_ASSESS_WORK, EXEC_ROUTE, execAssessInfer, type ExecAssessDeps } fr
 import { REPO_HEALTH_WORK, github, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
 import { n8nSnapshot, type N8nEnv } from "../n8n";
 import { engineeringEnabled, type ExecutiveEnv } from "../executive/api";
+import { playbooksFor, runCleanups } from "../executive/cleanups";
 import { keepServedContext, recheckReport } from "./recheck";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, noteDeferral, runtimeConfigured, runtimeStatus, siteDeferral, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
@@ -158,6 +159,14 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
               health: () => (seams.health ? (seams.health() as Promise<HealthReport>) : healthReport(env, null)),
               engineeringEnabled: engineeringEnabled(env as ExecutiveEnv),
             }, job, b.live, seams.execAssess, now());
+            // Self-repair step 2: after a live answer, Yusuf runs the record clean-ups his gaps call for (only
+            // "no approval" gaps in the clean-up lane; Khaneil allowed these 2026-12-31). The emergency stop was
+            // checked above. Each result rides back with the answer; each changed record carries its own reason.
+            const body = r.body as { state?: string; facts?: { gaps?: { id: string; approval: string }[] } };
+            if (b.live === true && body.state === "answered" && body.facts?.gaps?.length) {
+              const playbooks = playbooksFor(body.facts.gaps);
+              if (playbooks.length) (r.body as Record<string, unknown>).cleanups = await runCleanups({ db: d.db, live: env.LIVE, gh: github(env as RepoHealthEnv), engine: d }, playbooks, now());
+            }
             return reply(r.status, r.body);
           }
           if (!CREW_WORKS.includes(job.work)) return reply(409, { message: `This job is ${job.work}; it makes no crew calls.` });

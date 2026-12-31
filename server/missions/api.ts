@@ -92,11 +92,12 @@ import type { MissionRequest } from "../../src/missions/types";
 import { parseMessage } from "../../src/missions/protocol";
 import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
 import { dailyBrief } from "./brief";
+import { runDailyAssessment, type DailyEnv } from "../executive/dailyAssessment";
 import { fromMissionMessage } from "../../src/observability/sources";
 import { linkFrom } from "../../src/observability/traceContext";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, ClaudeEnv, OutputsEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, DailyEnv, ClaudeEnv, OutputsEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -562,7 +563,9 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
           // ATLAS-CONT-001: at most one program mission filed per beat, waiting for Khaneil's approval.
           // A failure here is reported, never allowed to break the reconciliation pass above.
           const programs = await proposeProgramMission(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Program step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
-          return { ...out, checked: out.checked + (programs.filed ? 1 : 0), programs };
+          // Self-repair step 4: Yusuf's daily 8 AM assessment, under Khaneil's standing approval (2026-12-31).
+          const daily = await runDailyAssessment(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Daily assessment step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
+          return { ...out, checked: out.checked + (programs.filed ? 1 : 0) + (daily.filed ? 1 : 0), programs, daily };
         }, TICK_TIMEOUT_MS),
       );
     } catch (e) {
