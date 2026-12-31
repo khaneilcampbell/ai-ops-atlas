@@ -1,0 +1,90 @@
+cases:
+- id: one-failing-one-silent
+  expect: pass
+  because: Both problems have alerts.
+  output:
+    window:
+      from: '2026-12-24'
+      to: '2026-12-31'
+    workflows:
+    - id: esFhtfYXI8NZRjTb
+      name: Priya weekly check
+      active: true
+      runs: 0
+      failures: 0
+      expected_runs: 1
+      last_success: ''
+    - id: SBtrX3tY3OKT8qzn
+      name: Agent self-reports
+      active: true
+      runs: 7
+      failures: 3
+      expected_runs: 7
+      last_success: '2026-12-30'
+    - id: Hua0wdGB5WSDjSGB
+      name: Data inventory
+      active: true
+      runs: 7
+      failures: 0
+      expected_runs: 7
+      last_success: '2026-12-31'
+    alerts:
+    - workflow: esFhtfYXI8NZRjTb
+      kind: silent
+      detail: No run this week
+    - workflow: SBtrX3tY3OKT8qzn
+      kind: failing
+      detail: 3 of 7 runs failed
+- id: all-good
+  expect: pass
+  because: No problems, no alerts.
+  output:
+    window:
+      from: '2026-12-24'
+      to: '2026-12-31'
+    workflows:
+    - id: Hua0wdGB5WSDjSGB
+      name: Data inventory
+      active: true
+      runs: 7
+      failures: 0
+      expected_runs: 7
+      last_success: '2026-12-31'
+    alerts: []
+- id: missed-silence
+  expect: fail
+  because: A silent active workflow needs an alert.
+  output:
+    window:
+      from: a
+      to: b
+    workflows:
+    - id: w1
+      name: n
+      active: true
+      runs: 0
+      failures: 0
+      expected_runs: 1
+      last_success: ''
+    alerts: []
+- id: impossible-counts
+  expect: fail
+  because: Failures can't exceed runs.
+  output:
+    window:
+      from: a
+      to: b
+    workflows:
+    - id: w1
+      name: n
+      active: true
+      runs: 2
+      failures: 5
+      expected_runs: 2
+      last_success: ''
+    alerts:
+    - workflow: w1
+      kind: failing
+      detail: d
+rubric:
+- Alerts say what stopped working for the owner.

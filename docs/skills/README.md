@@ -27,9 +27,29 @@ generated from it). Every skill carries:
   Academy competency; it names its file in `reference`, holds no tools or model, and `authorizeSkill` refuses it
   with `not_executable`). A document is never an executable skill until the registry checks its package.
 - **review**: `{ last, every_days }`; the card flags an overdue review.
-- **standard**: 2 adds a `## Safety restrictions` section (at least two bullets, after Failure handling). 13 of
-  14 approved skills are on standard 2. `deep-research` stays on 1 until its n8n Skill Runner draft is updated
+- **standard**: 2 adds a `## Safety restrictions` section (at least two bullets, after Failure handling). 63 of
+  64 approved skills are on standard 2. `deep-research` stays on 1 until its n8n Skill Runner draft is updated
   (its version is pinned there).
+
+## Skills by role (2026-12-31)
+
+Khaneil asked for skills that fit each agent's identity and position, written for the 11 agents that had none
+first, and then for every planned skill that can be tested today. 50 skills moved from planned (or new) to
+approved, each with a standard-2 SKILL.md, at least four fixed eval cases and a rules check in
+`src/skills/quality.ts`. Testing them costs nothing: the cases are graded by rules in `npm test`, with no model.
+
+- New for the roles that needed them: `inquiry-triage`, `client-reply-drafting` (Claire),
+  `order-delivery-verification` (Mateo), `portfolio-risk-review` (Marcus).
+- Still planned (9): the executive skills Yusuf's thread owns (`strategic-decision-making`,
+  `organizational-performance-analysis`, `resource-allocation`, `objective-prioritization`,
+  `mission-orchestration`, `cross-department-coordination`, `risk-opportunity-analysis`), plus
+  `incident-investigation` and `model-evaluation-selection`.
+- Assigned in the catalog to Sofia, Leila, Mateo, Claire, Marcus, Margaret, Samuel, Nina, Priya, Connor and
+  Jordan. No grant changed. An assigned skill runs only when the agent already holds its tools, so Sofia, Mateo,
+  Margaret, Nina and Jordan (no grants on record) can run only `risk-security-awareness` until Khaneil grants
+  tools in `src/intelligence/capabilities.ts`.
+- Rules-only skills (`model_tier: 0`) can run on Atlas's own data; model skills still need the Skill Runner wired
+  for them (today it runs only `deep-research`, at about $0.10 to $0.15 a run).
 
 `skillCard(skill, agents)` assembles the standard card from the registry, the SKILL.md and the catalog: id,
 purpose, applicable agents (from `registry.skills`, never stored), tools with names, inputs, method, outputs,

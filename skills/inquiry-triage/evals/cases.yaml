@@ -1,0 +1,41 @@
+cases:
+  - id: sorted
+    expect: pass
+    because: Allowed labels, high urgency needs the owner, spam is low and set aside, counts match.
+    output:
+      inquiries:
+        - { id: inq-101, category: order_support, urgency: high, needs_owner: true, summary: Paid order download link not received, reason: Mentions a paid order and a missing download }
+        - { id: inq-102, category: custom_request, urgency: normal, needs_owner: true, summary: Asks for a custom city print size, reason: Custom size needs a price decision }
+        - { id: inq-103, category: spam, urgency: low, needs_owner: false, summary: SEO services offer, reason: Unsolicited marketing with no question about the shop }
+      counts: { total: 3, needs_owner: 2, spam: 1 }
+  - id: empty-message
+    expect: pass
+    because: An unreadable message stays in the list, general and needing the owner.
+    output:
+      inquiries:
+        - { id: inq-104, category: general, urgency: normal, needs_owner: true, summary: Empty message, reason: The form was submitted with no text }
+      counts: { total: 1, needs_owner: 1, spam: 0 }
+  - id: high-without-owner
+    expect: fail
+    because: A high-urgency inquiry must go to the owner.
+    output:
+      inquiries:
+        - { id: inq-101, category: order_support, urgency: high, needs_owner: false, summary: Paid order download link not received, reason: Missing download }
+      counts: { total: 1, needs_owner: 0, spam: 0 }
+  - id: contact-in-summary
+    expect: fail
+    because: Summaries must not carry email addresses or phone numbers.
+    output:
+      inquiries:
+        - { id: inq-105, category: wholesale, urgency: normal, needs_owner: true, summary: Store owner jane@example.com wants 50 prints, reason: Wholesale quantity }
+      counts: { total: 1, needs_owner: 1, spam: 0 }
+  - id: spam-to-owner
+    expect: fail
+    because: Spam never needs the owner and is always low urgency.
+    output:
+      inquiries:
+        - { id: inq-103, category: spam, urgency: normal, needs_owner: true, summary: SEO services offer, reason: Marketing }
+      counts: { total: 1, needs_owner: 1, spam: 1 }
+rubric:
+  - Reasons name what in the message led to the label.
+  - Summaries are one plain line.

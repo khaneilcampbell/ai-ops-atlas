@@ -1,0 +1,65 @@
+cases:
+- id: governed
+  expect: pass
+  because: Classes fit, outside access only for internal, the violation is listed.
+  output:
+    datasets:
+    - name: memory_items
+      class: internal
+      contains_pii: false
+      retention_days: 90
+      outside_model_ok: true
+      location: Supabase atlas
+    - name: buyer_orders
+      class: restricted
+      contains_pii: true
+      retention_days: 365
+      outside_model_ok: false
+      location: Stripe
+    - name: inquiry_log
+      class: internal
+      contains_pii: true
+      retention_days: 30
+      outside_model_ok: false
+      location: D1
+    violations:
+    - dataset: inquiry_log
+      rule: Personal data must be private or restricted
+- id: clean
+  expect: pass
+  because: No violations.
+  output:
+    datasets:
+    - name: skill_cards
+      class: shared
+      contains_pii: false
+      retention_days: 365
+      outside_model_ok: true
+      location: repo
+    violations: []
+- id: private-to-model
+  expect: fail
+  because: Outside models may not see private data.
+  output:
+    datasets:
+    - name: vault_private
+      class: private
+      contains_pii: false
+      retention_days: 90
+      outside_model_ok: true
+      location: Mac
+    violations: []
+- id: hidden-pii
+  expect: fail
+  because: Personal data in shared must be a violation, and retention is required.
+  output:
+    datasets:
+    - name: contacts
+      class: shared
+      contains_pii: true
+      retention_days: 0
+      outside_model_ok: false
+      location: sheet
+    violations: []
+rubric:
+- Violations say what to move or delete and where.
