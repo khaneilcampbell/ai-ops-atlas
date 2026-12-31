@@ -44,6 +44,9 @@ describe("CrewAI product intelligence job", () => {
 
   it("reports a failed crew as a failed job, and keeps the execution record on success", () => {
     expect(toReport({ status: "failed", summary: "calls: limit", execution: { usage: { calls: 2 } } })).toEqual({ error: "calls: limit", model_calls: 2 });
+    // Failed code checks travel with the failure, so Khaneil can see which ones failed.
+    expect(toReport({ status: "failed", summary: "The crew finished but 2 check(s) failed", findings: ["ops_review: ops_review.F1.evidence: cite", "action_plan: action_plan.1.from: name"], execution: { usage: { calls: 7 } } }))
+      .toEqual({ error: "The crew finished but 2 check(s) failed", findings: ["ops_review: ops_review.F1.evidence: cite", "action_plan: action_plan.1.from: name"], model_calls: 7 });
     const ok = toReport({
       status: "completed",
       summary: "s",

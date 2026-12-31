@@ -71,7 +71,10 @@ export function toReport(r) {
   const x = r?.execution ?? {};
   const u = x.usage ?? {};
   const calls = Number(u.calls) || 0;
-  if (r?.status !== "completed") return { error: String(r?.summary ?? "The crew didn't finish.").slice(0, 1_000), model_calls: calls };
+  if (r?.status !== "completed") {
+    const failed = Array.isArray(r?.findings) ? r.findings.map((f) => String(f).slice(0, 300)).slice(0, 20) : [];
+    return { error: String(r?.summary ?? "The crew didn't finish.").slice(0, 1_000), ...(failed.length ? { findings: failed } : {}), model_calls: calls };
+  }
   const record = [
     "",
     "## Execution record",
