@@ -1,1 +1,1 @@
-- 2026-12-31 · Personal intelligence audit (ATLAS-INTEL-002, Phase 1): what Atlas knows about you today, which connectors really work, and the smallest next step. Docs only, nothing switched on (#PR)
+- 2026-12-31 · Personal intelligence audit (ATLAS-INTEL-002, Phase 1): what Atlas knows about you today, which connectors really work, and the smallest next step. Docs only, nothing switched on (#886)
