@@ -80,6 +80,24 @@ describe("worker loop", () => {
     expect(rep).toMatchObject({ job_id: "j1", status: "failed" });
     expect(rep.summary).toMatch(/no job for "something.else"/);
   });
+  it("sends a failed job's reasons to Atlas, not only its one-line summary (ATLAS-RELIABILITY-001)", async () => {
+    const calls = [];
+    const api = async (path, body) => {
+      calls.push([path, body]);
+      if (path === "heartbeat") return { stop: null };
+      if (path === "claim") return { jobs: [{ job_id: "j2", work: "crew.test", agent_id: "a", lease_until: new Date(Date.now() + 60_000).toISOString(), envelope: { mission_code: "X" } }], stop: null };
+      if (path === "report") return { accepted: true };
+      return {};
+    };
+    const jobs = { "crew.test": async () => ({ error: "The crew finished but 1 check(s) failed.", findings: ["The crew finished but 1 check(s) failed.", "ops_review: no JSON answer"], model_calls: 2 }) };
+    const w = createWorker(config(ENV), { api, jobs, works: ["crew.test"] });
+    await w.beat();
+    expect(await w.poll()).toBe(1);
+    for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 10));
+    const rep = calls.find(([p]) => p === "report")[1];
+    expect(rep).toMatchObject({ job_id: "j2", status: "failed", summary: "The crew finished but 1 check(s) failed.", model_calls: 2 });
+    expect(rep.findings).toEqual(["The crew finished but 1 check(s) failed.", "ops_review: no JSON answer"]);
+  });
   it("drains: says so to Atlas and claims nothing more", async () => {
     const calls = [];
     const w = createWorker(config(ENV), { api: async (p, b) => (calls.push([p, b]), p === "heartbeat" ? { stop: null } : { jobs: [] }) });

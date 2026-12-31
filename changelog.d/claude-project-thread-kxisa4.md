@@ -1,0 +1,1 @@
+- 2026-12-31 · When a cloud crew fails its own checks, Atlas now keeps the list of which checks failed and why, instead of only "7 check(s) failed" (#896)
