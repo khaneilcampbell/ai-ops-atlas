@@ -121,7 +121,7 @@ function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "C
 const quick = { gemini: { sleep: async () => {} } };
 
 describe("executive assessment: wiring and permissions", () => {
-  it("is an Oracle-only, template-only work kind for Yusuf, Claude first with Gemini free as backup, started only by hand from its Ready-made chip, never on a schedule", () => {
+  it("is an Oracle-only, template-only work kind for Yusuf, Claude first with Gemini free as backup, started by hand from its Ready-made chip or by Yusuf's one daily run (Khaneil's standing approval), never by a signal", () => {
     expect(RUNTIME_ADAPTERS.find((a) => a.work === EXEC_ASSESS_WORK)).toMatchObject({ provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 2 });
     expect(workKind(EXEC_ASSESS_WORK)).toMatchObject({ department: "agent_operations", lead: EXEC_ASSESS_AGENT, evidence: true });
     expect(workKind(EXEC_ASSESS_WORK)?.signals.test("rank the production gaps")).toBe(false);
@@ -129,7 +129,8 @@ describe("executive assessment: wiring and permissions", () => {
     expect(t.budgetUsd).toBeLessThanOrEqual(0.1);
     expect(t.build().tasks.find((x) => x.work === EXEC_ASSESS_WORK)?.agentId).toBe(EXEC_ASSESS_AGENT);
     // The chip only fills the New mission form (PR #871): Khaneil still plans and approves it, and no template
-    // signal or schedule can start it (signals test above; Atlas has no schedule for EXEC-ASSESS-001).
+    // signal starts it (signals test above). The only schedule is the daily run Khaneil allowed on 2026-12-31
+    // (server/executive/dailyAssessment.ts: one a day, off unless ATLAS_YUSUF_DAILY=on, its own tests).
     expect(readyMade().map((r) => r.template)).toContain("EXEC-ASSESS-001");
     // Khaneil, 2026-12-30 10:06 AM ET: "Implement claude as the default model for Yusuf". Claude Haiku first,
     // Gemini's free tier the only fallback; no second paid provider, and the step's cap stays $0.01.
