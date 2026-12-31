@@ -108,8 +108,26 @@ export function crewSources(objective: string, extra: readonly string[] = []): s
 }
 
 /** What the worker gets for a claimed crew job (POST /api/hooks/runtime/context). No secrets. */
-export function crewContext(env: { ATLAS_CREW_RUNTIME?: string }, job: JobRow, now: number) {
+/** A crew job's own spend backstop when Claude answers first: a few cents a run (Haiku, about 1 to 2 cents). */
+export const CREW_CLAUDE_RUN_USD = 0.05;
+/** The worker's hard ceiling (ops/crew-runtime/atlas_crew/policy.py CEILING.budget_usd). */
+export const CREW_BUDGET_CEILING_USD = 1.5;
+
+/**
+ * The crew's budget for the worker's guard. With a Claude key on the site, Claude answers first and each call
+ * costs a little, so a $0 budget stopped every crew after its first Claude call (ATLAS-021, 2026-12-31 02:26Z).
+ * It's only a backstop: the gateway's reservation still refuses any call past the agent's monthly share or
+ * Atlas's stop. No key: Gemini's free tier only, $0 as before.
+ */
+export function crewBudgetUsd(env: ClaudeEnv, job: JobRow): number {
+  if (!claudeKey(env)) return 0;
+  const task = Number(job.envelope.max_cost_usd) || 0;
+  return Math.min(CREW_BUDGET_CEILING_USD, Math.max(task, CREW_CLAUDE_RUN_USD));
+}
+
+export function crewContext(env: { ATLAS_CREW_RUNTIME?: string } & ClaudeEnv, job: JobRow, now: number) {
   const e = job.envelope;
+  const budget_usd = crewBudgetUsd(env, job);
   if (job.work === OPS_CREW_WORK) {
     // The worker gets the crew's profiles and limits only. Atlas's records never reach the VM: the site
     // reads them and computes the counts itself on each model call.
@@ -119,7 +137,7 @@ export function crewContext(env: { ATLAS_CREW_RUNTIME?: string }, job: JobRow, n
       flags: { crew_runtime: crewSwitchOn(env) },
       profiles: { [OPS_CREW.lead]: professionalProfile(OPS_CREW.lead), [OPS_CREW.security]: professionalProfile(OPS_CREW.security) },
       // Andre: up to OPS_MAX_STEPS investigation calls (one retry included), then Connor, then the plan.
-      limits: { autonomy: 1, max_model_calls: OPS_MAX_STEPS + 2, max_iter: OPS_MAX_STEPS + 1, budget_usd: 0, tools: Object.keys(OPS_TOOLS) },
+      limits: { autonomy: 1, max_model_calls: OPS_MAX_STEPS + 2, max_iter: OPS_MAX_STEPS + 1, budget_usd, tools: Object.keys(OPS_TOOLS) },
       allowed_hosts: [],
       sources: [],
     };
@@ -129,7 +147,7 @@ export function crewContext(env: { ATLAS_CREW_RUNTIME?: string }, job: JobRow, n
     generated_at: new Date(now).toISOString(),
     flags: { crew_runtime: crewSwitchOn(env) },
     profile: professionalProfile(job.agent_id),
-    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd: 0, tools: ["public_page", "web_search"], max_iter: 4, commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
+    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd, tools: ["public_page", "web_search"], max_iter: 4, commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
     allowed_hosts: [...CREW_ALLOWED_HOSTS],
     sources: crewSources(e.objective, e.findings_to_address),
   };

@@ -396,3 +396,10 @@ again about a minute later, three times per Retry (ATLAS-021, Dec 30: 14 such jo
   ("needs a fix first"), so it stays visible and can't loop. Real failures are unchanged.
 - No worker or crew change, so no Oracle rebuild. Tests: `server/runtime/runtime.e2e.test.ts`
   ("a free limit that resets is a wait, not a failure").
+
+**Crew budget with Claude first (2026-12-31).** The crew context's `budget_usd` was still the free-tier $0, so
+the worker's guard stopped every crew after its first Claude answer (ATLAS-021, 02:26Z). With a Claude key on
+the site it is now the task's `max_cost_usd`, at least $0.05 and at most the worker's $1.50 ceiling
+(`crewBudgetUsd` in `server/runtime/crew.ts`); without a key it stays $0. It is a backstop only: the gateway's
+reservation still refuses any call past the agent's monthly share or Atlas's stop (tested). Crew reports now
+carry their Claude cost from the gateway log (all `<run>.c<call>` rows), so the mission's spend shows it.

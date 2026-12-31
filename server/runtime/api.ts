@@ -191,7 +191,7 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     const job = await heldJob(d.db, jobId, workerId, now);
     if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
     if (job.work === "research.public_extract" || job.work === "qa.browser_verify") return reply(200, await executionContext(env, seams, d.db, job, now));
-    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env, job, now));
+    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env as unknown as ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, now));
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
     // Yusuf: Claude Haiku, then Gemini's free tier if Claude can't answer (EXEC_ROUTE; Khaneil, 2026-12-30).
     if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: EXEC_ROUTE.length, provider: EXEC_ROUTE[0], route: EXEC_ROUTE } });
@@ -255,7 +255,7 @@ async function opsRecords(env: RuntimeApiEnv, seams: RuntimeSeams, db: Db, now: 
 /** Live spend the gateway recorded for this job's run (sum of finished calls). */
 async function runSpend(env: RuntimeApiEnv, job: JobRow): Promise<number> {
   if (!env.LIVE) return 0;
-  const row = (await env.LIVE.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM intelligence_log WHERE live = 1 AND agent = ? AND (run_id = ? OR run_id = ?) AND state IN ('done', 'failed')").bind(job.agent_id, runIdOf(job), `${runIdOf(job).slice(0, 113)}.claude`).all<{ usd: number }>()).results[0];
+  const row = (await env.LIVE.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM intelligence_log WHERE live = 1 AND ((agent = ? AND (run_id = ? OR run_id = ?)) OR run_id LIKE ?) AND state IN ('done', 'failed')").bind(job.agent_id, runIdOf(job), `${runIdOf(job).slice(0, 113)}.claude`, `${runIdOf(job).slice(0, 112)}.c%`).all<{ usd: number }>()).results[0];
   return Math.round(Number(row?.usd ?? 0) * 1_000_000) / 1_000_000;
 }
 
@@ -303,7 +303,7 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       execution_id: executionId,
       // Free-tier jobs cost $0. Claude calls (repository health) are priced from the gateway's own log for this
       // run, never from the worker's word.
-      cost_usd: job.work === REPO_HEALTH_WORK || job.work === EXEC_ASSESS_WORK ? await (seams.spend ?? runSpend)(env, job).catch(() => 0) : 0,
+      cost_usd: job.work === REPO_HEALTH_WORK || job.work === EXEC_ASSESS_WORK || CREW_WORKS.includes(job.work) ? await (seams.spend ?? runSpend)(env, job).catch(() => 0) : 0,
       model_calls: Math.max(0, Math.min(10, Math.floor(Number(b.model_calls) || 0))),
       sent_at: new Date(now).toISOString(),
     };
