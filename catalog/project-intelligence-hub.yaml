@@ -647,6 +647,10 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
+      skills:
+        foundational: [mission-decomposition, collaboration-delegation, evidence-validation, risk-security-awareness]
+        departmental: [objective-prioritization, mission-orchestration, cross-department-coordination, organizational-performance-analysis, incident-investigation, remediation-planning, infrastructure-analysis, model-selection]
+        specialized: []
       identity:
         display_name: Yusuf Demir
         accent: "#9F1239"

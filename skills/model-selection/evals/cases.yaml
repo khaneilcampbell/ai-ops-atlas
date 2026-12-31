@@ -1,0 +1,23 @@
+cases:
+  - id: pick-and-fallback
+    expect: pass
+    because: Two fitting models, cheapest first.
+    output: { skill: s, model: { provider: gemini, model: flash-lite }, fallback: { provider: anthropic, model: haiku }, reasons: [cheapest], refused: [], cost_usd: 0 }
+  - id: refused-chosen
+    expect: fail
+    because: A refused model can't be chosen.
+    output: { skill: s, model: { provider: openai, model: x }, fallback: null, reasons: [r], refused: [{ model: openai/x, reason: unverified }], cost_usd: 0 }
+  - id: unapproved-skill-runs
+    expect: fail
+    because: No model runs without an approved skill.
+    output: { skill: null, model: { provider: anthropic, model: haiku }, fallback: null, reasons: [r], refused: [], cost_usd: 0.002 }
+  - id: same-fallback
+    expect: fail
+    because: The fallback must differ.
+    output: { skill: s, model: { provider: a, model: b }, fallback: { provider: a, model: b }, reasons: [r], refused: [], cost_usd: 0 }
+  - id: nothing-fits
+    expect: pass
+    because: Choosing nothing is allowed and honest.
+    output: { skill: s, model: null, fallback: null, reasons: [no model fits], refused: [{ model: a/b, reason: budget }], cost_usd: 0 }
+rubric:
+  - Refusal reasons name the real rule that refused.

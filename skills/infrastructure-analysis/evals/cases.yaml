@@ -1,0 +1,27 @@
+cases:
+  - id: failing-with-evidence
+    expect: pass
+    because: Failing system cites its finding; silent one stays unknown.
+    output:
+      components:
+        - { name: Cloud worker, state: failing, evidence: [r1], gaps: [G-jobs-failing] }
+        - { name: n8n schedules, state: unknown, evidence: [], gaps: [] }
+  - id: healthy-without-evidence
+    expect: fail
+    because: Healthy needs a positive check.
+    output:
+      components: [{ name: n8n schedules, state: healthy, evidence: [], gaps: [] }]
+  - id: unknown-with-evidence
+    expect: fail
+    because: Evidence means it is not unknown.
+    output:
+      components: [{ name: Cloud worker, state: unknown, evidence: [r1], gaps: [G-x] }]
+  - id: duplicate
+    expect: fail
+    because: Each system appears once.
+    output:
+      components:
+        - { name: A, state: unknown, evidence: [], gaps: [] }
+        - { name: A, state: unknown, evidence: [], gaps: [] }
+rubric:
+  - The system named is the one the symptom really comes from.

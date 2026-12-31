@@ -34,6 +34,7 @@
   "kind": "executable",
   "version": "1.1.0",
   "agents": [
+   "agent-operations-lead",
    "atlas-release-manager",
    "benjaire-ops-monitor",
    "career-studio-lead",
@@ -137,6 +138,7 @@
   "kind": "executable",
   "version": "1.1.0",
   "agents": [
+   "agent-operations-lead",
    "atlas-executive"
   ],
   "tools": [
@@ -189,6 +191,7 @@
   "kind": "executable",
   "version": "1.1.0",
   "agents": [
+   "agent-operations-lead",
    "atlas-executive"
   ],
   "tools": [
@@ -241,6 +244,7 @@
   "kind": "executable",
   "version": "1.1.0",
   "agents": [
+   "agent-operations-lead",
    "atlas-executive",
    "atlas-release-manager",
    "benjaire-ops-monitor",
