@@ -115,6 +115,10 @@ const STATE: Record<string, { label: string; tone: CloudJobRow["tone"] }> = {
   expired: { label: "Expired", tone: "bad" },
   cancelled: { label: "Cancelled", tone: "bad" },
 };
+/** A job the site deferred for a free limit (server/runtime/api.ts): it never ran and the task waits; not a failure. */
+const DEFERRED = { label: "Deferred", tone: "wait" as const };
+const stateOf = (state: string, error: string | null) =>
+  state === "cancelled" && /^Deferred:/.test(error ?? "") ? DEFERRED : STATE[state];
 
 /** "28 s", "4 min", "2 h 5 min" between two times, or a dash when either is missing. */
 export function span(from: string | null, to: string | null): string {
@@ -210,7 +214,7 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
   });
 
   const jobs: CloudJobRow[] = (d?.jobs ?? []).map((j) => {
-    const st = STATE[j.state] ?? { label: j.state, tone: "wait" as const };
+    const st = stateOf(j.state, j.error) ?? { label: j.state, tone: "wait" as const };
     return {
       id: j.id,
       mission: j.missionCode ?? j.title ?? "A job",

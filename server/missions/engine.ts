@@ -1522,6 +1522,8 @@ async function step(
   const fresh = await tasksOf(db, m.id);
   for (const t of fresh) {
     if (t.state !== "ready") continue;
+    // Deferred until a free limit resets: nothing is sent, checked or written before then.
+    if (waitingUntil(t, nowOf(d))) continue;
     const w = workKind(t.work);
     if (w?.local) {
       await runLocal(db, m, t, fresh);
@@ -2187,6 +2189,18 @@ export interface Sender {
    * worker's rules on the records it served). Never read from a message: the hook builds its Sender itself.
    */
   recheck?: Recheck;
+  /**
+   * The site itself answered this job's model call "deferred" (a free limit was used up and nothing ran), set
+   * only by server/runtime/api.ts from the job row it wrote. Never read from a message. A failure report that
+   * carries it waits for the limit to reset instead of counting as a failed attempt (ATLAS-AGENT-STD-001 2A).
+   */
+  deferral?: Deferral;
+}
+
+/** A free limit that resets: the work waits until `retryAt`. */
+export interface Deferral {
+  reason: string;
+  retryAt: string;
 }
 
 /** The site reran the report's rules on the records it handed out and compared the results. */
@@ -2214,7 +2228,7 @@ export async function receiveMessage(
         status: 404,
         body: { accepted: false, message: "No such mission." },
       };
-    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious, sender.recheck);
+    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious, sender.recheck, sender.deferral);
   });
   // Move the mission on. A repeat of an applied report moves it on too: n8n retries when its first
   // call was cut off, and that first call may have stored the report but not finished this step
@@ -2246,6 +2260,7 @@ async function receiveIn(
   role: Sender["role"],
   suspicious: string[] = [],
   recheck?: Recheck,
+  deferral?: Deferral,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // A repeated message changes nothing and gets the same answer.
   const fresh = await logEvent(db, {
@@ -2381,6 +2396,12 @@ async function receiveIn(
       await complete(d, db, m, t, tasks, msg, suspicious, recheck);
       break;
     case "failure_notification":
+      // A free limit that resets (the site's own answer, never the worker's word) waits instead of failing:
+      // ATLAS-021 sent the same quota-held crew 3 times a minute apart on Dec 30 and counted each as a failure.
+      if (deferral) {
+        await deferAttempt(d, db, m, t, deferral, msg.summary || deferral.reason);
+        break;
+      }
       // A refusal from the orchestrator that a retry can't fix (no grant, no adapter, wrong agent, budget too small)
       // fails now with "needs a fix first", instead of being re-sent until the tries run out (#8, 2026-12-17).
       await failAttempt(
@@ -2643,6 +2664,55 @@ async function proposeKnowledge(
 /** The orchestrator's "nothing ran" refusals (n8n Check envelope): retrying sends the same task to the same refusal. */
 export function unfixableByRetry(text: string): boolean {
   return /\bso nothing ran\b|\bnothing ran for\b|\badapter is built\b|does not do "|is not granted|too small for one model call/i.test(text);
+}
+
+/** Deferrals one task may take before it fails like any other attempt, so a limit that never frees can't loop. */
+export const MAX_DEFERRALS = 3;
+/** The soonest a deferred task is sent again, whatever the limit's own reset time says. */
+export const MIN_DEFER_MS = 5 * 60_000;
+
+/** A ready task held until its limit resets: `lease_until` in the future marks the wait. */
+export function waitingUntil(t: Pick<TaskRow, "state" | "lease_until">, now: number): number | null {
+  if (t.state !== "ready" || !t.lease_until) return null;
+  const at = Date.parse(String(ts(t.lease_until)));
+  return Number.isFinite(at) && at > now ? at : null;
+}
+
+/**
+ * The attempt didn't run because a free limit was used up (the site answered "deferred"). It goes back to
+ * ready without counting as an attempt and isn't sent again before the limit resets. Past the mission's
+ * deadline, or after MAX_DEFERRALS, it fails the normal way so it stays visible and never loops.
+ */
+async function deferAttempt(d: Deps, db: Db, m: MissionRow, t: TaskRow, x: Deferral, summary: string): Promise<void> {
+  const now = nowOf(d);
+  const at = new Date(Math.max(Date.parse(x.retryAt) || 0, now + MIN_DEFER_MS));
+  const prior = await db.query<{ n: number }>(
+    // Counted since Khaneil's last Retry, so a Retry gets the full allowance again.
+    `SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.deferred'
+        AND id > COALESCE((SELECT max(id) FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.state' AND detail LIKE 'Retried by Khaneil%'), 0)`,
+    [t.id],
+  );
+  const n = (prior[0]?.n ?? 0) + 1;
+  const deadline = m.deadline ? Date.parse(String(ts(m.deadline))) : NaN;
+  if (n > MAX_DEFERRALS)
+    return failAttempt(d, db, m, t, `${summary} It was deferred ${MAX_DEFERRALS} times already, so Atlas stopped waiting; press Retry after the limit resets to wait again.`, false, true);
+  if (Number.isFinite(deadline) && at.getTime() >= deadline)
+    return failAttempt(d, db, m, t, `${summary} The limit resets after this mission's deadline, so it can't wait for it.`, false, true);
+  const when = at.toISOString();
+  const detail = `Deferred ${n} of ${MAX_DEFERRALS}: ${x.reason} Sent again after ${when}; not counted as a failed attempt.`;
+  await moveTask(
+    db,
+    m,
+    t,
+    "ready",
+    MISSION_COORDINATOR,
+    // The attempt is handed back: deferrals never use up the task's tries (the next send gets a new key).
+    { error: short(detail, 1000), lease_until: when, attempts: Math.max(0, t.attempts - 1) },
+    detail,
+  );
+  t.attempts = Math.max(0, t.attempts - 1);
+  t.lease_until = when;
+  await logEvent(db, { missionId: m.id, taskId: t.id, kind: "task.deferred", actor: MISSION_COORDINATOR, detail, key: `defer:${t.idempotency_key ?? t.id}` });
 }
 
 async function failAttempt(

@@ -91,6 +91,17 @@ describe("cloud page", () => {
     expect(j).toMatchObject({ mission: "ATLAS-011", stateLabel: "Reported", tone: "good", waited: "28 s", ran: "1.4 s", memory: "316 MB", report: true });
   });
 
+  it("shows a job the site deferred for a free limit as Deferred, not Cancelled or Failed", () => {
+    const base = detail().jobs[0]!;
+    const jobs = [
+      { ...base, id: "d1", state: "cancelled", error: "Deferred: Andre Thompson has 3 of 10 free Gemini requests left today. Atlas sends the task again after 2026-12-31T08:00:00.000Z." },
+      { ...base, id: "c1", state: "cancelled", error: "The mission was cancelled." },
+    ];
+    const rows = cloudPage(status(detail({ jobs })), nameOf, NOW).jobs;
+    expect(rows.map((r) => [r.stateLabel, r.tone])).toEqual([["Deferred", "wait"], ["Cancelled", "bad"]]);
+    expect(cloudDispatcher(detail({ jobs }), NOW).stats.find((s) => s.label.startsWith("failed"))?.value).toBe("0");
+  });
+
   it("never turns a record it couldn't read into zero", () => {
     const p = cloudPage(status(detail({ spend: null, stop: null })), nameOf, NOW);
     expect(p.answers[3].answer).toBe("Not recorded");
