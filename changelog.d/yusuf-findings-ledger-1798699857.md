@@ -1,0 +1,1 @@
+- 2026-12-31 · Yusuf now keeps track of each problem he finds across his assessments, sorts it into a record clean-up, a code fix, a setting or a decision for Khaneil, and counts it fixed only when a later assessment no longer finds it (#PR)
