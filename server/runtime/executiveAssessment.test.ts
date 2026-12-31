@@ -6,7 +6,8 @@ import type { MissionEnvelope } from "../missions/engine";
 import type { RepoHealthEnv } from "./repoHealth";
 import { runIdOf } from "./repoHealth";
 import type { JobRow } from "./queue";
-import { collectExecFacts, execAggregate, execAssessInfer, validateExecAssessment, EXEC_ASSESS_AGENT, EXEC_ASSESS_WORK, EXEC_ROUTE, EXEC_TOOLS, OWNERS, type ExecFacts, type ExecSources } from "./executiveAssessment";
+import { reasoningShape } from "../intelligence/claude";
+import { CLAUDE_SYSTEM, collectExecFacts, execAggregate, normalGapKey, execAssessInfer, validateExecAssessment, EXEC_ASSESS_AGENT, EXEC_ASSESS_WORK, EXEC_ROUTE, EXEC_TOOLS, OWNERS, type ExecFacts, type ExecSources } from "./executiveAssessment";
 import { RUNTIME_ADAPTERS } from "../../src/missions/adapters";
 import { TEMPLATES } from "../../src/missions/templates";
 import { readyMade } from "../../src/missions/readyMade";
@@ -106,36 +107,40 @@ const GEMINI_ANSWER = {
 };
 
 /** One fetch fake for both providers; records where every call went. */
-function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "Claude ranking.", priorities: [{ gap: "incidents", text: "Incidents", severity: "high", impact: "i", next_action: "a" }], unknowns: [] }) {
+function models(gemini: unknown = GEMINI_ANSWER, claude: unknown = { summary: "Claude ranking.", priorities: [{ gap: "incidents", text: "Incidents", severity: "high", impact: "i", next_action: "a" }], unknowns: [] }, claudeStop = "end_turn") {
   const seen: { host: string; body: string }[] = [];
   const fetcher = (async (url: string, init: RequestInit) => {
     seen.push({ host: new URL(url).host, body: String(init.body) });
     if (new URL(url).host === "generativelanguage.googleapis.com") {
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(gemini) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 400, candidatesTokenCount: 200 }, modelVersion: "gemini-3.5-flash-lite", responseId: "r1" }), { status: 200 });
     }
-    return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(claude) }], model: "claude-haiku-5-5", usage: { input_tokens: 1_200, output_tokens: 500 }, stop_reason: "end_turn" }), { status: 200 });
+    return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(claude) }], model: "claude-haiku-5-5", usage: { input_tokens: 1_200, output_tokens: 500 }, stop_reason: claudeStop }), { status: 200 });
   }) as unknown as typeof fetch;
   return { fetcher, seen };
 }
 const quick = { gemini: { sleep: async () => {} } };
 
 describe("executive assessment: wiring and permissions", () => {
-  it("is an Oracle-only, template-only work kind for Yusuf, Gemini free only, with no chip or schedule", () => {
-    expect(RUNTIME_ADAPTERS.find((a) => a.work === EXEC_ASSESS_WORK)).toMatchObject({ provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 1 });
+  it("is an Oracle-only, template-only work kind for Yusuf, Claude first with Gemini free as backup, started only by hand from its Ready-made chip, never on a schedule", () => {
+    expect(RUNTIME_ADAPTERS.find((a) => a.work === EXEC_ASSESS_WORK)).toMatchObject({ provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 2 });
     expect(workKind(EXEC_ASSESS_WORK)).toMatchObject({ department: "agent_operations", lead: EXEC_ASSESS_AGENT, evidence: true });
     expect(workKind(EXEC_ASSESS_WORK)?.signals.test("rank the production gaps")).toBe(false);
     const t = TEMPLATES["EXEC-ASSESS-001"];
     expect(t.budgetUsd).toBeLessThanOrEqual(0.1);
     expect(t.build().tasks.find((x) => x.work === EXEC_ASSESS_WORK)?.agentId).toBe(EXEC_ASSESS_AGENT);
-    expect(readyMade().map((r) => r.template)).not.toContain("EXEC-ASSESS-001");
-    // No paid provider switched on: the route is Gemini's free tier only (Khaneil, 2026-12-30).
-    expect(EXEC_ROUTE).toEqual(["gemini_free"]);
+    // The chip only fills the New mission form (PR #871): Khaneil still plans and approves it, and no template
+    // signal or schedule can start it (signals test above; Atlas has no schedule for EXEC-ASSESS-001).
+    expect(readyMade().map((r) => r.template)).toContain("EXEC-ASSESS-001");
+    // Khaneil, 2026-12-30 10:06 AM ET: "Implement claude as the default model for Yusuf". Claude Haiku first,
+    // Gemini's free tier the only fallback; no second paid provider, and the step's cap stays $0.01.
+    expect(EXEC_ROUTE).toEqual(["anthropic", "gemini_free"]);
+    expect(t.build().tasks.find((x) => x.work === EXEC_ASSESS_WORK)?.maxCostUsd).toBe(0.01);
     // Intel > Cloud shows what the work really uses, read from the adapter; keep the two in step.
     expect(RUNTIME_ADAPTERS.find((a) => a.work === EXEC_ASSESS_WORK)?.providers).toEqual(EXEC_ROUTE.map((p) => (p === "gemini_free" ? "gemini" : p)));
     expect(AGENT_GRANTS[EXEC_ASSESS_AGENT]).toEqual(expect.arrayContaining(["intelligence.reason", "intelligence.gemini_free"]));
     // Read-only: no write grant came with this work.
     expect(AGENT_GRANTS[EXEC_ASSESS_AGENT].filter((c) => /engineering\.|deliver|send|publish|approve|merge/.test(c))).toEqual([]);
-    expect(AGENT_INTELLIGENCE[EXEC_ASSESS_AGENT]).toMatchObject({ providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 } });
+    expect(AGENT_INTELLIGENCE[EXEC_ASSESS_AGENT]).toMatchObject({ providers: ["anthropic"], monthlyUsd: { anthropic: 10 } });
     expect(GEMINI_PILOT[EXEC_ASSESS_AGENT]).toMatchObject({ slots: ["light"], maxClass: "aggregate", requestsPerDay: 4, missionTypes: ["operations_review"], schemas: ["exec_assessment"] });
   });
 });
@@ -222,11 +227,87 @@ describe("executive assessment: the answer is checked against the gaps", () => {
   });
 });
 
+describe("executive assessment: fixes from ATLAS-022's first live run (2026-12-30)", () => {
+  it("accepts the gap key the way a model echoes it from the data", async () => {
+    expect(["orphan_steps", "gaps.orphan_steps", "gap orphan_steps", "G-orphan-steps", "Orphan_Steps", "gaps.orphan_steps.count", "orphan-steps"].map(normalGapKey)).toEqual(Array(7).fill("orphan_steps"));
+    const { src } = env();
+    const f = (await collectExecFacts(src(), NOW)) as ExecFacts;
+    const v = validateExecAssessment({ summary: "s", priorities: [{ gap: "gaps.ci_red", next_action: "Fix it" }, { gap: "G-orphan-steps", next_action: "Close them" }, { gap: "gaps.made_up" }] }, f);
+    expect(v.ok && v.value.findings.slice(0, 2).map((x) => [x.id, x.rankedBy])).toEqual([["G-ci-red", "model"], ["G-orphan-steps", "model"]]);
+    expect(v.ok && v.value.dropped).toBe(1);
+  });
+
+  it("asks Claude for the compact shape only: key and next action, no restated facts", () => {
+    const system = CLAUDE_SYSTEM;
+    expect(system).toContain('"priorities": [{"gap": key, "next_action": string}]');
+    expect(system).not.toContain('"impact"');
+    expect(system).toMatch(/under 350 words/);
+    expect(system).toContain("valid_gap_keys");
+  });
+
+  it("gives both models the exact list of valid gap keys", async () => {
+    const { e, src } = env();
+    const m = models(GEMINI_ANSWER, { summary: "cut" }, "max_tokens");
+    await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    expect(m.seen.map((x) => x.host)).toEqual(["api.anthropic.com", "generativelanguage.googleapis.com"]);
+    for (const x of m.seen) expect(x.body).toMatch(/valid_gap_keys = incidents, ci_red, approved_idle/);
+  });
+
+  it("reports what a cut-off Claude call cost when Gemini answers after it", async () => {
+    const { e, src } = env();
+    const m = models(GEMINI_ANSWER, { summary: "cut" }, "max_tokens");
+    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    expect(r.body).toMatchObject({ state: "answered", model: "gemini-3.5-flash-lite", fallback: [expect.stringMatching(/cut off/)] });
+    const cost = (r.body as { usage: { cost_usd: number } }).usage.cost_usd;
+    expect(cost).toBeGreaterThan(0);
+    expect(cost).toBeLessThanOrEqual(0.01);
+  });
+});
+
 describe("executive assessment: the reasoning call", () => {
-  it("answers from Gemini's free tier at $0 with one call, and nothing reaches Anthropic", async () => {
+  it("asks Claude Haiku with thinking off, so the answer gets the whole output ceiling (ATLAS-023 was cut off by default thinking)", async () => {
+    const { e, src } = env();
+    const m = models();
+    await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    const body = JSON.parse(m.seen[0].body) as { model: string; max_tokens: number; thinking?: unknown; output_config?: unknown };
+    expect(body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 1_000, thinking: { type: "disabled" } });
+    expect(body.output_config).toBeUndefined();
+    // Sonnet 5.5 and Opus 5.5 refuse thinking off: they get the lowest effort instead.
+    expect(reasoningShape("claude-sonnet-5-5")).toEqual({ output_config: { effort: "low" } });
+    expect(reasoningShape("claude-opus-5-5")).toEqual({ output_config: { effort: "low" } });
+  });
+
+  it("answers from Claude Haiku first with one call inside the step's cap, and asks Gemini nothing", async () => {
     const { e, sqlite, src } = env();
     const m = models();
     const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    expect(r.body).toMatchObject({ state: "answered", model: "claude-haiku-5-5" });
+    expect((r.body as { fallback?: unknown }).fallback).toBeUndefined();
+    expect((r.body as { usage: { cost_usd: number } }).usage.cost_usd).toBeGreaterThan(0);
+    expect((r.body as { usage: { cost_usd: number } }).usage.cost_usd).toBeLessThanOrEqual(0.01);
+    expect(m.seen.map((x) => x.host)).toEqual(["api.anthropic.com"]);
+    // Claude (paid API, not used for training) reads Atlas's own facts with their mission codes, the same records
+    // as the report; Gemini's free tier gets counts only (test above). Neither ever gets a key.
+    expect(m.seen[0].body).toContain("ATLAS-007");
+    expect(m.seen[0].body).not.toMatch(/sk-ant|AIza|INTELLIGENCE_GATEWAY_TOKEN/);
+    const rows = sqlite.prepare("SELECT agent, run_id, provider, state FROM intelligence_log WHERE id <> 'old'").all();
+    expect(rows).toEqual([expect.objectContaining({ agent: EXEC_ASSESS_AGENT, run_id: runIdOf(job()), provider: "anthropic", state: "done" })]);
+  });
+
+  it("falls back only to Gemini's free tier, at $0 under its own run id, when Claude can't answer", async () => {
+    const { e, sqlite, src } = env({ INTELLIGENCE_ANTHROPIC: undefined });
+    const m = models();
+    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    expect(r.body).toMatchObject({ state: "answered", model: "gemini-3.5-flash-lite", usage: { cost_usd: 0 }, fallback: [expect.stringMatching(/^Claude /)] });
+    expect(m.seen.map((x) => x.host)).toEqual(["generativelanguage.googleapis.com"]);
+    const rows = sqlite.prepare("SELECT run_id, provider, state FROM intelligence_log WHERE id <> 'old' AND state <> 'denied'").all();
+    expect(rows).toEqual([expect.objectContaining({ run_id: `${runIdOf(job())}.gemini`, provider: "gemini", state: "done" })]);
+  });
+
+  it("with the route set to Gemini alone, answers from the free tier at $0 and nothing reaches Anthropic", async () => {
+    const { e, sqlite, src } = env();
+    const m = models();
+    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, route: ["gemini_free"], ...quick }, NOW);
     expect(r.body).toMatchObject({ state: "answered", model: "gemini-3.5-flash-lite", usage: { cost_usd: 0 } });
     expect(m.seen.map((x) => x.host)).toEqual(["generativelanguage.googleapis.com"]);
     expect(m.seen[0].body).not.toMatch(/ATLAS-0|e63d96|Registry/);
@@ -234,10 +315,15 @@ describe("executive assessment: the reasoning call", () => {
     expect(rows).toEqual([expect.objectContaining({ agent: EXEC_ASSESS_AGENT, run_id: runIdOf(job()), provider: "gemini", state: "done", cost_usd: 0 })]);
   });
 
-  it("fails explicitly, without a paid fallback, when Gemini is off; Claude answers only when put on the route", async () => {
+  it("fails explicitly when neither model can answer, and never reaches a third provider", async () => {
+    const off = env({ INTELLIGENCE_GEMINI: undefined, INTELLIGENCE_ANTHROPIC: undefined });
+    const none = models();
+    const both = await execAssessInfer(off.e, off.src(), job(), true, { fetcher: none.fetcher, ...quick }, NOW);
+    expect(both.body).toMatchObject({ state: "failed", reason: expect.stringMatching(/No model on Yusuf's route.*Claude.*Gemini/) });
+    expect(none.seen).toHaveLength(0);
     const { e, src } = env({ INTELLIGENCE_GEMINI: undefined });
     const m = models();
-    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, route: ["gemini_free"], ...quick }, NOW);
     expect(r.body).toMatchObject({ state: "failed", reason: expect.stringMatching(/No model on Yusuf's route.*INTELLIGENCE_GEMINI/) });
     expect(m.seen).toHaveLength(0);
     const c = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, route: ["gemini_free", "anthropic"], ...quick }, NOW);
@@ -272,7 +358,7 @@ describe("executive assessment: the reasoning call", () => {
   it("refuses a Gemini answer that ranks nothing usable and says so", async () => {
     const { e, src } = env();
     const m = models({ summary: "", priorities: [], unknowns: [], evidence: [{ source_id: "C1", point: "p" }] });
-    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, ...quick }, NOW);
+    const r = await execAssessInfer(e, src(), job(), true, { fetcher: m.fetcher, route: ["gemini_free"], ...quick }, NOW);
     expect(r.body).toMatchObject({ state: "failed", reason: expect.stringMatching(/refused.*summary/) });
   });
 });

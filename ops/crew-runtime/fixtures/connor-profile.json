@@ -161,6 +161,10 @@
     {
       "id": "intelligence.gemini_free",
       "name": "Gemini free-tier reasoning"
+    },
+    {
+      "id": "intelligence.reason",
+      "name": "Independent reasoning"
     }
   ],
   "limits": [

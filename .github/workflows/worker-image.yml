@@ -1,0 +1,65 @@
+# Builds the Oracle worker's images once on GitHub so a rebuilt VM downloads them ready-made instead of building
+# them on its 1 GB Micro (ATLAS-RUNTIME-002, Khaneil 2026-12-30 3:06 PM ET: "lets follow your recommendation").
+# The VM checks each image's label against the same key (ops/oracle-runtime/host/image-key.sh) and builds locally
+# when there is no match, so a missing or wrong image only costs time. Runs on main only, holds no secrets beyond
+# its own GITHUB_TOKEN (packages: write to this repository's package), and never touches Oracle.
+name: Oracle worker image
+on:
+  push:
+    branches: [main]
+    paths:
+      - ops/oracle-runtime/worker/**
+      - ops/crew-runtime/requirements.txt
+      - ops/crew-runtime/atlas_crew/**
+      - ops/oracle-runtime/host/image-key.sh
+      - .github/workflows/worker-image.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: worker-image
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/khaneilcampbell/atlas-runtime-worker
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        dockerfile: [ops/oracle-runtime/worker/Dockerfile, ops/oracle-runtime/worker/Dockerfile.crew]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Work out the tag from the worker's files
+        id: key
+        run: echo "tag=$(sh ops/oracle-runtime/host/image-key.sh . '${{ matrix.dockerfile }}')" >> "$GITHUB_OUTPUT"
+      - name: Skip when this exact image already exists
+        id: have
+        run: |
+          if docker manifest inspect "$IMAGE:${{ steps.key.outputs.tag }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already published: $IMAGE:${{ steps.key.outputs.tag }}"
+          else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Sign in to the GitHub container registry
+        if: steps.have.outputs.skip != 'true'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # linux/amd64 only: the worker runs on the x86 E2.1.Micro. An Ampere (ARM) VM finds no image for its
+      # architecture and builds locally, as before.
+      - name: Build and publish
+        if: steps.have.outputs.skip != 'true'
+        run: |
+          docker buildx build --platform linux/amd64 --file '${{ matrix.dockerfile }}' \
+            --build-arg ATLAS_BUILD_COMMIT="$GITHUB_SHA" --build-arg ATLAS_BUILD_TIME="$(date -u +%Y%m%dT%H%MZ)" \
+            --label org.atlas.worker-inputs='${{ steps.key.outputs.tag }}' \
+            --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --tag "$IMAGE:${{ steps.key.outputs.tag }}" --push .
+      - name: Sign out
+        if: always() && steps.have.outputs.skip != 'true'
+        run: docker logout ghcr.io

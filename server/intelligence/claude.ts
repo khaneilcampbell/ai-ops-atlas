@@ -33,9 +33,20 @@ export interface ClaudeAsk {
 
 export type ClaudeAnswer =
   | { ok: true; text: string; model: string; logId: string; inputTokens: number; outputTokens: number; costUsd: number }
-  | { ok: false; state: "refused" | "dry_run" | "failed"; reason: string; logId?: string };
+  | { ok: false; state: "refused" | "dry_run" | "failed"; reason: string; logId?: string; /** Spent anyway, e.g. on an answer cut off at the output limit. */ costUsd?: number };
 
 const estimate = (s: string) => Math.ceil(s.length / 3.5);
+
+/**
+ * Every site Claude call is one short JSON answer with a small output ceiling. Current models think by default
+ * when the request leaves `thinking` out (Haiku 5.5 runs adaptive thinking at effort medium), and thinking
+ * tokens count against max_tokens. That is why ATLAS-023 (2026-12-31 06:40Z) stopped at exactly 1,000 output
+ * tokens on a reply asked to stay under 350 words. Haiku 5.5 accepts thinking off at effort high or below;
+ * Sonnet 5.5 and Opus 5.5 refuse thinking off, so they get the lowest effort instead.
+ */
+export function reasoningShape(model: string): { thinking?: { type: "disabled" }; output_config?: { effort: "low" } } {
+  return /^claude-haiku-5-5/.test(model) ? { thinking: { type: "disabled" } } : { output_config: { effort: "low" } };
+}
 
 export const claudeKey = (env: ClaudeEnv) => (env.ANTHROPIC_API_KEY ?? "").trim() || null;
 
@@ -61,7 +72,7 @@ export async function askClaude(env: ClaudeEnv, a: ClaudeAsk, fetcher: typeof fe
       const res = await fetcher(ANTHROPIC_API, {
         method: "POST",
         headers: { "x-api-key": claudeKey(env)!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: r.model, max_tokens: r.maxOutputTokens, system: a.system, messages: [{ role: "user", content: a.user }] }),
+        body: JSON.stringify({ model: r.model, max_tokens: r.maxOutputTokens, ...reasoningShape(r.model), system: a.system, messages: [{ role: "user", content: a.user }] }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (res.status === 429 || res.status >= 500) {
@@ -79,10 +90,10 @@ export async function askClaude(env: ClaudeEnv, a: ClaudeAsk, fetcher: typeof fe
       const cached = Math.min(Number(body.usage?.cache_read_input_tokens ?? 0), inputTokens);
       const text = (body.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
       const truncated = body.stop_reason === "max_tokens";
-      await report(env, { id: r.id, outcome: text && !truncated ? "done" : "failed", model: body.model ?? r.model, inputTokens, cachedInputTokens: cached, outputTokens, searches: 0, attempts, error: truncated ? "truncated" : text ? undefined : "empty", memoryIds: [] }, now);
-      if (truncated) return { ok: false, state: "failed", reason: "Claude's answer was cut off at the output limit.", logId: r.id };
-      if (!text) return { ok: false, state: "failed", reason: "Claude answered with no text.", logId: r.id };
       const slot = r.slot as ModelSlot;
+      await report(env, { id: r.id, outcome: text && !truncated ? "done" : "failed", model: body.model ?? r.model, inputTokens, cachedInputTokens: cached, outputTokens, searches: 0, attempts, error: truncated ? "truncated" : text ? undefined : "empty", memoryIds: [] }, now);
+      if (truncated) return { ok: false, state: "failed", reason: "Claude's answer was cut off at the output limit.", logId: r.id, costUsd: costUsd(PROVIDER_MODELS.anthropic[slot], inputTokens, outputTokens, cached, 0) };
+      if (!text) return { ok: false, state: "failed", reason: "Claude answered with no text.", logId: r.id };
       return { ok: true, text, model: body.model ?? r.model, logId: r.id, inputTokens, outputTokens, costUsd: costUsd(PROVIDER_MODELS.anthropic[slot], inputTokens, outputTokens, cached, 0) };
     } catch (e) {
       last = e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network";

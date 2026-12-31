@@ -48,11 +48,12 @@ function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => v
   );
   const ov = data.state === "ready" ? data.value : null;
   const missions = ov?.missions ?? [];
-  // Follow running missions closely while Mission Control is open: every 10 seconds.
+  // Follow running missions while the Ask palette is open: every 30 seconds (it was 10; each read is a
+  // database round on the site's daily allowance). Change notices from the live feed still refresh at once.
   const active = missions.some((m) => !TERMINAL_MISSION_STATES.has(m.state));
   useEffect(() => {
     if (!active) return;
-    const t = setInterval(() => document.visibilityState === "visible" && refresh(), 10_000);
+    const t = setInterval(() => document.visibilityState === "visible" && refresh(), 30_000);
     return () => clearInterval(t);
   }, [active, refresh]);
   return {

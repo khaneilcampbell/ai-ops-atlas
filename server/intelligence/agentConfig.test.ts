@@ -38,8 +38,11 @@ describe("agent config: read", () => {
     expect(v.configurable).toBe(true);
     expect(v.saved.revision).toBe(0);
     expect(v.effective.advanced).toMatchObject({ ok: true, model: PROVIDER_MODELS.gemini.advanced.model, source: "default" });
-    expect(v.choices.find((c) => c.policy === "balanced")?.available).toBe(false);
-    expect(v.providers.find((p) => p.id === "anthropic")).toMatchObject({ allowed: false });
+    // Claude Haiku first for the crews since Khaneil's card 2026-12-30; still no GPT and no frontier models.
+    expect(v.choices.find((c) => c.policy === "balanced")?.available).toBe(true);
+    expect(v.choices.find((c) => c.policy === "performance")?.available).toBe(false);
+    expect(v.providers.find((p) => p.id === "anthropic")).toMatchObject({ allowed: true });
+    expect(v.providers.find((p) => p.id === "openai")).toMatchObject({ allowed: false });
     expect(JSON.stringify(v)).not.toMatch(/k{20}/); // never echoes a key
     expect((await agentConfigControl(get("nobody"), e, NOW)).status).toBe(404);
   });
@@ -67,7 +70,7 @@ describe("agent config: write", () => {
 
   it("refuses invalid, unauthorized and paid choices on the server", async () => {
     const e = env();
-    for (const config of [{ policy: "balanced" }, { policy: "free_only", models: { advanced: "gemini-4-argon" } }, { policy: "manual", manual: { provider: "anthropic", model: PROVIDER_MODELS.anthropic.light.model } }, { policy: "free_only", fallback: "openai" }, { policy: "free_only", grants: ["spend"] }]) {
+    for (const config of [{ policy: "performance" }, { policy: "free_only", models: { advanced: "gemini-4-argon" } }, { policy: "manual", manual: { provider: "openai", model: PROVIDER_MODELS.openai.light.model } }, { policy: "free_only", fallback: "openai" }, { policy: "free_only", fallback: "anthropic" }, { policy: "free_only", grants: ["spend"] }]) {
       expect((await agentConfigControl(post({ agent: ANDRE, action: "save", expectedRevision: 0, config }), e, NOW)).status).toBe(422);
     }
     expect((await agentConfigView(e, ANDRE, NOW))!.saved.revision).toBe(0);

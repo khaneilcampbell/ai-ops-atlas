@@ -406,6 +406,12 @@ export interface MissionTaskView {
   blockedReason: string | null;
   error: string | null;
   findings: string[];
+  /**
+   * The findings of the task's latest completed, live completion report (department_handoffs). `findings` above
+   * holds review findings only, so a work step's own results live here (Yusuf's profile read the wrong one,
+   * ATLAS-022, 2026-12-30). Absent when the task has no such report.
+   */
+  reportFindings?: string[];
   deliverables: string[];
   startedAt: string | null;
   finishedAt: string | null;

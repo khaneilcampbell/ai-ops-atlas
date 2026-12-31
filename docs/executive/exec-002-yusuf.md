@@ -131,7 +131,7 @@ Every row maps to a gate that already exists in code; nothing here relies on ins
 
 | Phase | Depends on | Acceptance (measured) | Boundary | Rollback | Status |
 |---|---|---|---|---|---|
-| YUSUF-001 Executive intelligence | none | Assessment above; his Ask Atlas call completes; `operations.executive_assessment` runs on Oracle with one Gemini free call and stores the findings (section 13) | One grant (`intelligence.gemini_free`, counts only), no schedule, no chip, no writes | Revert the PR; the worker ignores unknown kinds | Steps 1 and 2 built on this branch (draft PR #866), not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
+| YUSUF-001 Executive intelligence | none | Assessment above; his Ask Atlas call completes; `operations.executive_assessment` runs on Oracle with one Gemini free call and stores the findings (section 13) | One grant (`intelligence.gemini_free`, counts only), no schedule, a Ready-made chip to start it by hand (#871), no writes | Revert the PR; the worker ignores unknown kinds | Steps 1 and 2 built on this branch (draft PR #866), not run yet. Needs merge, one Oracle rebuild and a start by Khaneil |
 | YUSUF-002 Tool integration | 001, PR #865 | Every tool Yusuf can call listed with purpose, scope, auth, limit and log, from code, in his profile | Read tools only | Revert | Not started |
 | YUSUF-003 Remediation | 002 | Detected gaps (G-9 style) become a ranked queue; each engineering one gets a draft PR with checks, never merged | Engineering switch stays Khaneil's | Switch off Engineering; revert | Not started |
 | YUSUF-004 Workforce leadership | 003 | Delegation uses Academy grades; reassignment recorded with reason; deliverables checked against acceptance | Existing approvals | Revert | Not started |
@@ -162,7 +162,7 @@ grant, same model, same monthly share; the worst-case call goes from $0.0003 to 
 | Executive assessment job | None | `operations.executive_assessment` on the Oracle worker, 1 model call per attempt, 1 attempt | `src/missions/adapters.ts`, `templates.ts`, worker `JOBS` |
 | Read production records | `status.read` (in app) | 12 site tools, SELECT and GET only | `executiveAssessment.ts`, tested to contain no write statements |
 | Write anything, remediate, schedule | None | None | No such tool exists; `client.test.ts` allows his department only this work kind |
-| Paid model fallback | n/a | None | `EXEC_ROUTE = ["gemini_free"]`; test fails if a paid provider is added |
+| Paid model fallback | n/a | None. Claude Haiku is the default (Khaneil, Dec 30 10:06 AM ET); the only fallback is Gemini's free tier | `EXEC_ROUTE = ["anthropic", "gemini_free"]`; a test fails if another paid provider is added |
 | Change his own grants or limits | Not possible | Not possible | Grants and limits are code, changed only by a reviewed PR |
 
 ## 11. Read-only tool inventory

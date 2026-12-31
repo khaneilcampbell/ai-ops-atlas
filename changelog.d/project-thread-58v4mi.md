@@ -1,0 +1,1 @@
+- 2026-12-31 · Intel → API → Provider usage has a new Service limits card: one gauge per tool (Gemini, n8n, Oracle Cloud worker, Supabase, GitHub API, Claude, Cloudflare Workers, Resend) showing how close each is to its limit, read only when you open it or press Refresh (#885)

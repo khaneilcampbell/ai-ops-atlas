@@ -347,7 +347,8 @@ export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now
 }
 
 function limitsFor(r: ReserveRequest, slot: ModelSlot) {
-  const tierMax = slot === "light" ? { input: 8_000, output: 1_000 } : { input: 32_000, output: 4_000 };
+  const own = slot === "light" ? AGENT_INTELLIGENCE[r.agent]?.lightLimits : undefined;
+  const tierMax = own ?? (slot === "light" ? { input: 8_000, output: 1_000 } : { input: 32_000, output: 4_000 });
   return { maxInputTokens: tierMax.input, maxOutputTokens: Math.min(r.maxOutputTokens, tierMax.output), maxSearches: MODE_RULES[r.mode].maxSearches, retries: MAX_RETRIES, retryWaitMs: RETRY_WAIT_MS };
 }
 

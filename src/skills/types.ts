@@ -21,6 +21,57 @@ export type MemoryWrite = (typeof MEMORY_WRITES)[number];
 export const SKILL_TIERS = ["foundational", "departmental", "specialized"] as const;
 export type SkillTier = (typeof SKILL_TIERS)[number];
 
+/**
+ * The twelve competency domains of the shared skill library (ATLAS-KNOW-001, Khaneil 2026-12-30). A domain
+ * says what kind of competence a skill is; `category` still says which department governs it.
+ */
+export const SKILL_DOMAINS = [
+  "ai-engineering",
+  "software-development",
+  "cybersecurity",
+  "cloud-infrastructure",
+  "business-strategy",
+  "financial-analysis",
+  "project-management",
+  "research-intelligence",
+  "marketing-commerce",
+  "quality-assurance",
+  "workflow-automation",
+  "documents-presentations",
+] as const;
+export type SkillDomain = (typeof SKILL_DOMAINS)[number];
+
+export const SKILL_DOMAIN_NAMES: Readonly<Record<SkillDomain, string>> = {
+  "ai-engineering": "AI engineering",
+  "software-development": "Software development",
+  cybersecurity: "Cybersecurity",
+  "cloud-infrastructure": "Cloud infrastructure",
+  "business-strategy": "Business strategy",
+  "financial-analysis": "Financial analysis",
+  "project-management": "Project management",
+  "research-intelligence": "Research and intelligence",
+  "marketing-commerce": "Marketing and commerce",
+  "quality-assurance": "Quality assurance",
+  "workflow-automation": "Workflow automation",
+  "documents-presentations": "Document and presentation generation",
+};
+
+/**
+ * executable: an agent can run it (SKILL.md with a method, evals and checks, tools that are Atlas capabilities).
+ * reference: knowledge an agent reads but cannot run (points at an existing file, such as an Academy competency).
+ * A document is never an executable skill until its execution requirements are checked by the registry.
+ */
+export const SKILL_KINDS = ["executable", "reference"] as const;
+export type SkillKind = (typeof SKILL_KINDS)[number];
+
+/**
+ * Skill package standard. 1 = the Dec 8 Skills Engine sections. 2 = adds "## Safety restrictions" and a review
+ * schedule (KNOW-001). A skill moves to 2 with its next version; the card says which skills still need it.
+ */
+export const SKILL_STANDARDS = [1, 2] as const;
+export type SkillStandard = (typeof SKILL_STANDARDS)[number];
+export const CURRENT_STANDARD: SkillStandard = 2;
+
 export interface SkillVersion {
   version: string;
   sha256: string;
@@ -39,6 +90,9 @@ export interface SkillEntry {
   name: string;
   /** "foundational" or a department id. */
   category: string;
+  /** Competency domain (one of SKILL_DOMAINS). */
+  domain: SkillDomain | "";
+  kind: SkillKind;
   status: SkillStatus;
   objectives: SkillObjective[];
   version?: string;
@@ -56,6 +110,12 @@ export interface SkillEntry {
   rollback?: "previous_version";
   provenance?: { source: string; author: string; reviewedBy: string | null; reviewedOn: string | null };
   history: SkillVersion[];
+  /** Package standard the SKILL.md meets (non-planned executable skills). */
+  standard?: SkillStandard;
+  /** When the text was last reviewed and how often it must be (non-planned skills). */
+  review?: { last: string; everyDays: number };
+  /** Reference skills only: the repository file an agent reads, e.g. academy/<id>/COMPETENCY.md. */
+  reference?: string;
 }
 
 /** The parts of a SKILL.md the registry reads: frontmatter and section headings. */
@@ -77,3 +137,6 @@ export interface SkillRegistry {
 
 /** Every section a skill body must have, in order of appearance. */
 export const REQUIRED_SECTIONS = ["Purpose", "Inputs", "Method", "Quality requirements", "Deliverable", "Failure handling", "Evaluation"] as const;
+
+/** Extra sections standard 2 requires, placed after "Failure handling" and before "Evaluation". */
+export const STANDARD_2_SECTIONS = ["Safety restrictions"] as const;

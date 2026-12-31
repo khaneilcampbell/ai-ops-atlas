@@ -93,7 +93,7 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
       answers: [
         { label: "What is he doing", big: "Not known", why, tone: "" },
         { label: "What needs you", big: "Not known", why, tone: "" },
-        { label: "Is he safe", big: "Read-only", why: "His only cloud job reads records and writes nothing. Gemini free tier only, no paid model.", tone: "" },
+        { label: "Is he safe", big: "Read-only", why: "His only cloud job reads records and writes nothing. Claude Haiku, or Gemini's free tier if Claude can't answer.", tone: "" },
       ],
       latest: null,
       running: null,
@@ -113,7 +113,8 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
     ? {
         at: done.task.finishedAt,
         missionCode: done.mission.code,
-        findings: done.task.state === "completed" ? done.task.findings.map(parseExecFinding) : [],
+        // The step's own results are in its completion report; mission_tasks.findings holds review findings only.
+        findings: done.task.state === "completed" ? (done.task.reportFindings ?? done.task.findings).map(parseExecFinding) : [],
         error: done.task.state === "failed" ? done.task.error ?? done.task.findings[0] ?? "The step failed without a reason." : null,
         failed: done.task.state === "failed",
       }
@@ -138,7 +139,7 @@ export function yusufProfile(data: MissionsState, now = Date.now()): YusufProfil
       : { label: "What needs you", big: "Nothing", why: `None of the ${plural(latest.findings.length, "finding")} needs your approval.`, tone: "good" };
   const safe: ProfileAnswer = stop
     ? { label: "Is he safe", big: "Stopped", why: `The emergency stop is on: ${stop}`, tone: "warn" }
-    : { label: "Is he safe", big: `Read-only, ${usd(spentUsd)}`, why: "Gemini free tier only, no paid fallback, no writes. Emergency stop off.", tone: "good" };
+    : { label: "Is he safe", big: `Read-only, ${usd(spentUsd)}`, why: "Claude Haiku within his $10 a month, Gemini free tier as backup, no writes. Emergency stop off.", tone: "good" };
 
   return {
     answers: [doing, needsYou, safe],

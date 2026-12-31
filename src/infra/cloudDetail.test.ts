@@ -52,7 +52,7 @@ describe("cloud agents", () => {
     );
     expect(CLOUD_AGENTS).toHaveLength(8);
     expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor", "agent-operations-lead"]));
-    expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 1, providers: ["gemini"] });
+    expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 2, providers: ["anthropic", "gemini"] }); // Claude first, Gemini free backup (Khaneil, 2026-12-30)
     expect(CLOUD_AGENTS.find((a) => a.work === "qa.browser_verify")).toMatchObject({ missions: ["EXEC-001"], modelCalls: 0 });
     expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
     expect(CLOUD_AGENTS.find((a) => a.work === "operations.cloud_review")).toMatchObject({ modelCalls: 0 });
@@ -69,24 +69,37 @@ describe("cloud page", () => {
       ["AI spend on cloud jobs", "$0.00"],
     ]);
     expect(p.answers[1].detail).toBe("Last: ATLAS-011, Andre Thompson, Dec 19");
-    expect(p.answers[3].detail).toContain("paid shares $0.25 a month");
+    // Samuel's $0.25 Claude share plus Yusuf's $10 (Khaneil, 2026-12-30 2:07 PM ET: "update claude to 10 dollars a month"),
+    // plus Andre's $0.40, Leila's $0.50 and Connor's $0.10 since the crews ask Claude first (Khaneil's card 2026-12-30).
+    expect(p.answers[3].detail).toContain("paid shares $11.25 a month");
   });
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
     const rows = cloudPage(status(detail()), nameOf, NOW).agents;
     expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "agent-operations-lead", "soc-detection-lead"]);
-    expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Gemini free tier", role: "Lead" });
-    expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Gemini free tier" });
+    expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Claude, Gemini free tier", role: "Lead" });
+    expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Claude, Gemini free tier" });
     expect(rows[1]!.work).toContain("Public web evidence");
     expect(rows[2]).toMatchObject({ work: "Browser verification of the product page", lastRun: "not run yet", ai: "None" });
     expect(rows[3]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
-    expect(rows[4]).toMatchObject({ work: "Executive assessment of production gaps", lastRun: "not run yet", ai: "Gemini free tier", role: "Lead" });
-    expect(rows[5]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
+    expect(rows[4]).toMatchObject({ work: "Executive assessment of production gaps", lastRun: "not run yet", ai: "Claude, Gemini free tier", role: "Lead" });
+    expect(rows[5]).toMatchObject({ lastRun: "inside Andre's job", ai: "Claude, Gemini free tier", role: "Crew member" });
   });
 
   it("times each job from its own record", () => {
     const [j] = cloudPage(status(detail()), nameOf, NOW).jobs;
     expect(j).toMatchObject({ mission: "ATLAS-011", stateLabel: "Reported", tone: "good", waited: "28 s", ran: "1.4 s", memory: "316 MB", report: true });
+  });
+
+  it("shows a job the site deferred for a free limit as Deferred, not Cancelled or Failed", () => {
+    const base = detail().jobs[0]!;
+    const jobs = [
+      { ...base, id: "d1", state: "cancelled", error: "Deferred: Andre Thompson has 3 of 10 free Gemini requests left today. Atlas sends the task again after 2026-12-31T08:00:00.000Z." },
+      { ...base, id: "c1", state: "cancelled", error: "The mission was cancelled." },
+    ];
+    const rows = cloudPage(status(detail({ jobs })), nameOf, NOW).jobs;
+    expect(rows.map((r) => [r.stateLabel, r.tone])).toEqual([["Deferred", "wait"], ["Cancelled", "bad"]]);
+    expect(cloudDispatcher(detail({ jobs }), NOW).stats.find((s) => s.label.startsWith("failed"))?.value).toBe("0");
   });
 
   it("never turns a record it couldn't read into zero", () => {

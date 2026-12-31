@@ -7,6 +7,7 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import { paidAiOf } from "../../src/missions/aiPreview";
 import {
+  closeOrphanSteps,
   FREE_AI_ONLY_EVENT,
   setFreeAiOnly,
   saveMissionLesson,
@@ -350,6 +351,8 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     await approvePending();
     await advance(d, m.id);
     await startMission(d, m.id, OWNER);
+    // Steps sent at Start, before the switch, don't count (Leila's research step uses Claude since 2026-12-30).
+    const sentBefore = sent.length;
     await setFreeAiOnly(d, m.id, OWNER, true);
     await expect(setFreeAiOnly(d, m.id, OWNER, true)).rejects.toThrow(/already on/);
     expect((await view(m.id)).freeAiOnly).toBe(true);
@@ -362,7 +365,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const held = tasks.filter((t) => paidAiOf(t.agentId) && t.kind !== "approval_gate");
     expect(held.length).toBeGreaterThan(0);
     expect(held.filter((t) => t.state === "blocked").map((t) => t.blockedReason)).toContainEqual(expect.stringMatching(/Free AI only is on/));
-    expect(sent.filter((e) => paidAiOf(e.agent_id))).toEqual([]);
+    expect(sent.slice(sentBefore).filter((e) => paidAiOf(e.agent_id))).toEqual([]);
     const [ev] = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE kind = $1", [FREE_AI_ONLY_EVENT]);
     expect(ev).toEqual({ actor: OWNER, detail: "on" });
     await setFreeAiOnly(d, m.id, OWNER, false);
@@ -1874,5 +1877,32 @@ describe("scheduled starts (AUTO-001 step 1, migration 0024)", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as { schedule: { startBy: string } }).schedule.startBy).toBe("2026-11-29T19:00:00.000Z");
     expect(appMissionRoute("POST", `${m.id}/schedule`)).toBeNull(); // not on the Mac app's fixed list
+  });
+});
+
+describe("Yusuf's closed-mission steps clean-up", () => {
+  it("cancels open steps of a finished mission with a reason, and touches nothing else", async () => {
+    const m = await runningMission();
+    const other = await runningMission();
+    // The G-9 shape: the mission row says CANCELLED but its steps were left open.
+    await db.query("UPDATE atlas.missions SET state = 'CANCELLED' WHERE id = $1", [m.id]);
+    const before = (await view(m.id)).tasks.filter((t) => !["completed", "skipped", "cancelled", "failed"].includes(t.state)).length;
+    expect(before).toBeGreaterThan(0);
+    const moved = await closeOrphanSteps(deps(), "agent-operations-lead");
+    expect(moved).toHaveLength(before);
+    expect(new Set(moved.map((x) => x.missionCode))).toEqual(new Set([m.code]));
+    expect((await view(m.id)).tasks.every((t) => ["completed", "skipped", "cancelled", "failed"].includes(t.state))).toBe(true);
+    expect((await view(other.id)).tasks.some((t) => t.state !== "cancelled")).toBe(true);
+    const ev = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE mission_id = $1 AND to_state = 'cancelled'", [m.id]);
+    expect(ev).toHaveLength(before);
+    expect(ev[0]).toMatchObject({ actor: "agent-operations-lead" });
+    expect(ev[0].detail).toContain("Yusuf's clean-up");
+    expect(await closeOrphanSteps(deps(), "agent-operations-lead")).toEqual([]);
+  });
+
+  it("moves at most the limit per call", async () => {
+    const m = await runningMission();
+    await db.query("UPDATE atlas.missions SET state = 'COMPLETED' WHERE id = $1", [m.id]);
+    expect(await closeOrphanSteps(deps(), "agent-operations-lead", 2)).toHaveLength(2);
   });
 });

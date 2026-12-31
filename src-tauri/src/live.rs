@@ -404,7 +404,7 @@ pub fn app_read_path(kind: &str) -> Option<String> {
     match kind {
         "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/learning"
         | "memory/ask" | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
-        | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" => {
+        | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" | "limits" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
         // The workforce scorecard (read only): the same derived record the web page reads.
@@ -1137,6 +1137,7 @@ mod tests {
             "ops/control",
             "ops/autonomy",
             "runtime",
+            "limits",
         ] {
             assert_eq!(
                 app_read_path(kind),
