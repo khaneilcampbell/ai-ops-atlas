@@ -49,32 +49,73 @@ export function bookFormat(name: string, size: number, head: Uint8Array): { form
   return { error: "Choose an EPUB, a PDF with text, or a .md or .txt file. Word files go through ordinary Add knowledge." };
 }
 
-/** Applies a removal until nothing changes, so a nested "<scr<script>ipt>" can't leave a tag behind. */
-function untilStable(text: string, step: (t: string) => string): string {
-  for (let i = 0; i < 20; i++) {
-    const next = step(text);
-    if (next === text) return next;
-    text = next;
-  }
-  return text.replace(/[<>]/g, " ");
-}
-
-const stripTags = (t: string) => untilStable(t, (x) => x.replace(/<[^<>]*>/g, "")).replace(/[<>]/g, " ");
+const BLOCK_END = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "section", "tr"]);
+const SKIPPED = new Set(["script", "style", "head"]);
 
 /**
- * XHTML to plain text: block ends become blank lines, tags and scripts go, entities are decoded.
- * The result is only ever plain text (sent to the study call fenced as data, never rendered as HTML).
+ * One pass over the markup, character by character: text outside tags is kept, every tag is dropped
+ * (a stray "<" with no ">" drops the rest), and script, style and head content is skipped. No
+ * regex replacement, so nested or broken markup such as "<scr<script>ipt>" can't leave a tag.
+ * The first h1 to h3 is the title. The result is only ever plain text, never rendered as HTML.
  */
+function scanMarkup(xhtml: string): { title: string; text: string } {
+  let text = "";
+  let title = "";
+  let heading: string | null = null;
+  let skip: string | null = null;
+  let i = 0;
+  while (i < xhtml.length) {
+    const ch = xhtml[i];
+    if (ch !== "<") {
+      if (!skip) {
+        text += ch === ">" ? " " : ch;
+        if (heading !== null) heading += ch === ">" ? " " : ch;
+      }
+      i++;
+      continue;
+    }
+    const close = xhtml.indexOf(">", i + 1);
+    const nextOpen = xhtml.indexOf("<", i + 1);
+    if (close < 0) break;
+    if (nextOpen >= 0 && nextOpen < close) {
+      i = nextOpen; // "<" inside a tag-like run: drop up to the next "<"
+      continue;
+    }
+    const tag = xhtml.slice(i + 1, close).trim().toLowerCase();
+    const ending = tag.startsWith("/");
+    const name = (ending ? tag.slice(1) : tag).match(/^[a-z][a-z0-9]*/)?.[0] ?? "";
+    i = close + 1;
+    if (skip) {
+      if (ending && name === skip) skip = null;
+      continue;
+    }
+    if (!ending && SKIPPED.has(name) && !tag.endsWith("/")) {
+      skip = name;
+      continue;
+    }
+    if (name === "br") text += "\n";
+    else if (ending && BLOCK_END.has(name)) text += "\n\n";
+    if (/^h[1-3]$/.test(name)) {
+      if (!ending && !title && heading === null) heading = "";
+      else if (ending && heading !== null) {
+        title = heading;
+        heading = null;
+      }
+    }
+  }
+  return { title, text };
+}
+
+/** XHTML to paragraphs: block ends become blank lines, tags and scripts go, entities are decoded. */
 export function xhtmlText(xhtml: string): { title: string; text: string } {
-  const body = untilStable(xhtml, (x) => x.replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, ""));
-  const heading = body.match(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i)?.[1] ?? "";
-  const text = stripTags(body.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|h[1-6]|li|blockquote|section|tr)>/gi, "\n\n"))
+  const scanned = scanMarkup(xhtml);
+  const text = scanned.text
     .split("\n")
     .map((l) => xmlDecode(l.replace(/&nbsp;/gi, " ")).replace(/\s+/g, " ").trim())
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { title: xmlDecode(stripTags(heading)).replace(/\s+/g, " ").trim(), text };
+  return { title: xmlDecode(scanned.title.replace(/&nbsp;/gi, " ")).replace(/\s+/g, " ").trim(), text };
 }
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i"))?.[1] ?? tag.match(new RegExp(`\\b${name}\\s*=\\s*'([^']*)'`, "i"))?.[1] ?? null;
