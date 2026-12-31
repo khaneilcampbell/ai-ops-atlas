@@ -355,6 +355,12 @@ export interface MissionAdapter {
    * ATLAS-022's log named n8n for a step the cloud worker ran, which read as a second actor doing the work.
    */
   channel?: (work: string) => "n8n" | "cloud-worker";
+  /**
+   * Why this work must not be sent right now although the adapter supports it, or null. The cloud queue's
+   * automatic run brake (src/missions/runBrake.ts, RND-02) answers here; asked only for a step about to be sent,
+   * with the engine's own database handle (inside its transaction).
+   */
+  refusal?: (work: string, db: Db) => Promise<string | null>;
 }
 
 /**
@@ -1550,6 +1556,13 @@ async function step(
     if (m.mode === "live" && d.adapter?.supports && !d.adapter.supports(t.work)) {
       const reason = unavailableReason(t.work, t.department);
       await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
+      moved = true;
+      continue;
+    }
+    // RND-02: a kind of cloud work that keeps failing is held for a while instead of being sent again.
+    const held = m.mode === "live" && d.adapter?.refusal ? await d.adapter.refusal(t.work, db).catch(() => null) : null;
+    if (held) {
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(held, 1000) }, held);
       moved = true;
       continue;
     }

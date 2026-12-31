@@ -8,6 +8,7 @@
 // No inbound connection to the worker exists, and nothing here can reach Khaneil's computers.
 
 import { RUNTIME_WORK } from "../../src/missions/adapters";
+import { type BrakeJob, BRAKE_LOOKBACK_MS, brakeFor } from "../../src/missions/runBrake";
 import type { Db } from "../data/db";
 import type { DispatchAnswer, MissionAdapter, MissionEnvelope } from "../missions/engine";
 
@@ -53,14 +54,37 @@ export async function enqueue(db: Db, env: MissionEnvelope): Promise<DispatchAns
  * online, so offline means "unavailable" before anything is sent, never a silent fallback); everything
  * else goes to n8n as before.
  */
-export function routedAdapter(n8n: MissionAdapter, runtime: { configured: boolean; online: boolean; db: Db }): MissionAdapter {
+export function routedAdapter(n8n: MissionAdapter, runtime: { configured: boolean; online: boolean; db: Db; now?: () => number }): MissionAdapter {
   const cloudReady = runtime.configured && runtime.online;
+  // One read of recent cloud jobs, made only when a cloud step is about to be sent, shared by every step of the request.
+  let recent: Promise<BrakeJob[]> | null = null;
   return {
+    refusal: async (work, db) => {
+      if (!RUNTIME_WORK.has(work)) return null;
+      const now = runtime.now ? runtime.now() : Date.now();
+      recent ??= recentJobs(db, now);
+      const jobs = await recent;
+      const b = brakeFor(work, jobs, now);
+      // Half-open lets exactly one job through: count this send as in flight for the rest of the request.
+      if (b.state === "half_open") jobs.push({ work, state: "queued", finished_at: null });
+      return b.state === "held" ? b.reason : null;
+    },
     configured: n8n.configured || cloudReady,
     supports: (work) => (RUNTIME_WORK.has(work) ? cloudReady : n8n.configured && (n8n.supports ? n8n.supports(work) : true)),
     channel: (work) => (RUNTIME_WORK.has(work) ? "cloud-worker" : "n8n"),
     dispatch: (envelope) => (RUNTIME_WORK.has(envelope.work) ? (cloudReady ? enqueue(runtime.db, envelope) : Promise.resolve({ state: "refused" as const, error: "The cloud worker is offline or not set up." })) : n8n.dispatch(envelope)),
   };
+}
+
+/** Jobs the run brake looks at: finished in the look-back window, plus any still queued or claimed. One query. */
+export async function recentJobs(db: Db, now: number): Promise<BrakeJob[]> {
+  const rows = await db.query<{ work: string; state: string; finished_at: string | Date | null; error: string | null }>(
+    `SELECT work, state, finished_at, error FROM atlas.runtime_jobs
+      WHERE state IN ('queued', 'claimed') OR (state IN ('reported', 'failed', 'expired') AND finished_at > $1)
+      ORDER BY finished_at DESC NULLS FIRST LIMIT 500`,
+    [new Date(now - BRAKE_LOOKBACK_MS).toISOString()],
+  );
+  return rows.map((r) => ({ work: r.work, state: r.state, finished_at: r.finished_at ? new Date(r.finished_at).toISOString() : null, error: r.error }));
 }
 
 export interface ClaimedJob {

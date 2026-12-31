@@ -74,7 +74,7 @@ const inProcess = async (url: string, init: RequestInit) => {
 };
 
 async function deps(online: boolean): Promise<Deps> {
-  return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db }) };
+  return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db, now: () => clock }) };
 }
 
 async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
@@ -227,6 +227,55 @@ describe("cloud runtime", () => {
 // ATLAS-EXEC-001: EXEC-001 through the same queue. Firecrawl is the site's (faked here), the browser job is
 // the worker's (faked here: no network); the routes, the plan's targets, capability routing, the switch,
 // evidence from the site's own records and the screenshot hash check are the real code.
+describe("cloud runtime: automatic run brake (RND-02)", () => {
+  /** Five finished jobs of a kind, each a minute apart, the newest `minutesAgo` before the clock. */
+  async function history(work: string, state: string, minutesAgo: number, n = 5) {
+    for (let i = 0; i < n; i++) {
+      const at = new Date(clock - (minutesAgo + i) * 60_000).toISOString();
+      await db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, deadline, finished_at, error)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'benjaire-ops-monitor', $2, '{}'::jsonb, $3, $4, $4, $5)`,
+        [`seed-${work}-${state}-${minutesAgo}-${i}`, work, state, at, state === "failed" ? "Crew check failed." : null],
+      );
+    }
+  }
+  const step = async (id: string) => (await missionView(db, id)).tasks.find((x) => x.key === "readiness")!;
+  const queued = () => db.query<{ work: string }>("SELECT work FROM atlas.runtime_jobs WHERE state = 'queued'");
+
+  it("holds a kind that failed five times in a row: the step is blocked with the reason and nothing is sent", async () => {
+    stopReason = null;
+    await history("operations.cloud_review", "failed", 10);
+    const m = await startCloudMission(await deps(true));
+    expect(await queued()).toEqual([]);
+    const t = await step(m.id);
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/automatic run brake: the last 5 "operations\.cloud_review" cloud jobs all failed/);
+    expect(t.blockedReason).toMatch(/Nothing was spent/);
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE kind = 'task.sent'")).toEqual([]);
+  });
+
+  it("after the cool-down, Retry sends exactly one job", async () => {
+    stopReason = null;
+    await history("operations.cloud_review", "failed", 10);
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    expect((await step(m.id)).state).toBe("blocked");
+    clock += 2 * 60 * 60_000;
+    const d2 = await deps(true);
+    await retryTask(d2, m.id, (await step(m.id)).id, OWNER);
+    await advance(d2, m.id);
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+
+  it("leaves other kinds and healthy history alone", async () => {
+    stopReason = null;
+    await history("operations.crew_health", "failed", 10);
+    await history("operations.cloud_review", "reported", 10);
+    await startCloudMission(await deps(true));
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+});
+
 describe("real-world execution (EXEC-001)", () => {
   const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
   const b64 = btoa(String.fromCharCode(...JPEG));
