@@ -102,7 +102,7 @@ agents:
     name: Repository Intelligence Agent
     purpose: Reads one selected repository from GitHub (read-only) and asks Claude for a structured health report with verified facts kept separate from AI recommendations.
     framework: Claude API (Messages, structured output)
-    model: "claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
+    model: "claude-sonnet-5-6 by default; haiku-5-5 quick, opus-5-6 deep (Mac app moved from 5.5 on 2026-12-31). Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Inside the desktop app (Rust side), and on the Oracle Cloud worker for ENG-REPO-001 (the site reads GitHub and calls Claude; no Mac needed)
     status: idle
     trigger: Manual from a repository's panel; or the ENG-REPO-001 mission (Repository health report), started by Khaneil; schedules off by default
@@ -285,7 +285,7 @@ agents:
     name: Senior Engineering Reviewer
     purpose: Reviews the whole ecosystem at once (every catalog repository, its CI, dependencies and security settings, and the agents with their autonomy levels) and returns a scorecard, top risks, ranked recommendations and suggested tools. Recommends only.
     framework: Claude API (Messages, structured output)
-    model: "claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep. Role model: Claude Opus 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
+    model: "claude-sonnet-5-6 by default; haiku-5-5 quick, opus-5-6 deep (Mac app moved from 5.5 on 2026-12-31). Role model: Claude Opus 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Inside the desktop app (Rust side)
     status: idle
     trigger: Run review button in Intel → Engineering review; optional weekly schedule, off by default

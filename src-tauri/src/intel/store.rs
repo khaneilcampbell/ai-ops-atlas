@@ -38,7 +38,9 @@ impl Store {
     }
 
     pub fn load_config(&self) -> AgentConfig {
-        self.read(&self.dir.join("config.json")).unwrap_or_default()
+        self.read::<AgentConfig>(&self.dir.join("config.json"))
+            .map(AgentConfig::upgraded)
+            .unwrap_or_default()
     }
 
     pub fn save_config(&self, c: &AgentConfig) -> Result<(), String> {

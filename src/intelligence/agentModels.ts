@@ -41,7 +41,7 @@ export interface AgentModel {
 
 export const AGENT_MODELS: Readonly<Record<string, AgentModel>> = {
   // Opus: the deepest reasoning, for code and money.
-  "atlas-engineering-review": { tier: "opus", why: "Margaret reviews every repository's code, CI and security at once; missed problems are costly.", today: "The Mac app's review still calls Claude Sonnet 5.5 by default (Opus 5.5 for deep reviews)." },
+  "atlas-engineering-review": { tier: "opus", why: "Margaret reviews every repository's code, CI and security at once; missed problems are costly.", today: "The Mac app's review calls Claude Sonnet 5.6 by default and Opus 5.6 for deep reviews (moved from 5.5 on 2026-12-31, same price)." },
   "atlas-release-manager": { tier: "opus", why: "Daniel decides whether a change is safe to release to Khaneil's Mac." },
   "site-builder": { tier: "opus", why: "Nina writes website code and pull requests that Khaneil merges.", today: "Works in Khaneil's Claude Code sessions, which choose their own model." },
   "trade-desk": { tier: "opus", why: "Marcus studies Khaneil's investments; careful reasoning matters most with money. Read only, never advice.", today: "Works in Khaneil's Claude Code sessions, which choose their own model." },
@@ -55,7 +55,7 @@ export const AGENT_MODELS: Readonly<Record<string, AgentModel>> = {
   "commerce-operations-manager": { tier: "sonnet", why: "Sofia runs the commerce pipeline: listings, designs and copy buyers see.", today: "The commerce n8n workflow still calls Claude Sonnet 5.5." },
   "career-studio-lead": { tier: "sonnet", why: "Grace plans Khaneil's career moves from role requirements; strategy, not lookup." },
   "development-hub-lead": { tier: "sonnet", why: "Elijah builds learning plans and certification paths." },
-  "repo-intelligence": { tier: "sonnet", why: "Samuel writes structured repository health reports from GitHub facts.", today: "The Mac app's report still calls Claude Sonnet 5.5." },
+  "repo-intelligence": { tier: "sonnet", why: "Samuel writes structured repository health reports from GitHub facts.", },
   "soc-detection-lead": { tier: "sonnet", why: "Connor weighs security risks; a missed risk is costly. His daily triage and crew review stay on Haiku." },
   "documentation-lead": { tier: "sonnet", why: "Eleanor checks documents for drift and gaps; careful reading and clear writing." },
   "github-profile-manager": { tier: "sonnet", why: "Jordan writes Khaneil's public GitHub profile; quality writing for a public page.", today: "Its n8n workflow uses Claude Haiku 5.5." },
