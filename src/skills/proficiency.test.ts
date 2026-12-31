@@ -70,7 +70,7 @@ describe("controlled evaluation and the pilots", () => {
     expect(runControlled("deep-research")).toBeNull();
   });
 
-  it("only knowledge-synthesis reaches Level 2 (Eleanor, Development Hub, and Claire and Samuel since skills by role); every other skill is Level 1", () => {
+  it("only knowledge-synthesis reaches Level 2 (Eleanor, Development Hub, Claire and Samuel since skills by role, and Yusuf); every other skill is Level 1", () => {
     const levels = Object.fromEntries(
       catalog.agents
         .filter((a) => a.registry?.skills)
@@ -82,6 +82,8 @@ describe("controlled evaluation and the pilots", () => {
       ["repo-intelligence/knowledge-synthesis", 2],
       ["benjaire-inquiry-manager/knowledge-synthesis", 2],
       ["development-hub-lead/knowledge-synthesis", 2],
+      // Yusuf (2026-12-31): his existing memory grants cover the same rules-only executor.
+      ["agent-operations-lead/knowledge-synthesis", 2],
       ["documentation-lead/knowledge-synthesis", 2],
     ]);
     expect(Object.values(levels).every((l) => l >= 1)).toBe(true);
