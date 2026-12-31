@@ -3102,6 +3102,45 @@ export async function acceptMission(
   });
 }
 
+/**
+ * Yusuf's "closed-mission steps" clean-up (self-repair plan, Khaneil allowed it 2026-12-31): a step still open
+ * on a mission that already finished (COMPLETED or CANCELLED) can never run, so it is cancelled the same way
+ * cancelMission cancels one, with its pending approval and its queued cloud job withdrawn and a timeline event
+ * that names the clean-up. Nothing else changes, and at most `limit` steps move per call.
+ */
+export async function closeOrphanSteps(
+  d: Deps,
+  actor: string,
+  limit = 50,
+): Promise<{ missionCode: string; taskKey: string; from: string }[]> {
+  return d.db.tx(async (db) => {
+    const rows = await db.query<{ mission_id: string }>(
+      `SELECT DISTINCT m.id AS mission_id FROM atlas.missions m JOIN atlas.mission_tasks t ON t.mission_id = m.id
+        WHERE m.state IN ('COMPLETED', 'CANCELLED') AND t.state NOT IN ('completed', 'skipped', 'cancelled', 'failed')`,
+    );
+    const moved: { missionCode: string; taskKey: string; from: string }[] = [];
+    for (const { mission_id } of rows) {
+      const m = await missionRow(db, mission_id, true);
+      if (!isTerminalMission(m.state)) continue;
+      for (const t of await tasksOf(db, mission_id)) {
+        if (moved.length >= limit) return moved;
+        if (["completed", "skipped", "cancelled", "failed"].includes(t.state) || !canMoveTask(t.state, "cancelled")) continue;
+        if (t.approval_id && t.state === "awaiting_approval")
+          await db.query("UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'", [t.approval_id]);
+        const [queue] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok");
+        if (queue?.ok)
+          await db.query(
+            "UPDATE atlas.runtime_jobs SET state = 'cancelled', finished_at = now(), error = 'Step closed by Yusuf: its mission had already finished.', envelope = envelope - 'nonce' WHERE task_id = $1 AND state = 'queued'",
+            [t.id],
+          );
+        await moveTask(db, m, t, "cancelled", actor, { lease_until: null }, `Closed by Yusuf's clean-up: the mission was already ${m.state}, so this step could never run (was ${t.state}).`);
+        moved.push({ missionCode: m.code, taskKey: t.plan_key, from: t.state });
+      }
+    }
+    return moved;
+  });
+}
+
 /** BLOCKED -> REVIEW: keep what finished, cancel the rest, mark the mission partial. */
 export async function closePartial(
   d: Deps,

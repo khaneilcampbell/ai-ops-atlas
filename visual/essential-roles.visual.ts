@@ -33,7 +33,8 @@ for (const width of [1512, 390])
     await page.getByLabel("Search roles").fill("");
     await page.getByRole("tab", { name: /^Archived/ }).click();
     // 12 since AGDC step 5 (#679) retired Shop Starter Delivery: Order Delivery is the one entry for that workflow.
-    await expect(page.getByRole("list", { name: "Archived entries" }).getByRole("button")).toHaveCount(12);
+    // 13 since Data Freshness Count was retired (#858).
+    await expect(page.getByRole("list", { name: "Archived entries" }).getByRole("button")).toHaveCount(13);
     await page.screenshot({ path: `${out}/archived-${width}.png` });
     // Inactive: the Atlas Task Writer (n8n draft, #506), the Atlas Executive (paused until its n8n
     // workflows are published, #508), Atlas Engineering and Atlas QA (paused until switched on, #516), and the
@@ -49,11 +50,12 @@ for (const width of [1512, 390])
     // 8: the Compass AI Solutions Engineering mission joined as an unpublished n8n draft (2026-12-07).
     // 10: the Compass evidence chain and Leila's problem validation joined as unpublished n8n drafts (2026-12-07).
     // 11: Business data counts joined as an unpublished n8n draft (2026-12-07).
-    await page.getByRole("tab", { name: /^Inactive 11/ }).click();
+    // 12: Grace's career assessment pilot joined as an unpublished n8n draft (#844, 2026-12-26).
+    await page.getByRole("tab", { name: /^Inactive 12/ }).click();
     for (const id of ["career-job-feed", "budget-credit-watch", "commerce-loop"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="atlas-executive"]')).toHaveCount(0);
-    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations", "outcome-check", "compass-mission", "evidence-chain", "problem-validation", "business-counts"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
+    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations", "outcome-check", "compass-mission", "evidence-chain", "problem-validation", "business-counts", "career-assessment"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
     await page.getByRole("tab", { name: "All entries" }).click();
     await expect(page.locator(".reg-row").first()).toBeVisible();
