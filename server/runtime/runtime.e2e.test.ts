@@ -74,11 +74,12 @@ const inProcess = async (url: string, init: RequestInit) => {
 };
 
 async function deps(online: boolean): Promise<Deps> {
-  return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db }) };
+  return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db, now: () => clock }) };
 }
 
-async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
+async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence", prep?: (missionId: string) => Promise<unknown>) {
   const m = await createMission(d, { objective, template, mode: "live", noGoalReason: "it is a test mission for the runtime." }, OWNER);
+  if (prep) await prep(m.id);
   for (let i = 0; i < 8; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);
@@ -227,6 +228,117 @@ describe("cloud runtime", () => {
 // ATLAS-EXEC-001: EXEC-001 through the same queue. Firecrawl is the site's (faked here), the browser job is
 // the worker's (faked here: no network); the routes, the plan's targets, capability routing, the switch,
 // evidence from the site's own records and the screenshot hash check are the real code.
+describe("cloud runtime: automatic run brake (RND-02)", () => {
+  /** Five finished jobs of a kind, each a minute apart, the newest `minutesAgo` before the clock. */
+  async function history(work: string, state: string, minutesAgo: number, n = 5) {
+    for (let i = 0; i < n; i++) {
+      const at = new Date(clock - (minutesAgo + i) * 60_000).toISOString();
+      await db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, deadline, finished_at, error)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'benjaire-ops-monitor', $2, '{}'::jsonb, $3, $4, $4, $5)`,
+        [`seed-${work}-${state}-${minutesAgo}-${i}`, work, state, at, state === "failed" ? "Crew check failed." : null],
+      );
+    }
+  }
+  const step = async (id: string) => (await missionView(db, id)).tasks.find((x) => x.key === "readiness")!;
+  const queued = () => db.query<{ work: string }>("SELECT work FROM atlas.runtime_jobs WHERE state = 'queued'");
+
+  it("holds a kind that failed five times in a row: the step is blocked with the reason and nothing is sent", async () => {
+    stopReason = null;
+    await history("operations.cloud_review", "failed", 10);
+    const m = await startCloudMission(await deps(true));
+    expect(await queued()).toEqual([]);
+    const t = await step(m.id);
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/automatic run brake: the last 5 "operations\.cloud_review" cloud jobs all failed/);
+    expect(t.blockedReason).toMatch(/Nothing was spent/);
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE kind = 'task.sent'")).toEqual([]);
+  });
+
+  it("after the cool-down, Retry sends exactly one job", async () => {
+    stopReason = null;
+    await history("operations.cloud_review", "failed", 10);
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    expect((await step(m.id)).state).toBe("blocked");
+    clock += 2 * 60 * 60_000;
+    const d2 = await deps(true);
+    await retryTask(d2, m.id, (await step(m.id)).id, OWNER);
+    await advance(d2, m.id);
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+
+  it("leaves other kinds and healthy history alone", async () => {
+    stopReason = null;
+    await history("operations.crew_health", "failed", 10);
+    await history("operations.cloud_review", "reported", 10);
+    await startCloudMission(await deps(true));
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+});
+
+// RND-01: the budget approval card. The step's worst case is set against the mission's own budget.
+describe("missions: budget approval before a paid step (RND-01)", () => {
+  const step = async (id: string) => (await missionView(db, id)).tasks.find((x) => x.key === "readiness")!;
+  const queued = () => db.query<{ work: string }>("SELECT work FROM atlas.runtime_jobs WHERE state = 'queued'");
+  const budgetOf = async (id: string) => Number((await db.query<{ b: number }>("SELECT budget_usd::float8 AS b FROM atlas.missions WHERE id = $1", [id]))[0].b);
+  const events = (id: string, kind: string) => db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = $2", [id, kind]);
+  /** Sets the readiness step's worst case to the mission's budget plus `over` dollars (negative: under it). */
+  const cost = (over: number) => (id: string) => db.query("UPDATE atlas.mission_tasks SET max_cost_usd = (SELECT budget_usd FROM atlas.missions WHERE id = $1) + $2 WHERE mission_id = $1 AND plan_key = 'readiness'", [id, over]);
+
+  it("pauses a step that would go past the budget, asks once, and sends nothing", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const t = await step(m.id);
+    expect(t.state).toBe("awaiting_approval");
+    expect(await queued()).toEqual([]);
+    const asks = await db.query<{ proposed_action: string; context: string }>("SELECT proposed_action, context FROM atlas.approvals WHERE status = 'pending'");
+    expect(asks).toHaveLength(1);
+    expect(asks[0].proposed_action).toMatch(/Raise the budget from \$\d+\.\d\d to \$\d+\.\d\d so .+ can run/);
+    expect(asks[0].context).toMatch(/Approve raising the budget by \$0\.10 to .+Nothing was sent or spent\./);
+    await advance(d, m.id);
+    expect(await db.query("SELECT 1 FROM atlas.approvals WHERE status = 'pending'")).toHaveLength(1);
+  });
+
+  it("approving raises the budget by what the step needs and sends it", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const before = await budgetOf(m.id);
+    await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
+    await advance(d, m.id);
+    expect(await budgetOf(m.id)).toBeCloseTo(before + 0.1, 4);
+    expect((await events(m.id, "budget.raised"))[0].detail).toMatch(/Khaneil raised the budget from/);
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+
+  it("rejecting keeps the budget and the step waits with the reason", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const before = await budgetOf(m.id);
+    await db.query("UPDATE atlas.approvals SET status = 'rejected', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
+    await advance(d, m.id);
+    const t = await step(m.id);
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/Khaneil kept the budget at \$.+so this step didn't run\. Press Retry to ask again\./);
+    expect(await budgetOf(m.id)).toBe(before);
+    expect(await queued()).toEqual([]);
+  });
+
+  it("records one warning at 80% and still sends the step", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", (id) => db.query("UPDATE atlas.mission_tasks SET max_cost_usd = (SELECT budget_usd FROM atlas.missions WHERE id = $1) * 0.9 WHERE mission_id = $1 AND plan_key = 'readiness'", [id]));
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+    await advance(d, m.id);
+    const w = await events(m.id, "budget.warning");
+    expect(w).toHaveLength(1);
+    expect(w[0].detail).toMatch(/^90% of the \$\d+\.\d\d budget is used or held/);
+  });
+});
+
 describe("real-world execution (EXEC-001)", () => {
   const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
   const b64 = btoa(String.fromCharCode(...JPEG));
