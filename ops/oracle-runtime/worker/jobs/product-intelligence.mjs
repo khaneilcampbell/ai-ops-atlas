@@ -71,7 +71,13 @@ export function toReport(r) {
   const x = r?.execution ?? {};
   const u = x.usage ?? {};
   const calls = Number(u.calls) || 0;
-  if (r?.status !== "completed") return { error: String(r?.summary ?? "The crew didn't finish.").slice(0, 1_000), model_calls: calls };
+  if (r?.status !== "completed") {
+    // Keep the crew's own reasons (which checks failed, and why) so the failure can be diagnosed. Before
+    // ATLAS-RELIABILITY-001 only the one-line summary reached Atlas ("7 check(s) failed") and the list was lost.
+    const error = String(r?.summary ?? "The crew didn't finish.").slice(0, 1_000);
+    const reasons = (Array.isArray(r?.findings) ? r.findings : []).filter((f) => typeof f === "string" && f.trim() && f !== error).map((f) => f.slice(0, 500));
+    return { error, ...(reasons.length ? { findings: [error, ...reasons].slice(0, 20) } : {}), model_calls: calls };
+  }
   const record = [
     "",
     "## Execution record",
