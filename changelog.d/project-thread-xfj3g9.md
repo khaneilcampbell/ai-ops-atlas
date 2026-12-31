@@ -1,0 +1,1 @@
+- 2026-12-31 · Claude Code can now check the engineering task list ChatGPT fills in, see which approved task is next and why the others wait, and claim one without a second session starting it (#PR)

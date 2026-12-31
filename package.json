@@ -22,6 +22,7 @@
     "check:changed": "node scripts/check.mjs changed",
     "check:full": "node scripts/check.mjs full",
     "ci:scope": "node scripts/ci-scope.mjs",
+    "eng:next": "node --disable-warning=ExperimentalWarning scripts/eng-queue.mjs",
     "intel:validate": "node --disable-warning=ExperimentalWarning scripts/intel-validate.mjs",
     "intel:dry-run": "node --disable-warning=ExperimentalWarning scripts/intel-validate.mjs --dry-run",
     "ci:diagnose": "node scripts/ci-diagnose.mjs",
