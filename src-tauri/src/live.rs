@@ -381,6 +381,8 @@ const MISSION_ACTIONS: &[&str] = &[
     "accept",
     "close-partial",
     "advance",
+    // "Free AI only for this mission" (ATLAS-CTRL-001 Phase 4): holds paid AI steps; Touch ID like the rest.
+    "free-ai-only",
 ];
 
 /// The site path for one of the app's fixed owner reads (server/data/api.ts APP_READS,
@@ -392,6 +394,8 @@ pub fn app_read_path(kind: &str) -> Option<String> {
         let keys: &[&str] = match base {
             "memory/ask" => &["q"],
             "memory/search" => &["q", "limit"],
+            // One agent's AI settings (ATLAS-CTRL-001): the agent id only.
+            "agents/config" => &["agent"],
             "revenue" => &["since", "until"],
             _ => return None,
         };
@@ -400,7 +404,7 @@ pub fn app_read_path(kind: &str) -> Option<String> {
     match kind {
         "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/learning"
         | "memory/ask" | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
-        | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" => {
+        | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" | "limits" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
         // The workforce scorecard (read only): the same derived record the web page reads.
@@ -518,6 +522,9 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         ["strategy", "decisions", id, "outcome"] if is_uuid(id) => true,
         ["objectives", code, "activate"] if is_goal_code(code) => true,
         ["ops", "control" | "autonomy"] => true,
+        // An agent's AI setting (ATLAS-CTRL-001): checking a change saves nothing; saving or rolling back is confirmed.
+        ["agents", "config", "validate"] => false,
+        ["agents", "config"] => true,
         ["library", id, "category" | "archive"] if is_output_id(id) => true,
         ["library", id, "versions", n, "retry" | "restore"]
             if is_output_id(id) && is_version(n) =>
@@ -964,6 +971,7 @@ mod tests {
         assert_eq!(ok("missions/understand/x"), None);
         assert_eq!(ok(&format!("missions/{ID}/start")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/cancel")), Some(true));
+        assert_eq!(ok(&format!("missions/{ID}/free-ai-only")), Some(true));
         assert_eq!(ok(&format!("missions/{ID}/advance")), Some(false));
         assert_eq!(ok(&format!("missions/{ID}/tasks/{ID}/retry")), Some(true));
         assert_eq!(ok(&format!("approvals/{ID}/decision")), Some(true));
@@ -992,9 +1000,13 @@ mod tests {
             "library/out_0123456789abcdef0123/archive".to_string(),
             "library/out_0123456789abcdef0123/versions/2/retry".to_string(),
             "library/out_0123456789abcdef0123/versions/12/restore".to_string(),
+            "agents/config".to_string(),
         ] {
             assert_eq!(ok(&p), Some(true), "{p}");
         }
+        assert_eq!(ok("agents/config/validate"), Some(false));
+        assert_eq!(ok("agents/config/save"), None);
+        assert_eq!(ok("agents"), None);
         assert_eq!(ok(&format!("missions/decisions/{ID}/decide")), Some(true));
         assert_eq!(
             ok(&format!("missions/decisions/{ID}/actions/open-pr/send")),
@@ -1120,10 +1132,12 @@ mod tests {
             "memory/ask?q=what%20do%20tools%20cost",
             "revenue?since=2026-11-18&until=2026-12-19",
             "memory/search?q=pricing&limit=15",
+            "agents/config?agent=benjaire-ops-monitor",
             "memory/intake",
             "ops/control",
             "ops/autonomy",
             "runtime",
+            "limits",
         ] {
             assert_eq!(
                 app_read_path(kind),
@@ -1158,6 +1172,9 @@ mod tests {
             "revenue?since=2026-11-18&product=x",
             "revenue?since=a b",
             "missions/learning?x=1",
+            "agents/config",
+            "agents/config?agent=a&x=1",
+            "agents/config?agent=../x",
         ] {
             assert_eq!(app_read_path(bad), None, "{bad}");
         }

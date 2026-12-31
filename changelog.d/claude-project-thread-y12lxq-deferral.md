@@ -1,0 +1,1 @@
+- 2026-12-30 · When a crew hits a free AI limit that resets, Atlas now waits for the reset instead of counting it as a failure and retrying it every minute; the Cloud tab shows these jobs as Deferred (#883)

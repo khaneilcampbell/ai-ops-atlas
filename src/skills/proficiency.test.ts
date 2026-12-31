@@ -63,7 +63,7 @@ describe("controlled evaluation and the pilots", () => {
   it("knowledge-synthesis passes every controlled run for its current version", () => {
     const r = runControlled("knowledge-synthesis")!;
     expect(r.failures).toEqual([]);
-    expect(r).toMatchObject({ version: "1.1.0", passed: 4, total: 4 });
+    expect(r).toMatchObject({ version: "1.2.0", passed: 4, total: 4 });
   });
 
   it("skills without an Atlas executor are not evaluated here", () => {

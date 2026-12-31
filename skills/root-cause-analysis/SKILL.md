@@ -2,7 +2,7 @@
 name: root-cause-analysis
 description: Finds why something failed by testing each possible cause against logs and records, then names a fix and a way to stop it happening again. Use for a failed run, a red check, a broken workflow or a repeated mission failure.
 metadata:
-  atlas-version: "1.0.0"
+  atlas-version: "1.1.0"
   atlas-category: foundational
 ---
 
@@ -39,6 +39,11 @@ Fix the cause, not the symptom, and leave a lesson Atlas can reuse.
 
 ## Failure handling
 If the records needed are missing, list them as the next step instead of guessing a cause.
+
+## Safety restrictions
+- Test hypotheses against records only; never run experiments on production.
+- Code or production repairs go through a pull request and Khaneil's approval; this skill changes nothing itself.
+- Never blame an agent for a system failure without evidence from records.
 
 ## Evaluation
 `evals/cases.yaml`. Checked by `src/skills/quality.ts` (`root-cause-analysis`).

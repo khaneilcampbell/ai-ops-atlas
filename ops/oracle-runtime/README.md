@@ -28,6 +28,13 @@ Samuel's grant and $0.25 monthly share, 2 runs a day, the $2.50 Anthropic stop) 
 a fact. The step's cost comes from the gateway's own log, never from the worker. Needs the Pages secret
 `ANTHROPIC_API_KEY`; without it the step is refused and nothing is spent.
 
+`operations.executive_assessment` (Yusuf, EXEC-ASSESS-001, ATLAS-EXEC-002; Khaneil 2026-12-30: "grant gemini
+free too"): the same shape. The worker calls `infer` once with no retry; the site runs 12 read-only tools itself
+(SELECT and GET only, `server/runtime/executiveAssessment.ts`), computes the production gaps in code, and makes
+one call on Gemini's free tier with counts and states only (no names, ids or text) to rank them. The route is
+Gemini only: if Gemini is off or fails, the step fails and says why; it never falls back to a paid model. Changes
+nothing. New worker code, so it needs one Oracle rebuild after merge before it runs.
+
 ## Always Free facts this relies on (Oracle docs, read 2026-12-18)
 - Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger. Ashburn often has
   none free ("Out of host capacity" in all 3 zones on Dec 18), so the stack defaults to `VM.Standard.E2.1.Micro`:
@@ -100,6 +107,20 @@ One-time setup (Khaneil, in the Oracle Console; the private key never leaves the
 
 Rotate the key every 90 days (add the new key, update the secret and fingerprint, delete the old key). To switch this
 off, delete the API key in Oracle.
+
+### Ready-made worker images (faster rebuilds)
+
+A rebuild used to take about 30 minutes, most of it the new Micro VM building the CrewAI image itself. Since
+ATLAS-RUNTIME-002, `.github/workflows/worker-image.yml` builds both worker images on GitHub whenever the worker's
+files change on main, tagged by a hash of exactly those files (`host/image-key.sh`). On start,
+`host/prepare-image.sh` pulls `ghcr.io/khaneilcampbell/atlas-runtime-worker:<base|crew>-<hash>`, checks its
+`org.atlas.worker-inputs` label against the hash it computed from its own clone, and uses it only on a match.
+Otherwise it builds locally exactly as before, so a missing image only costs time. Heartbeats still name the
+commit the VM cloned (`/run/atlas/build.env`).
+
+One-time setup (Khaneil): after the first run of the workflow, make the package public so the VM can pull it
+without any key: GitHub > your profile > Packages > atlas-runtime-worker > Package settings > Change visibility >
+Public. The image holds only this public repository's worker code; no key is ever built into it.
 
 ## Keys
 | Name | Where | Opens |

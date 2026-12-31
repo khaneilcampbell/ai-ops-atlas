@@ -245,6 +245,7 @@ describe("the Mac app's read-only overview", () => {
     expect(appReadRoute("memory/intake")).toBe("memory/intake");
     expect(appReadRoute("revenue")).toBe("commerce-payments");
     expect(appReadRoute("runtime")).toBe("runtime");
+    expect(appReadRoute("limits")).toBe("limits");
     for (const bad of ["", "records/tasks", "memory/agents/", "memory/agents/../x", "memory/agents/A B", "memory/agents/x/y", "approvals", "constructor", "toString", "memory/intake/x/decide", "memory/prepare", "commerce-payments/reconcile"])
       expect(appReadRoute(bad), bad).toBeNull();
     const req = new Request(`${BASE}/api/hooks/app/records/tasks`, { headers: { authorization: `Bearer ${SYNC}` } });

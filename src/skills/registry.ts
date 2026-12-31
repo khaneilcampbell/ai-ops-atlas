@@ -1,7 +1,7 @@
 import type { Agent } from "../catalog/types";
 import { capability } from "../intelligence/capabilities";
 import { parseRegistryYaml, parseSkillMd } from "./parse";
-import { SKILL_TIERS, type SkillEntry, type SkillRegistry, type SkillTier } from "./types";
+import { STANDARD_2_SECTIONS, SKILL_TIERS, type SkillEntry, type SkillPackage, type SkillRegistry, type SkillTier } from "./types";
 
 // The Atlas Skill Registry: catalog/skills/skills.yaml (governance) joined with skills/<id>/SKILL.md
 // (portable instructions). One registry; Mission Control, the Explorer graph and dashboards read it here.
@@ -25,11 +25,32 @@ export function buildRegistry(registryYaml: string, skillMds: Readonly<Record<st
       if (pkg) problems.push(`${s.id}: has a SKILL.md but is still planned`);
       continue;
     }
+    if (s.kind === "reference") {
+      if (pkg) problems.push(`${s.id}: a reference skill has no SKILL.md; it points at ${s.reference ?? "a file"}`);
+      continue;
+    }
+    if (pkg && s.standard === 2) problems.push(...standardTwoProblems(s.id, pkg));
     if (!pkg) problems.push(`${s.id}: no skills/${s.id}/SKILL.md`);
     else if (pkg.metadata["atlas-version"] !== s.version) problems.push(`${s.id}: SKILL.md atlas-version ${pkg.metadata["atlas-version"]} != registry version ${s.version}`);
   }
   for (const folder of packages.keys()) if (!ids.has(folder)) problems.push(`skills/${folder}: not in catalog/skills/skills.yaml`);
   return { departments, skills, packages, problems };
+}
+
+/** Standard 2: each extra section is present, after "Failure handling" and before "Evaluation". */
+export function standardTwoProblems(id: string, pkg: Pick<SkillPackage, "headings" | "body">): string[] {
+  const out: string[] = [];
+  const at = (h: string) => pkg.headings.indexOf(h);
+  for (const sec of STANDARD_2_SECTIONS) {
+    const i = at(sec);
+    if (i < 0) out.push(`${id}: standard 2 needs a "## ${sec}" section`);
+    else if (!(i > at("Failure handling") && i < at("Evaluation"))) out.push(`${id}: "## ${sec}" goes after Failure handling and before Evaluation`);
+    else {
+      const text = pkg.body.split(`## ${sec}`)[1]?.split(/^## /m)[0] ?? "";
+      if ((text.match(/^- /gm) ?? []).length < 2) out.push(`${id}: "## ${sec}" lists at least two restrictions as bullets`);
+    }
+  }
+  return out;
 }
 
 const registryFiles = import.meta.glob("../../catalog/skills/skills.yaml", { query: "?raw", import: "default", eager: true }) as Record<string, string>;

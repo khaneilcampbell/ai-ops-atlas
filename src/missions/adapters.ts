@@ -91,22 +91,33 @@ export interface RuntimeAdapter {
   job: string;
   /** Model calls one attempt makes. Runtime jobs call a model only through the site's gateway (never with a key of their own). */
   modelCallsPerAttempt: number;
+  /**
+   * The providers this work actually reasons with, when narrower than the agent's grants. Yusuf's executive
+   * assessment uses Claude Haiku, then Gemini's free tier (server/runtime/executiveAssessment.ts EXEC_ROUTE; a test ties them).
+   */
+  providers?: readonly string[];
 }
 
 export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
-  { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0 },
+  // No model at all (read-only checks), whatever the agent's grants: Andre's Claude share is for his crew (below).
+  { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0, providers: [] },
   // Real-World Execution Engine (ATLAS-EXEC-001, Khaneil 2026-12-18). Firecrawl is called by the SITE when the
   // worker asks for the job's context (the worker never holds that key); Playwright runs on the worker.
   { work: "research.public_extract", provider: "oracle", job: "public-extract", modelCallsPerAttempt: 0 },
   { work: "qa.browser_verify", provider: "oracle", job: "browser-verify", modelCallsPerAttempt: 0 },
   // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI crew (ops/crew-runtime). Three Gemini free-tier calls
   // through /api/hooks/runtime/infer; refused unless the site's ATLAS_CREW_RUNTIME is "on".
-  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6 },
+  // Since Khaneil's card 2026-12-30 ("Crews: Claude first, Gemini backup") each call asks Claude Haiku first, then
+  // Gemini's free tier (server/runtime/crew.ts CREW_ROUTE; a test ties them).
+  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6, providers: ["anthropic", "gemini"] },
   // ATLAS-INTEL-001: Andre + Connor operations crew (CrewAI), read-only, three Gemini free-tier calls through the site.
-  { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3 },
+  { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3, providers: ["anthropic", "gemini"] },
   // Khaneil, 2026-12-21: Samuel's repository health report without the Mac. The site reads GitHub with its
   // read-only key and makes one Claude call through the gateway (server/runtime/repoHealth.ts); the worker holds no key.
   { work: "engineering.repo_health", provider: "oracle", job: "repo-health", modelCallsPerAttempt: 1 },
+  // ATLAS-EXEC-002 (Khaneil, 2026-12-30): Yusuf's executive assessment. The site runs his read-only tools and makes
+  // one Gemini free-tier call through the gateway (server/runtime/executiveAssessment.ts); the worker holds no key.
+  { work: "operations.executive_assessment", provider: "oracle", job: "executive-assessment", modelCallsPerAttempt: 2, providers: ["anthropic", "gemini"] },
 ];
 
 export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));
@@ -132,13 +143,25 @@ export const unavailableReason = (work: string, department: string): string =>
 export const modelCallsFor = (work: string): number =>
   RUNTIME_WORK.has(work) ? (RUNTIME_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 0) : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
 
+/** Calls a task's attempts count against the mission limit: measured where known, the full allowance otherwise. */
+function callsUsed(t: { work: string; attempts: number; measured?: ReadonlyMap<number, number> }): number {
+  let n = 0;
+  for (let attempt = 1; attempt <= t.attempts; attempt++) {
+    const m = t.measured?.get(attempt);
+    n += m !== undefined && Number.isFinite(m) && m >= 0 ? m : modelCallsFor(t.work);
+  }
+  return n;
+}
+
 /**
  * Why a live task may not be sent under the mission-wide limits, or null when it may.
- * attemptsSent: (work, attempts) of every task already sent live in this mission.
+ * attemptsSent: (work, attempts) of every task already sent live in this mission. measured: the calls that
+ * attempts really made, by attempt number, where Atlas knows them (the worker's usage report, or 0 for a cloud
+ * job no worker ever claimed). Attempts without a measurement count as the work's full per-attempt calls.
  */
 export function missionLimitRefusal(a: {
   work: string;
-  attemptsSent: { work: string; attempts: number }[];
+  attemptsSent: { work: string; attempts: number; measured?: ReadonlyMap<number, number> }[];
   createdAtMs: number;
   nowMs: number;
   maxModelCalls: number;
@@ -146,7 +169,7 @@ export function missionLimitRefusal(a: {
 }): string | null {
   if (a.nowMs - a.createdAtMs > a.maxHours * 3_600_000)
     return `The mission is older than its ${a.maxHours}-hour limit, so Atlas sends nothing new. Close it or start a new mission.`;
-  const used = a.attemptsSent.reduce((s, t) => s + t.attempts * modelCallsFor(t.work), 0);
+  const used = a.attemptsSent.reduce((s, t) => s + callsUsed(t), 0);
   const next = modelCallsFor(a.work);
   if (used + next > a.maxModelCalls)
     return `This would take the mission to ${used + next} model calls, over its limit of ${a.maxModelCalls}. Nothing was sent.`;

@@ -35,3 +35,23 @@ describe("mission-wide limits", () => {
     expect(MISSION_LIMITS.maxMissionHours).toBeGreaterThan(0);
   });
 });
+
+describe("mission call limit counts what attempts really made (ATLAS-019, 2026-12-30)", () => {
+  const pi = { ...base, work: "research.product_intelligence", maxModelCalls: 16 };
+  const per = modelCallsFor("research.product_intelligence");
+
+  it("counts unmeasured attempts at the full allowance, as before", () => {
+    expect(missionLimitRefusal({ ...pi, attemptsSent: [{ work: pi.work, attempts: 2 }] })).toMatch(new RegExp(`${3 * per} model calls`));
+  });
+
+  it("an attempt that expired unclaimed and one that stopped before any call count as 0", () => {
+    const measured = new Map([[1, 0], [2, 0]]);
+    expect(missionLimitRefusal({ ...pi, attemptsSent: [{ work: pi.work, attempts: 2, measured }] })).toBeNull();
+  });
+
+  it("a measured attempt counts its real calls, an unmeasured one its allowance", () => {
+    const measured = new Map([[1, 4]]);
+    const r = missionLimitRefusal({ ...pi, maxModelCalls: 4 + per + per - 1, attemptsSent: [{ work: pi.work, attempts: 2, measured }] });
+    expect(r).toMatch(new RegExp(`${4 + per + per} model calls`));
+  });
+});

@@ -11,6 +11,7 @@ mod local_usage;
 mod power;
 mod secrets;
 mod usage_sync;
+mod vault_sync;
 
 pub fn run() {
     // Right after an update: take over the previous copy's unlocked keys before anything asks.
@@ -116,6 +117,8 @@ pub fn run() {
             export::save_pdf,
             export::save_backup,
             power::power_on_battery,
+            vault_sync::vault_sync_status,
+            vault_sync::vault_sync_refresh,
             investments::investments_snapshot,
             investments::investments_journal,
             investments::investments_disconnect,

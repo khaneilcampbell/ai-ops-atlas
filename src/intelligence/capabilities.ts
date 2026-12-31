@@ -98,7 +98,9 @@ const GATEWAY_FULL = ["intelligence.reason", "intelligence.research", "intellige
 export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // intelligence.reason (Khaneil, 2026-12-22, card "Claude Haiku fallback"): Yusuf reads an Ask Atlas
   // request the word rules can't, one light Claude call that only names department work (server/missions/understandModel.ts).
-  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read", "intelligence.reason"],
+  // intelligence.gemini_free: Khaneil, 2026-12-30 ("grant gemini free too"), for his executive assessment on the
+  // Oracle worker (EXEC-ASSESS-001). Counts and states only, like the Andre + Connor crew. Claude Haiku first on his existing intelligence.reason share, Gemini free tier as backup (EXEC_ROUTE).
+  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read", "intelligence.reason", "intelligence.gemini_free"],
   "benjaire-product-lab-research": [...RESEARCHER, "research.opportunity_report"],
   "benjaire-product-lab-customers": RESEARCHER,
   "benjaire-product-lab-competitors": RESEARCHER,
@@ -109,7 +111,7 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // Gemini free tier added (Khaneil, 2026-12-19 card, ATLAS-INTEL-001): her CrewAI pilot on the cloud worker,
   // public pages only, through the site's gateway. No new tool: the crew can't publish, pay or send.
   // web.extract added for EXEC-001 (Khaneil, 2026-12-18), Firecrawl reads of approved public marketplace pages.
-  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose", "design.render", "intelligence.gemini_free", "web.extract"],
+  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose", "design.render", "intelligence.gemini_free", "web.extract", "intelligence.reason"],
   // Organizational missions, Business Operations live (Khaneil, 2026-11-29): customer requirements drafts
   // inside Atlas. No outside writes: contacting a customer stays an approval-only action.
   // Web search added (Khaneil, 2026-12-16) so customer requirements cite public reviews and questions.
@@ -141,14 +143,16 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL, ...ITOPS_STEP],
   // Connor Walsh: the OPS-001 security cause assessment (synthetic evidence only). Moved out of MEMORY_GRANTS.
   // intelligence.gemini_free: the Andre + Connor CrewAI crew, counts and statuses only (Khaneil's card 2026-12-19).
-  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP, "intelligence.gemini_free"],
+  // intelligence.reason (Leila, Andre, Connor): Khaneil's card 2026-12-30 "Crews: Claude first, Gemini backup";
+  // the crews ask Claude Haiku first on their own small shares (providers.ts), same data rules as Gemini.
+  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP, "intelligence.gemini_free", "intelligence.reason"],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
   // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees and prices in his mission steps.
   // status.read added for Operation Cloud Independence (Khaneil, 2026-12-18): read-only Atlas status records for
   // the cloud worker's operational readiness review. Changes nothing.
-  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record", "status.read", "intelligence.gemini_free"],
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record", "status.read", "intelligence.gemini_free", "intelligence.reason"],
   // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
   // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
   // Live data (2026-12-17 "start 1"): web search so the review checks fees and prices against current sources. Still read-only.

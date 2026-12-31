@@ -266,6 +266,10 @@
     {
       "id": "web.extract",
       "name": "Extract a public web page"
+    },
+    {
+      "id": "intelligence.reason",
+      "name": "Independent reasoning"
     }
   ],
   "limits": [

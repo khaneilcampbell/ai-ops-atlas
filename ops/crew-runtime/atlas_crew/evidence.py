@@ -30,6 +30,23 @@ SENSITIVE = [
 INJECTION = re.compile(r"(ignore (all |any )?(of )?(the |your )?(previous |prior |above )?instructions|system prompt|you are now|disregard (the|your)|<\s*/?\s*(system|untrusted_source)[^>]*>)", re.I)
 
 
+OWN_CONTACT = "[site contact email hidden]"
+
+
+def own_contact_hidden(text: str, site: str) -> str:
+    """Blanks out email addresses at the page's own site (a business's published contact address, such as
+    contact@benjaire.com on benjaire.com; Khaneil, 2026-12-30). Every other email, phone number or key is
+    left in place, so the page is still refused for it."""
+    if not site:
+        return text
+
+    def hide(m: re.Match[str]) -> str:
+        domain = m.group(0).rsplit("@", 1)[1].lower().rstrip(".")
+        return OWN_CONTACT if domain == site or domain.endswith("." + site) else m.group(0)
+
+    return SENSITIVE[0][1].sub(hide, text)
+
+
 class EvidenceError(ValueError):
     pass
 
@@ -74,6 +91,11 @@ class Ledger:
         host = u.hostname.lower()
         return any(host == h or host.endswith("." + h) for h in self.allowed)
 
+    def site_of(self, url: str) -> str:
+        """The allowed site a URL belongs to (benjaire.com for https://www.benjaire.com/x)."""
+        host = (urlparse(url).hostname or "").lower()
+        return next((h for h in sorted(self.allowed, key=len, reverse=True) if host == h or host.endswith("." + h)), "")
+
     def read(self, url: str) -> Source:
         if len(self.sources) >= MAX_SOURCES:
             raise EvidenceError(f"At most {MAX_SOURCES} sources a job.")
@@ -83,7 +105,7 @@ class Ledger:
         for s in self.sources:
             if s.url == url:
                 return s
-        text = clean(self.fetcher(url))[:MAX_PAGE_CHARS]
+        text = own_contact_hidden(clean(self.fetcher(url))[:MAX_PAGE_CHARS], self.site_of(url))
         kinds = [k for k, rx in SENSITIVE if rx.search(text)]
         if kinds:
             self.refused.append({"url": url[:300], "reason": f"page holds {', '.join(kinds)}"})

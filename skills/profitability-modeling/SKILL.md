@@ -2,7 +2,7 @@
 name: profitability-modeling
 description: Builds the unit economics, startup cost list, break-even point and three revenue scenarios for one product candidate from stated prices, costs and fees. Use when a product candidate arrives, when a price or cost changes, or when a new commercial initiative needs its startup requirements.
 metadata:
-  atlas-version: "1.0.0"
+  atlas-version: "1.1.0"
   atlas-category: business
 ---
 
@@ -48,6 +48,11 @@ fixed rules, so anyone can recompute them.
 
 ## Failure handling
 If the price, the fee schedule or the volumes are missing, return no model and name what is missing.
+
+## Safety restrictions
+- Never guess an unknown amount; it stays unknown.
+- Never recalculate a number by a different rule than the method states.
+- The model recommends; it never commits spend or changes prices.
 
 ## Evaluation
 `evals/cases.yaml`. Checked by `src/skills/quality.ts` (`profitability-modeling`).

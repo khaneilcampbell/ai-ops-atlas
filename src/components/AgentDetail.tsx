@@ -18,6 +18,7 @@ import { AgentOrganizationRows } from "./Organization";
 import { BuildingTasks } from "./BuildingTasks";
 import { Head } from "./DetailHead";
 import { NinaDashboard } from "./NinaDashboard";
+import { YusufDashboard } from "./YusufDashboard";
 import { hasWorkReport } from "../selfReports/workReport";
 import { WorkReport } from "../views/agents/WorkReport";
 import { identityFor } from "../registry/identity";
@@ -64,6 +65,7 @@ export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) 
         <ClaudeReviewHandoff agent={agent}/>
         <BuildingTasks agentId={agent.id}/>
         <NinaDashboard agentId={agent.id}/>
+        <YusufDashboard agentId={agent.id}/>
         <dl className="kv">
           <dt>Project</dt>
           <dd>{project?.name}</dd>
