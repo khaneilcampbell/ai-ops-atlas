@@ -275,6 +275,7 @@ export type AppRead =
   | `agents/config?${string}`
   | `revenue?${string}`
   | "runtime"
+  | "limits"
   | "missions"
   | `missions/${string}`
   | "executive"

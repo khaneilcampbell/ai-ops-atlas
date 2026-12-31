@@ -113,6 +113,30 @@
 .usage-wf-group { padding: 10px 20px 0; border-top: 1px solid var(--sage-200); letter-spacing: 0.02em; }
 .usage-caps { margin-bottom: 16px; }
 
+/* Service limits, gauge tiles (layout B, 2026-12-31). */
+.sl-card { margin-bottom: 16px; }
+.sl-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.sl-head > :first-child { flex: 1; min-width: 0; }
+.sl-head .gm-title { margin-bottom: 4px; }
+.sl-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sl-tile { border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sl-tile[data-tone="near"] { border-color: var(--warn); }
+.sl-tile[data-tone="over"] { border-color: var(--bad); }
+.sl-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sl-top b { font-size: var(--text-lg); min-width: 0; overflow-wrap: anywhere; }
+.sl-pill { font-size: var(--text-xs); padding: 2px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
+.sl-pill.sl-live { background: var(--sage-100); color: var(--good); }
+.sl-pill.sl-estimate { background: var(--gold-soft); color: var(--gold-deep); }
+.sl-pill.sl-unread { background: var(--sage-100); color: var(--unknown); }
+.sl-ring { --deg: 0deg; --tone: var(--good); width: 68px; height: 68px; border-radius: 50%; margin: 4px auto; display: grid; place-items: center; background: conic-gradient(var(--tone) var(--deg), var(--sage-100) 0); }
+.sl-ring span { width: 52px; height: 52px; border-radius: 50%; background: var(--ivory); display: grid; place-items: center; font-weight: 600; font-size: var(--text-sm); }
+.sl-ring.sl-near { --tone: var(--warn); }
+.sl-ring.sl-over { --tone: var(--bad); }
+.sl-ring.sl-unread { background: repeating-conic-gradient(var(--sage-200) 0 5%, var(--sage-100) 5% 10%); }
+.sl-figure { font-size: var(--text-md); font-weight: 500; overflow-wrap: anywhere; }
+.sl-sub { overflow-wrap: anywhere; flex: 1; }
+.sl-foot { margin: 12px 0 0; }
+
 /* Gemini free tier, Journey card (INTEL-001, layout A). */
 .gm-card { margin-bottom: 16px; }
 .gm-head { display: flex; align-items: flex-start; gap: 12px; }
@@ -136,7 +160,15 @@
 .gm-table th { text-align: left; font-weight: 500; color: var(--ink-3); border-bottom: 1px solid var(--sage-200); padding: 6px 4px; }
 .gm-table td { padding: 6px 4px; border-bottom: 1px solid var(--sage-100); }
 .gm-pill { font-size: var(--text-xs); padding: 2px 8px; border-radius: var(--radius-pill); background: var(--gold-soft); color: var(--gold-deep); }
+@media (max-width: 1100px) {
+  .sl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
+  .sl-head { flex-direction: column; gap: 6px; }
+  .sl-grid { grid-template-columns: 1fr; }
+  .sl-tile { display: grid; grid-template-columns: 68px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; }
+  .sl-tile > :not(.sl-ring) { grid-column: 2; }
+  .sl-tile .sl-ring { grid-column: 1; grid-row: 1 / span 4; margin: 0; align-self: center; }
   .gm-head { flex-direction: column; gap: 0; }
   .gm-switch { margin-bottom: 10px; }
   .gm-answers { grid-template-columns: 1fr; }
