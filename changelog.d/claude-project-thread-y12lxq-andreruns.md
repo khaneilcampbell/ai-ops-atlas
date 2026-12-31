@@ -1,0 +1,1 @@
+- 2026-12-31 · Andre can make up to 48 crew calls a day instead of 24, so a crew Retry isn't cut off partway; his $0.40 monthly budget is unchanged (#PR)
