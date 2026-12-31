@@ -1,1 +1,1 @@
-- 2026-12-31 · When a crew finishes but its checks fail, the mission now shows which checks failed instead of only how many (#PR)
+- 2026-12-31 · When a crew finishes but its checks fail, the mission now shows which checks failed instead of only how many (#897)
