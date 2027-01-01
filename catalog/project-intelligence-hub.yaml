@@ -610,7 +610,7 @@ agents:
     purpose: >-
       Keeps track of every Atlas agent and what to build next: keeps the Agent Registry sheet current and proposes at most one new agent a week for Khaneil to approve or reject. Since Phase 8 it also coordinates Khaneil's executive goals in Mission Control: it turns a goal into a plan of registered agents from fixed templates, checks the plan, and after Khaneil approves it creates the plan's Task Center tasks. It has no model of its own yet; it works through the automations it owns and Atlas's own rules.
     framework: Atlas owning agent (runs through its automations)
-    model: Claude Haiku through the intelligence gateway for his Ask Atlas reading ($10 a month since 2026-12-30, 40 runs a day); Claude Haiku first for his executive assessment too (one call, at most $0.01, inside the same $10), with Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) as its only backup; each automation it owns keeps its own model and cap
+    model: "Claude Haiku through the intelligence gateway for his Ask Atlas reading ($10 a month since 2026-12-30, 40 runs a day); Claude Haiku first for his executive assessment too (one call, at most $0.01, inside the same $10), with Gemini's free tier (gemini-3.5-flash-lite, 4 calls a day, counts and states only) as its only backup; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: Its automations run twice a day (registry), daily 6:30am (Compass reports) and Mondays 8am ET
@@ -921,7 +921,7 @@ agents:
     purpose: >-
       Keeps every project's documents current: renders each project's Markdown to styled DOCX and checks every source renders on each change. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: A pull request or push, or a manual render. Its weekly docs drift check in n8n runs by hand for now; Mondays 8:30am after Khaneil publishes it; EVAL-002 pilot mission 6:30am New York on Dec 21, 23, 25 and 27 (published in n8n)

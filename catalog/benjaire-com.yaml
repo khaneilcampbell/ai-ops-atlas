@@ -351,11 +351,11 @@ agents:
     purpose: >-
       n8n agent that researches, scores and recommends the next best product for Benjaire each month, running five research roles in order and emailing Khaneil the brief.
     framework: n8n Agent
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-6 (moved from 5.5 on 2026-12-31; n8n agent version 301ec722 since 2027-01-01). Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: 'Schedule: 09:00 ET on the 1st of each month (task "Monthly next-product report")'
-    last_run: 2026-12-05T09:27:38Z
+    last_run: 2027-01-01T22:35:12Z
     links:
       - label: Benjaire Product Discovery mission (runbook)
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/product-discovery.md
@@ -442,7 +442,7 @@ agents:
           - Run Market Research, Competitor Analysis, Customer Insight, Product Scoring and Product Brief in order
           - Note what changed since last month's pick
           - Email Khaneil the brief and save it to Notion
-        tools: [n8n Agent, Claude (claude-sonnet-5-5), Anthropic web search, Gmail, Notion MCP]
+        tools: [n8n Agent, Claude (claude-sonnet-5-6), Anthropic web search, Gmail, Notion MCP]
         inputs: [Monthly schedule, A topic from Khaneil in chat]
         outputs: [Monthly next-product brief by email, Notion page, 'Product Opportunity Brief from the Command Center''s Product Discovery mission (draft, waits for Khaneil''s approval)']
         dependencies: [benjaire-product-lab-research, benjaire-product-lab-competitors, benjaire-product-lab-customers, benjaire-product-lab-scoring, benjaire-product-lab-brief]
@@ -459,7 +459,7 @@ agents:
             basis: Task "Monthly next-product report" runs at 09:00 ET on the 1st
           - name: Spend
             kind: cost
-            target: Under $3 a month and $1.50 a session
+            target: Under $2 a month and $1 a session
             basis: n8n agent budget guardrail
         objective: Recommend the next best Benjaire product each month, with evidence.
       execution:
@@ -473,10 +473,10 @@ agents:
         credential_owner: Khaneil (n8n credentials for Anthropic, Gmail and Notion)
         risk: low
         kill_switch: 'Switch the Monthly next-product report task off, or unpublish the Product Lab Lead agent, in n8n.'
-        caps: 'n8n agent budget of $3 a month and $1.50 a session, at most 5 web searches a run. Emails only Khaneil.'
+        caps: 'n8n agent budget of $2 a month and $1 a session (raised from $1 a month on 2027-01-01), at most 5 web searches a run, no helper agents. Emails only Khaneil.'
       cost:
-        budget: n8n agent budget of $3 a month and $1.50 a session (from its governance caps)
-        notes: One run a month on Sonnet 5.5 with reasoning high, up to 5 web searches and n8n memory. Not measured yet; Atlas makes no model calls for it.
+        budget: n8n agent budget of $2 a month and $1 a session (from its governance caps)
+        notes: One run a month on Sonnet 5.6 with reasoning high, up to 5 web searches and n8n memory. The 2027-01-01 rerun without helper agents used 279k prompt and 14k completion tokens, under $0.75 (estimate at list price before caching). Atlas makes no model calls for it.
       docs:
         technical: https://khancam15.app.n8n.cloud
         known_issues:
@@ -611,7 +611,7 @@ agents:
     purpose: >-
       Builds a long list of 6 to 10 product ideas for Benjaire with dated, linked demand signals from web search.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-6. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -642,7 +642,7 @@ agents:
           - 'Look for service-firm pain points for digital offers'
           - 'List 6 to 10 ideas with pillar, demand signals, trend and price'
           - 'Drop ideas needing heavy inventory, regulatory approval or patents'
-        tools: [Claude (claude-sonnet-5-5), Anthropic web search]
+        tools: [Claude (claude-sonnet-5-6), Anthropic web search]
         inputs:
           - 'Topic from Khaneil or the monthly task'
           - 'Web search'
@@ -685,7 +685,7 @@ agents:
     purpose: >-
       Maps who already sells each shortlisted idea, their prices, ratings and review complaints, and proposes a differentiation angle.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-6. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -713,7 +713,7 @@ agents:
           - 'Record price, rating, positioning and channel'
           - 'Summarise the top 3 complaints from 1 to 3 star reviews'
           - 'Rate saturation and propose an angle'
-        tools: [Claude (claude-sonnet-5-5), Anthropic web search]
+        tools: [Claude (claude-sonnet-5-6), Anthropic web search]
         inputs:
           - 'Shortlisted ideas'
           - 'Web search'
@@ -757,7 +757,7 @@ agents:
     purpose: >-
       Defines who would buy each shortlisted idea, their pains in their own words, buying triggers and the cheapest channels to reach them.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-6. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -786,7 +786,7 @@ agents:
           - 'List buying triggers'
           - 'Name the 3 cheapest reach channels'
           - 'Draft a headline and value proposition'
-        tools: [Claude (claude-sonnet-5-5), Anthropic web search]
+        tools: [Claude (claude-sonnet-5-6), Anthropic web search]
         inputs:
           - 'Shortlisted ideas with competitor findings'
           - 'Web search'
@@ -829,7 +829,7 @@ agents:
     purpose: >-
       Ranks candidate ideas with the Benjaire weighted scorecard and picks one top recommendation plus two runners-up.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-6. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -857,7 +857,7 @@ agents:
           - 'Compute the weighted total out of 5.00'
           - 'Justify very low and top scores'
           - 'Pick the top idea and two runners-up with their biggest risk'
-        tools: [Claude (claude-sonnet-5-5), Anthropic web search]
+        tools: [Claude (claude-sonnet-5-6), Anthropic web search]
         inputs:
           - 'Market, competitor and customer findings'
         outputs:
@@ -900,7 +900,7 @@ agents:
     purpose: >-
       Turns the research and scorecard into a decision-ready brief of about 900 words with a 30-day validation plan and numeric success metrics.
     framework: n8n Agent skill
-    model: claude-sonnet-5-5
+    model: "claude-sonnet-5-6. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
@@ -928,7 +928,7 @@ agents:
           - 'Lay out a week-by-week 30-day validation plan'
           - 'Set numeric success metrics'
           - 'Save to Notion and email Khaneil when asked'
-        tools: [Claude (claude-sonnet-5-5), Anthropic web search]
+        tools: [Claude (claude-sonnet-5-6), Anthropic web search]
         inputs:
           - 'Scorecard and supporting research'
         outputs:
@@ -1679,7 +1679,7 @@ agents:
     purpose: >-
       Makes sure every benjaire.com inquiry is received, sorted, answered and followed up: the contact form, Claude intake sorting, reply drafts in Atlas, status links, reply reminders and the Monday digest. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: A contact form submission, plus scheduled reminders and the Monday digest
@@ -1925,7 +1925,7 @@ agents:
     purpose: >-
       Looks after every Benjaire shop buyer: sends the day 2 and day 12 follow up emails once per order. Each paid order is verified and delivered by Order Delivery in the commerce pipeline. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: none on purpose (src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: A completed checkout, plus scheduled follow ups
@@ -2081,7 +2081,7 @@ agents:
       Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Since 2026-12-06 it also has a monthly performance memo
       n8n workflow (published in n8n), which counts last month's paid orders, inquiries and products and has Claude Sonnet write the memo.
     framework: Atlas agent (on request) and its monthly memo n8n workflow
-    model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); Claude Haiku first, free Gemini as backup, in his CrewAI operations crew (since 2026-12-30); none otherwise
+    model: "Claude Sonnet 5.6 in its monthly memo workflow (moved from 5.5 on 2026-12-31, n8n run 3926) (one call a month, capped at $0.15 a run); Claude Haiku first, free Gemini as backup, in his CrewAI operations crew (since 2026-12-30); none otherwise. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: On request through Atlas missions and the Task Center
     status: active
     trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)

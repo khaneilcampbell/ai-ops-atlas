@@ -8,11 +8,11 @@ describe("mission AI and cost preview (ATLAS-CTRL-001 Phase 4)", () => {
   it("names each agent's AI from the code ceiling and adds up the paid caps", () => {
     const p = aiPreview({ tasks: [task("a", "documentation-lead"), task("b", "repo-intelligence"), task("c", "documentation-lead"), task("d", "atlas-health-monitor")] })!;
     expect(p.rows).toEqual([
-      { agentId: "documentation-lead", steps: ["Step a", "Step c"], ai: "Gemini free tier, then GPT", kind: "paid", monthlyCapUsd: AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.openai, configurable: true },
+      { agentId: "documentation-lead", steps: ["Step a", "Step c"], ai: "Gemini free tier, then Claude, then GPT", kind: "paid", monthlyCapUsd: AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.anthropic! + AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.openai!, configurable: true },
       { agentId: "repo-intelligence", steps: ["Step b"], ai: "Claude", kind: "paid", monthlyCapUsd: AGENT_INTELLIGENCE["repo-intelligence"]!.monthlyUsd.anthropic, configurable: false },
       { agentId: "atlas-health-monitor", steps: ["Step d"], ai: "No AI", kind: "none", monthlyCapUsd: 0, configurable: false },
     ]);
-    expect(p.paidCapUsd).toBe(AGENT_INTELLIGENCE["repo-intelligence"]!.monthlyUsd.anthropic! + AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.openai!);
+    expect(p.paidCapUsd).toBe(AGENT_INTELLIGENCE["repo-intelligence"]!.monthlyUsd.anthropic! + AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.anthropic! + AGENT_INTELLIGENCE["documentation-lead"]!.monthlyUsd.openai!);
     expect(p.freeOnly).toBe(false);
   });
 

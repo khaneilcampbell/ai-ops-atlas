@@ -117,6 +117,10 @@ pub enum InferError {
     Network(String),
     Refusal(Option<String>),
     Truncated,
+    /// Sonnet and Opus 5.6 can stop with `schema_enforcement_failed` when the answer didn't
+    /// match the JSON schema. The answer is discarded and its billed tokens kept; running
+    /// the review again can succeed (no automatic resend, so a run never pays twice unasked).
+    SchemaMismatch,
     NoText,
     Cancelled,
 }
@@ -137,6 +141,7 @@ impl InferError {
             InferError::Network(_) => "network",
             InferError::Refusal(_) => "refusal",
             InferError::Truncated => "truncated",
+            InferError::SchemaMismatch => "schema_enforcement_failed",
             InferError::NoText => "invalid_response",
             InferError::Cancelled => "cancelled",
         }
@@ -168,6 +173,7 @@ impl InferError {
             InferError::Network(m) => m.clone(),
             InferError::Refusal(c) => format!("Claude declined to analyze this repository{}.", c.as_deref().map(|c| format!(" (category: {c})")).unwrap_or_default()),
             InferError::Truncated => "Claude's answer hit the output limit before it finished. Try the deep setting, which allows a longer answer.".into(),
+            InferError::SchemaMismatch => "Claude's answer didn't match the report format, so it was thrown away. Run the review again.".into(),
             InferError::NoText => "Claude's response had no text to read.".into(),
             InferError::Cancelled => "Cancelled.".into(),
         }
@@ -257,6 +263,7 @@ pub fn parse_success(body: &Value) -> (Result<String, InferError>, Usage, Iterat
                 .map(str::to_owned),
         )),
         "max_tokens" => Err(InferError::Truncated),
+        "schema_enforcement_failed" => Err(InferError::SchemaMismatch),
         _ if text.trim().is_empty() => Err(InferError::NoText),
         _ => Ok(text),
     };
@@ -533,6 +540,30 @@ pub mod tests {
             assert!(!r.unwrap_err().0.retryable());
             assert_eq!(m.calls(), 1, "{status} is not retried");
         }
+    }
+
+    #[tokio::test]
+    async fn schema_enforcement_failure_is_discarded_with_usage() {
+        let failed = Ok(HttpReply {
+            status: 200,
+            body: json!({"model": "claude-sonnet-5-6", "stop_reason": "schema_enforcement_failed", "content": [{"type": "text", "text": "{\"summ"}], "usage": {"input_tokens": 10, "output_tokens": 20}}),
+            retry_after: None,
+        });
+        let good = Ok(HttpReply {
+            status: 200,
+            body: json!({"model": "claude-sonnet-5-6", "stop_reason": "end_turn", "content": [{"type": "text", "text": "{}"}], "usage": {"input_tokens": 10, "output_tokens": 2}}),
+            retry_after: None,
+        });
+        let m = FakeModel::new(vec![failed, good]);
+        let (e, attempts, usage) = run(&m).await.0.unwrap_err();
+        assert_eq!(
+            e,
+            InferError::SchemaMismatch,
+            "the mismatched answer is never used"
+        );
+        assert_eq!(e.kind(), "schema_enforcement_failed");
+        assert_eq!(attempts, 1, "no automatic resend");
+        assert_eq!(usage.unwrap().output_tokens, 20, "billed tokens are kept");
     }
 
     #[tokio::test]

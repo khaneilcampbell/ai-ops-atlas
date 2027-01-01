@@ -5,12 +5,12 @@
 // ($0) when there is nothing to write about; facts come from fixed rules, Claude only words and ranks them.
 // Every call goes through the n8n credential "Anthropic (Benjaire)" (benjaire-flow workspace, $5 a month cap).
 
-const PRICES = { 'claude-haiku-5-5': { in: 0.1, out: 0.5 }, 'claude-sonnet-5-5': { in: 2, out: 10 } };
+const PRICES = { 'claude-haiku-5-5': { in: 0.1, out: 0.5 }, 'claude-sonnet-5-5': { in: 2, out: 10 }, 'claude-sonnet-5-6': { in: 2, out: 10 } };
 const STEPS = {
   connor: { agent: 'soc-detection-lead', project: 'khaneilcampbell/splunk-bruteforce-detection-lab', model: 'claude-haiku-5-5', effort: 'low', maxTokens: 2000, capUsd: 0.01, maxInputChars: 20000 },
   nadia: { agent: 'market-research', project: 'khaneilcampbell/ai-ops-atlas', model: 'claude-haiku-5-5', effort: 'low', maxTokens: 2000, capUsd: 0.01, maxInputChars: 16000 },
-  andre: { agent: 'benjaire-ops-monitor', project: 'khaneilcampbell/benjaire.com', model: 'claude-sonnet-5-5', effort: 'medium', maxTokens: 6000, capUsd: 0.15, maxInputChars: 30000 },
-  elijah: { agent: 'development-hub-lead', project: 'khaneilcampbell/khaneilcampbell', model: 'claude-sonnet-5-5', effort: 'medium', maxTokens: 6000, capUsd: 0.15, maxInputChars: 30000 },
+  andre: { agent: 'benjaire-ops-monitor', project: 'khaneilcampbell/benjaire.com', model: 'claude-sonnet-5-6', effort: 'medium', maxTokens: 6000, capUsd: 0.15, maxInputChars: 30000 },
+  elijah: { agent: 'development-hub-lead', project: 'khaneilcampbell/khaneilcampbell', model: 'claude-sonnet-5-6', effort: 'medium', maxTokens: 6000, capUsd: 0.15, maxInputChars: 30000 },
 };
 const TZ = 'America/New_York';
 const OWNER_RULES = 'Refer to the owner only as Khaneil. Plain words, short sentences, no jargon, no em dashes. Use only the facts given; never add a fact, number, name or system that is not in them. If the facts are thin, say so instead of filling the gap.';
@@ -45,6 +45,8 @@ function readClaude(step, res) {
   const b = res.body;
   if (b.stop_reason === 'refusal') return { ok: false, error: 'Claude declined the request' };
   if (b.stop_reason === 'max_tokens') return { ok: false, error: 'Claude ran out of room before finishing (max_tokens)' };
+  // Sonnet 5.6 can stop when its answer never matched the JSON schema; the answer is discarded.
+  if (b.stop_reason === 'schema_enforcement_failed') return { ok: false, error: 'Claude answer did not match the expected shape (schema_enforcement_failed)' };
   const text = (b.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
   let data;
   try { data = JSON.parse(text); } catch (e) { return { ok: false, error: 'Claude answer was not JSON' }; }

@@ -102,7 +102,7 @@ agents:
     name: Repository Intelligence Agent
     purpose: Reads one selected repository from GitHub (read-only) and asks Claude for a structured health report with verified facts kept separate from AI recommendations.
     framework: Claude API (Messages, structured output)
-    model: claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep
+    model: "claude-sonnet-5-6 by default; haiku-5-5 quick, opus-5-6 deep (Mac app moved from 5.5 on 2026-12-31). Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Inside the desktop app (Rust side), and on the Oracle Cloud worker for ENG-REPO-001 (the site reads GitHub and calls Claude; no Mac needed)
     status: idle
     trigger: Manual from a repository's panel; or the ENG-REPO-001 mission (Repository health report), started by Khaneil; schedules off by default
@@ -291,7 +291,7 @@ agents:
     name: Senior Engineering Reviewer
     purpose: Reviews the whole ecosystem at once (every catalog repository, its CI, dependencies and security settings, and the agents with their autonomy levels) and returns a scorecard, top risks, ranked recommendations and suggested tools. Recommends only.
     framework: Claude API (Messages, structured output)
-    model: claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep
+    model: "claude-sonnet-5-6 by default; haiku-5-5 quick, opus-5-6 deep (Mac app moved from 5.5 on 2026-12-31). Role model: Claude Opus 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Inside the desktop app (Rust side)
     status: idle
     trigger: Run review button in Intel → Engineering review; optional weekly schedule, off by default
@@ -1833,7 +1833,7 @@ agents:
     purpose: >-
       Studies Khaneil's investment profile after each sync, read only and never advice. Also the only trading seat, off until Khaneil switches trading on: Agentic account only, within $80 a week.
     framework: Claude Code on Khaneil's Mac
-    model: Claude, in Khaneil's Claude Code session
+    model: "Claude, in Khaneil's Claude Code session. Role model: Claude Opus 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: In the Atlas Mac app (profile study); trading only in Khaneil's Claude Code session on the Mac
     status: idle
     trigger: 'Profile study each time the Investment Operations Center opens after a sync; trading off while the Robinhood order tools are denied in ~/.claude/settings.json'
@@ -2226,7 +2226,7 @@ agents:
     purpose: >-
       Market and growth analyst for Benjaire: competitors, market size, audience and pricing. Works through the automations it owns: Tech Accessories Price Watch and Opportunity Scout. Its own on-demand research runtime is not built yet.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: Through the automations it owns (Tech Accessories Price Watch, Opportunity Scout); on-demand research is not built yet
@@ -2694,7 +2694,7 @@ agents:
     purpose: >-
       Gets tested Atlas changes to Khaneil safely: every change is tested, failed jobs are re-run, ready pull requests are merged only when Khaneil asks, and the signed Mac update and web page are confirmed published. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Opus 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: A pull request, a push to main, or Khaneil pressing a button in Atlas
@@ -2960,7 +2960,7 @@ agents:
     purpose: >-
       Knows whether Atlas itself is healthy: counts the data Atlas reads, and keeps one organized list of everything on the map. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Haiku 5.5 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: Its automations run every 3 hours and daily

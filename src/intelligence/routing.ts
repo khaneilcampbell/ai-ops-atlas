@@ -2,6 +2,7 @@ import type { Sensitivity } from "../registry/types";
 import type { ModelTier } from "../execution/policy";
 import type { ModelTierNumber } from "./types";
 import { PROVIDER_MODELS, type ModelPrice, type ProviderId } from "./providers";
+import { assignedSlot } from "./agentModels";
 
 // Model routing: which tier and model a piece of work should get, from fixed rules.
 //   Tier 0, no AI: validation, routing, status checks, database queries, decisions, approvals
@@ -64,6 +65,8 @@ export interface RouteRequest {
   provider?: ProviderId;
   /** Tier 2 work may use the provider's frontier model (high-value work only). */
   frontier?: boolean;
+  /** The agent asking. Its assigned Claude model (agentModels.ts) is the one tier 2 Claude work uses. */
+  agent?: string;
 }
 
 export interface ModelRoute {
@@ -81,10 +84,14 @@ export interface ModelRoute {
   held?: string;
 }
 
-export const priceFor = (tier: ModelTierNumber, taskType: TaskType, provider: ProviderId = "anthropic", frontier = false): ModelPrice | null => {
+export const priceFor = (tier: ModelTierNumber, taskType: TaskType, provider: ProviderId = "anthropic", frontier = false, agent?: string): ModelPrice | null => {
   if (tier === 0) return null;
   const m = PROVIDER_MODELS[provider];
-  return tier === 1 ? m.light : taskType === "code" ? m.code : frontier ? m.frontier : m.advanced;
+  if (tier === 1) return m.light;
+  // Khaneil, 2026-12-31: an agent's tier 2 Claude work uses the model chosen for its role.
+  const assigned = provider === "anthropic" && agent ? assignedSlot(agent) : null;
+  if (assigned) return m[assigned];
+  return taskType === "code" ? m.code : frontier ? m.frontier : m.advanced;
 };
 
 export const estimateUsd = (p: ModelPrice | null, input: number, output: number) => (p ? (input * p.inputPerM + output * p.outputPerM) / 1_000_000 : 0);
@@ -102,7 +109,7 @@ export function routeModel(req: RouteRequest): ModelRoute {
   }
   const sensitivity = req.sensitivity ?? "internal";
   const finish = (t: ModelTierNumber, held?: string): ModelRoute => {
-    const p = priceFor(t, req.taskType, req.provider, req.frontier);
+    const p = priceFor(t, req.taskType, req.provider, req.frontier, req.agent);
     const lim = TIER_LIMITS[t];
     const input = Math.min(req.estInputTokens ?? lim.maxInputTokens / 2, lim.maxInputTokens);
     const output = Math.min(req.estOutputTokens ?? lim.maxOutputTokens / 2, lim.maxOutputTokens);
@@ -120,7 +127,7 @@ export function routeModel(req: RouteRequest): ModelRoute {
   }
   if (tier > 0 && req.budgetRemainingUsd !== undefined) {
     const lim = TIER_LIMITS[tier];
-    const est = estimateUsd(priceFor(tier, req.taskType, req.provider, req.frontier), Math.min(req.estInputTokens ?? lim.maxInputTokens / 2, lim.maxInputTokens), Math.min(req.estOutputTokens ?? lim.maxOutputTokens / 2, lim.maxOutputTokens));
+    const est = estimateUsd(priceFor(tier, req.taskType, req.provider, req.frontier, req.agent), Math.min(req.estInputTokens ?? lim.maxInputTokens / 2, lim.maxInputTokens), Math.min(req.estOutputTokens ?? lim.maxOutputTokens / 2, lim.maxOutputTokens));
     if (est > req.budgetRemainingUsd) {
       if (tier === 2 && !FLOOR_TWO.has(req.taskType) && req.complexity !== "high") {
         reasons.push(`$${est.toFixed(4)} estimated is over the $${req.budgetRemainingUsd.toFixed(4)} left, so tier 1`);

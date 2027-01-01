@@ -403,7 +403,12 @@ pub fn schema() -> Value {
 pub fn supports_fallback(model: &str) -> bool {
     matches!(
         model,
-        "claude-opus-5-5" | "claude-opus-5" | "claude-sonnet-5-5" | "claude-fable-5-1"
+        "claude-opus-5-6"
+            | "claude-sonnet-5-6"
+            | "claude-opus-5-5"
+            | "claude-opus-5"
+            | "claude-sonnet-5-5"
+            | "claude-fable-5-1"
     )
 }
 

@@ -25,7 +25,7 @@ agents:
       Drafts page copy, design changes and pull requests that Khaneil reviews
       before merging.
     framework: Claude Code
-    model: Claude
+    model: "Claude. Role model: Claude Opus 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Claude Code sessions
     status: active
     trigger: On request, through pull requests
@@ -1183,7 +1183,7 @@ agents:
       one job. It has no model of its own; it works through the automations it owns, and never applies or
       messages anyone.
     framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
+    model: "None of its own; each automation it owns keeps its own model and cap. Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: Through its automations
     status: active
     trigger: Its automations run on demand from their n8n forms and the Atlas Task Center; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)

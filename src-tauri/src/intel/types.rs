@@ -199,6 +199,24 @@ impl Default for ReviewConfig {
     }
 }
 
+impl AgentConfig {
+    /// Moves a saved config from the old 5.5 defaults to the same-priced 5.6 models
+    /// (Khaneil, 2026-12-31). Only an untouched default is moved: a model Khaneil typed in
+    /// Settings stays. Any missing price is added from the defaults so the check passes.
+    pub fn upgraded(mut self) -> Self {
+        if self.models.standard == "claude-sonnet-5-5" {
+            self.models.standard = "claude-sonnet-5-6".into();
+        }
+        if self.models.deep == "claude-opus-5-5" {
+            self.models.deep = "claude-opus-5-6".into();
+        }
+        for (m, price) in AgentConfig::default().pricing {
+            self.pricing.entry(m).or_insert(price);
+        }
+        self
+    }
+}
+
 impl Default for AgentConfig {
     fn default() -> Self {
         // Anthropic list prices, checked 2026-10-06. Editable in Settings.
@@ -212,6 +230,9 @@ impl Default for AgentConfig {
             ("claude-haiku-5-5".to_string(), p(0.10, 0.50, 0.01)),
             ("claude-sonnet-5-5".to_string(), p(2.00, 10.00, 0.20)),
             ("claude-opus-5-5".to_string(), p(4.00, 20.00, 0.20)),
+            // The 5.6 models cost the same as 5.5 (rechecked 2026-12-31).
+            ("claude-sonnet-5-6".to_string(), p(2.00, 10.00, 0.20)),
+            ("claude-opus-5-6".to_string(), p(4.00, 20.00, 0.20)),
             ("claude-fable-5-1".to_string(), p(10.00, 50.00, 0.25)),
             // Fallback targets the server may route a declined request to.
             ("claude-opus-4-8".to_string(), p(5.00, 25.00, 0.50)),
@@ -221,8 +242,8 @@ impl Default for AgentConfig {
             depth: Depth::Standard,
             models: Models {
                 quick: "claude-haiku-5-5".into(),
-                standard: "claude-sonnet-5-5".into(),
-                deep: "claude-opus-5-5".into(),
+                standard: "claude-sonnet-5-6".into(),
+                deep: "claude-opus-5-6".into(),
             },
             pricing,
             max_run_usd: 0.40,
@@ -662,4 +683,55 @@ pub struct Run {
 pub struct RepoContext {
     pub project: Option<String>,
     pub agents: Vec<String>,
+}
+
+#[cfg(test)]
+mod model_upgrade_tests {
+    use super::*;
+
+    #[test]
+    fn saved_5_5_defaults_move_to_5_6_and_custom_models_stay() {
+        let mut old = AgentConfig::default();
+        old.models.standard = "claude-sonnet-5-5".into();
+        old.models.deep = "claude-opus-5-5".into();
+        old.pricing.remove("claude-sonnet-5-6");
+        old.pricing.remove("claude-opus-5-6");
+        let up = old.upgraded();
+        assert_eq!(up.models.standard, "claude-sonnet-5-6");
+        assert_eq!(up.models.deep, "claude-opus-5-6");
+        assert_eq!(up.models.quick, "claude-haiku-5-5");
+        assert!(up.pricing.contains_key("claude-sonnet-5-6"));
+        assert!(up.pricing.contains_key("claude-opus-5-6"));
+
+        let mut custom = AgentConfig::default();
+        custom.models.standard = "claude-haiku-5-5".into();
+        custom.pricing.insert(
+            "claude-haiku-5-5".into(),
+            Price {
+                input: 9.0,
+                output: 9.0,
+                cache_read: None,
+                cache_write: None,
+            },
+        );
+        let kept = custom.upgraded();
+        assert_eq!(
+            kept.models.standard, "claude-haiku-5-5",
+            "a model Khaneil chose stays"
+        );
+        assert_eq!(
+            kept.pricing["claude-haiku-5-5"].input, 9.0,
+            "a saved price is not overwritten"
+        );
+    }
+
+    #[test]
+    fn same_price_as_5_5() {
+        let c = AgentConfig::default();
+        assert_eq!(
+            c.pricing["claude-sonnet-5-6"],
+            c.pricing["claude-sonnet-5-5"]
+        );
+        assert_eq!(c.pricing["claude-opus-5-6"], c.pricing["claude-opus-5-5"]);
+    }
 }

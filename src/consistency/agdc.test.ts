@@ -7,6 +7,7 @@ import { ESSENTIAL_ROLES } from "../catalog/essentialRoles";
 import { isAiAgent } from "../catalog/roles";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS } from "../intelligence/capabilities";
 import { AGENT_INTELLIGENCE } from "../intelligence/providers";
+import { AGENT_MODELS } from "../intelligence/agentModels";
 import { FUNCTIONS } from "../organization/functions";
 import { STAFF } from "../organization/staff";
 import { PREFERRED as REVIEW_PREFERENCES } from "../accountability/routing";
@@ -32,6 +33,7 @@ const SIDE_TABLES: Record<string, string[]> = {
   "intelligence/capabilities.ts AGENT_GRANTS": Object.keys(AGENT_GRANTS),
   "intelligence/capabilities.ts MEMORY_GRANTS": Object.keys(MEMORY_GRANTS),
   "intelligence/providers.ts AGENT_INTELLIGENCE": Object.keys(AGENT_INTELLIGENCE),
+  "intelligence/agentModels.ts AGENT_MODELS": Object.keys(AGENT_MODELS),
   "missions/playIndex.data.ts PLAY_INDEX": [...Object.keys(PLAY_INDEX), ...Object.values(PLAY_INDEX).map((p) => p.agentId)],
   "missions/handoffIndex.data.ts HANDOFF_INDEX": [
     ...Object.keys(HANDOFF_INDEX).map((k) => k.split("/")[0]),
@@ -64,6 +66,10 @@ describe("AGDC-001: permissions are recorded for every AI agent", () => {
   it("every AI agent has Atlas grants or a memory-only grant on record (none is never implied)", () => {
     const missing = aiAgents.filter((a) => !AGENT_GRANTS[a.id] && !MEMORY_GRANTS[a.id]).map((a) => a.id);
     expect(missing).toEqual([]);
+  });
+
+  it("every AI agent has a Claude model chosen for its role, or none on purpose (Khaneil, 2026-12-31)", () => {
+    expect(aiAgents.filter((a) => !AGENT_MODELS[a.id]).map((a) => a.id)).toEqual([]);
   });
 
   it("every grant names a capability that exists", () => {
