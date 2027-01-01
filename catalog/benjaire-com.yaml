@@ -351,11 +351,11 @@ agents:
     purpose: >-
       n8n agent that researches, scores and recommends the next best product for Benjaire each month, running five research roles in order and emailing Khaneil the brief.
     framework: n8n Agent
-    model: "claude-sonnet-5-6 (moved from 5.5 on 2026-12-31, n8n agent version 526cf3e6). Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
+    model: "claude-sonnet-5-6 (moved from 5.5 on 2026-12-31; n8n agent version 301ec722 since 2027-01-01). Role model: Claude Sonnet 5.6 (chosen for its role, src/intelligence/agentModels.ts)."
     runtime: n8n Cloud
     status: active
     trigger: 'Schedule: 09:00 ET on the 1st of each month (task "Monthly next-product report")'
-    last_run: 2026-12-05T09:27:38Z
+    last_run: 2027-01-01T22:35:12Z
     links:
       - label: Benjaire Product Discovery mission (runbook)
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/product-discovery.md
@@ -453,7 +453,7 @@ agents:
             basis: Task "Monthly next-product report" runs at 09:00 ET on the 1st
           - name: Spend
             kind: cost
-            target: Under $3 a month and $1.50 a session
+            target: Under $2 a month and $1 a session
             basis: n8n agent budget guardrail
         objective: Recommend the next best Benjaire product each month, with evidence.
       execution:
@@ -467,10 +467,10 @@ agents:
         credential_owner: Khaneil (n8n credentials for Anthropic, Gmail and Notion)
         risk: low
         kill_switch: 'Switch the Monthly next-product report task off, or unpublish the Product Lab Lead agent, in n8n.'
-        caps: 'n8n agent budget of $3 a month and $1.50 a session, at most 5 web searches a run. Emails only Khaneil.'
+        caps: 'n8n agent budget of $2 a month and $1 a session (raised from $1 a month on 2027-01-01), at most 5 web searches a run, no helper agents. Emails only Khaneil.'
       cost:
-        budget: n8n agent budget of $3 a month and $1.50 a session (from its governance caps)
-        notes: One run a month on Sonnet 5.6 with reasoning high, up to 5 web searches and n8n memory. Not measured yet; Atlas makes no model calls for it.
+        budget: n8n agent budget of $2 a month and $1 a session (from its governance caps)
+        notes: One run a month on Sonnet 5.6 with reasoning high, up to 5 web searches and n8n memory. The 2027-01-01 rerun without helper agents used 279k prompt and 14k completion tokens, under $0.75 (estimate at list price before caching). Atlas makes no model calls for it.
       docs:
         technical: https://khancam15.app.n8n.cloud
         known_issues:
