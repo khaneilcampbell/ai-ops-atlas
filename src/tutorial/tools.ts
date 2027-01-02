@@ -1,12 +1,11 @@
-import { load, save } from "../lib/storage";
 import type { TutorialStep } from "./steps";
 
 // Quick tutorials for Atlas tools (Khaneil, 2027-01-02: "Add quick tutorial when using tools in Atlas
 // like the knowledge reviewer so I can understand how to leverage the technology feature better").
 // Layout A "How it works" tour: a small button beside each tool's title runs a short spotlight tour
-// over the real screen, on the same card as the Atlas walkthrough (src/tutorial/steps.ts). Each tour
-// opens by itself once, the first time the tool is opened on this device, and then only from the
-// button. A tour only shows things: it never approves, sends, starts or changes anything.
+// over the real screen, on the same card as the Atlas walkthrough (src/tutorial/steps.ts). A tour opens
+// only when Khaneil presses the button, never by itself (Khaneil, 2027-01-02: "only have it come up
+// when i select it"). It only shows things: it never approves, sends, starts or changes anything.
 // Steps never name a page (`view`): a tool's tour stays on the tool. A part that isn't on screen
 // (nothing waiting yet, a phone) shows its card centred, so every step still reads on its own.
 
@@ -270,24 +269,3 @@ export const TOOL_TOURS: Record<ToolId, ToolTour> = {
     ],
   },
 };
-
-const SEEN_KEY = "toolTutorials.seen";
-
-/** The tools whose tour has opened on this device. */
-export function seenTours(): ToolId[] {
-  const v = load<unknown>(SEEN_KEY, []);
-  return Array.isArray(v) ? v.filter((x): x is ToolId => typeof x === "string" && x in TOOL_TOURS) : [];
-}
-
-/** Whether a tool's tour should open by itself: only the first time, and never under test automation. */
-export function shouldAutoOpen(id: ToolId, seen: readonly ToolId[] = seenTours(), automated = isAutomated()): boolean {
-  return !automated && !seen.includes(id);
-}
-
-export function markSeen(id: ToolId): void {
-  const seen = seenTours();
-  if (!seen.includes(id)) save(SEEN_KEY, [...seen, id]);
-}
-
-// Playwright and other drivers set navigator.webdriver; screenshots and e2e runs see the page as it is.
-const isAutomated = () => typeof navigator !== "undefined" && navigator.webdriver === true;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { markSeen, seenTours, shouldAutoOpen, TOOL_TOURS, type ToolId } from "./tools";
+import { describe, expect, it } from "vitest";
+import { TOOL_TOURS, type ToolId } from "./tools";
 
 // Where each tool's tour is started, and the files whose screen its parts must be on.
 const SCREENS: Record<ToolId, string[]> = {
@@ -13,20 +13,9 @@ const SCREENS: Record<ToolId, string[]> = {
   tasks: ["src/views/tasks/TaskCenter.tsx"],
 };
 
-// Tests run without a browser: a plain in-memory local storage stands in for it.
-const data = new Map<string, string>();
-vi.stubGlobal("localStorage", {
-  getItem: (key: string) => data.get(key) ?? null,
-  setItem: (key: string, value: string) => void data.set(key, value),
-  removeItem: (key: string) => void data.delete(key),
-  clear: () => data.clear(),
-});
-
 const read = (f: string) => readFileSync(f, "utf8");
 
 describe("quick tool tutorials", () => {
-  beforeEach(() => localStorage.clear());
-
   it("has a short tour for every tool, in plain words that fit the card", () => {
     for (const t of Object.values(TOOL_TOURS)) {
       expect(t.steps.length, t.id).toBeGreaterThanOrEqual(3);
@@ -61,21 +50,10 @@ describe("quick tool tutorials", () => {
     }
   });
 
-  it("opens by itself once per tool, and never under test automation", () => {
-    expect(shouldAutoOpen("knowledge-review", [], false)).toBe(true);
-    expect(shouldAutoOpen("knowledge-review", [], true)).toBe(false);
-    markSeen("knowledge-review");
-    markSeen("knowledge-review");
-    expect(seenTours()).toEqual(["knowledge-review"]);
-    expect(shouldAutoOpen("knowledge-review", seenTours(), false)).toBe(false);
-    expect(shouldAutoOpen("tasks", seenTours(), false)).toBe(true);
-  });
-
-  it("ignores a broken or unknown seen list", () => {
-    localStorage.setItem("atlas:toolTutorials.seen", JSON.stringify(["nope", 3, "tasks"]));
-    expect(seenTours()).toEqual(["tasks"]);
-    localStorage.setItem("atlas:toolTutorials.seen", "{bad");
-    expect(seenTours()).toEqual([]);
+  it("opens only when the button is pressed, never by itself", () => {
+    const button = read("src/components/HowItWorks.tsx");
+    expect(button).not.toMatch(/useEffect/);
+    expect(button).toMatch(/useState\(false\)/);
   });
 
   it("promises nothing the tools don't do: no tour step approves, sends or spends for you", () => {
