@@ -219,3 +219,36 @@ for (const width of [1512, 390]) {
     await card.screenshot({ path: join(OUT, `not-set-up-${width}.png`) });
   });
 }
+
+// Thread 61: a failed crew step says why it failed and what to do next, with Fix with Claude beside
+// Retry. The error strings are the real ones from ATLAS-021 (atlas.runtime_jobs, 2026-12-31); the
+// mission around them is the engine's sample, marked blocked for this check.
+const FAILED_STEPS = [
+  "Stopped before the crew finished: refused: Atlas did not answer: failed Claude refused: benjaire-ops-monitor already ran 25 times today (limit 24). Then Gemini: Gemini didn't answer usably (timeout): UNAVAILABLE: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later..",
+  "The crew finished but 7 check(s) failed, so nothing is offered as a result.",
+];
+for (const width of [1512, 390]) {
+  test(`Failed mission steps ${width}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 2600 });
+    const data = await engineData();
+    type Shown = { id: string; state: string; tasks?: Record<string, unknown>[] };
+    const first = (data.o as { missions: Shown[] }).missions[0];
+    const fail = (m: Shown) => {
+      m.state = "BLOCKED";
+      m.tasks?.slice(0, FAILED_STEPS.length).forEach((t, i) => Object.assign(t, { state: "failed", attempts: 3, error: FAILED_STEPS[i], agentId: "benjaire-ops-monitor", agentName: "Andre Thompson" }));
+    };
+    fail(first);
+    fail((data.details[first.id] as { mission: Shown }).mission);
+    const card = await open(page, data);
+    const graph = card.locator(".org-graph").first();
+    await graph.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await expect(graph).toContainText("The limit is now 48 a day");
+    await expect(graph).toContainText("failed Atlas's quality checks");
+    await expect(graph.getByRole("link", { name: /Fix with Claude/ })).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await settle(page, 1);
+    await graph.screenshot({ path: join(OUT, `failed-steps-${width}.png`) });
+  });
+}

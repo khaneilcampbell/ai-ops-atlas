@@ -1,0 +1,1 @@
+- 2027-01-02 · A failed mission step now says in plain words why it failed and what to do next, marks Retry "Retry anyway" when a retry would likely fail the same way, and offers Fix with Claude when a code or setting change is the fix (#PR)
