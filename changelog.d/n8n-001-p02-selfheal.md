@@ -1,0 +1,1 @@
+- 2027-01-02 · Atlas can now sort repeated failures into their real causes, with a plain fix suggestion, a safe retry limit and a check that the fix held. The last 3 days' 49 cloud job failures come down to 10 causes. Nothing is retried or changed on its own. (#924)
