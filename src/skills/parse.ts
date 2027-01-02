@@ -133,13 +133,15 @@ const SUPPORT_RE = /^[a-z]+\.[a-z_]+(:[a-z_]+)?$/;
 function parseTool(id: string, s: Raw, entry: SkillEntry, problems: string[]): ToolSpec | undefined {
   const t = isObj(s.tool) ? s.tool : null;
   if (!t) {
-    problems.push(`${id}: a tool skill needs a tool block (entry, schema, supports, dependencies, data_class, sandbox)`);
+    problems.push(`${id}: a tool skill needs a tool block (entry, sha256, schema, supports, dependencies, data_class, sandbox)`);
     return undefined;
   }
   const before = problems.length;
   const base = `tools/${id}/`;
   const entryPath = typeof t.entry === "string" ? t.entry : "";
   if (entryPath !== `${base}tool.py`) problems.push(`${id}: tool.entry must be ${base}tool.py`);
+  const sha256 = typeof t.sha256 === "string" && /^[0-9a-f]{64}$/.test(t.sha256) ? t.sha256 : "";
+  if (!sha256) problems.push(`${id}: tool.sha256 must be the sha256 of ${base}tool.py`);
   const schema = typeof t.schema === "string" ? t.schema : "";
   if (schema !== `${base}schema.json`) problems.push(`${id}: tool.schema must be ${base}schema.json`);
   const supports = strs(t.supports);
@@ -158,7 +160,7 @@ function parseTool(id: string, s: Raw, entry: SkillEntry, problems: string[]): T
   if (entry.budget && (entry.budget.perRunUsd !== 0 || entry.budget.maxRunsDay > TOOL_LIMITS.maxRunsDay)) problems.push(`${id}: a tool skill costs $0 a run and runs at most ${TOOL_LIMITS.maxRunsDay} times a day`);
   if (!entry.tools.includes("tool.run_sandboxed")) problems.push(`${id}: a tool skill lists the tool.run_sandboxed capability`);
   if (problems.length > before || !dataClass || !timeoutMs || !memoryMb || !maxOutputKb) return undefined;
-  return { entry: entryPath, schema, supports, dependencies, dataClass, sandbox: { timeoutMs, memoryMb, maxOutputKb } };
+  return { entry: entryPath, sha256, schema, supports, dependencies, dataClass, sandbox: { timeoutMs, memoryMb, maxOutputKb } };
 }
 
 /** Reads a SKILL.md: YAML frontmatter between --- lines, then the Markdown body. */
