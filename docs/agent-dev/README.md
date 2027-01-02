@@ -29,7 +29,7 @@ Gap (`src/skills/gaps.ts`) → tool proposal (improvement proposal) → code (en
 | Step | What | Needs |
 | --- | --- | --- |
 | 1 | Gap detector + tool kind (this) | Approved Jan 2 (card) |
-| 2 | Sandbox harness and static checker, CI only | Khaneil's OK |
+| 2 | Sandbox harness and static checker, CI only (`ops/tool-sandbox/`) | Approved Jan 2 ("go apply") |
 | 3 | `tool_build` template on the engineering bridge, then the pilot tool `price-evidence` for Leila | OK, after #911 |
 | 4 | `tool-sandbox` service on Oracle, `tool.run_sandboxed` grant, switch `ATLAS_TOOL_SANDBOX` | OK: permission change, new execution, rebuild |
 | 5 | Yusuf's read-only `capability_gaps` tool and the outcome comparison | With step 1's OK |
