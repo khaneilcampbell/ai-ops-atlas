@@ -31,8 +31,20 @@ start uses Khaneil's Claude subscription, like an interactive session.
   surely failed frees the item and the day's slot; an unclear one keeps both and shows `unknown`.
   `cancel` closes a request so the item can start again.
 - Usage: one D1 insert and update per start, one read when the Fix with Claude box opens. No polling.
-- Still to do: the Fix with Claude box button (design pick pending), and for the Mac app the Rust allowlist
-  entry in `src-tauri/src/live.rs` plus Touch ID (high risk, macOS build by hand).
+
+## Phase 1c: "Approve and start" in the Fix with Claude box (design C, Khaneil's pick 2027-01-02)
+
+- `src/engineering/startClient.ts` reads and starts; `src/components/FixWithClaude.tsx` shows it. Only for
+  `ALLOWED_REPOS`, on the hosted page or the Mac app, and only when the site says the task is set up;
+  everywhere else the box keeps "Open in Claude Code" as its main button.
+- The box spells out what Khaneil approves (repository, this request only, one start now, starts left today).
+  After a start it shows the session link and a 4-step line (Approved, Session started, Draft PR, Ready for
+  review) that lights only from proof: the stored approval, the session id, then the pull request on GitHub
+  carrying the item's marker. The app link is hidden after a start so it can't open a second session.
+- Mac app: `live.rs` allows the read `engineering/requests?marker=` and the action `engineering/requests`
+  (Touch ID first). High risk: needs the manual macOS CI build.
+- Usage: one GET when a box opens (or once per load for an item already handed off), one POST per press.
+  Screenshots: `docs/screenshots/fix-with-claude-start/`; check: `visual/fix-with-claude-start.web.ts`.
 
 ## Setup (Khaneil, done 2027-01-02)
 
