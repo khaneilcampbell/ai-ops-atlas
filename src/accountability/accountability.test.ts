@@ -111,6 +111,15 @@ describe("verification", () => {
     const v = verify(deliverable({ evidence: [] }), assignment);
     expect(v.failures.map((f) => f.id)).toEqual(expect.arrayContaining(["evidence-listed", "sources"]));
   });
+  it("records-only work may cite Atlas's runs or records instead of https sources; other work may not", () => {
+    const records = [{ kind: "run", ref: "oracle:atlas-cloud-runtime-01:job-1" }];
+    const src = (v: ReturnType<typeof verify>) => v.checks.find((c) => c.id === "sources")?.status;
+    expect(src(verify(deliverable({ evidence: records }), { ...assignment, recordsOnly: true }))).toBe("pass");
+    expect(src(verify(deliverable({ evidence: records }), assignment))).toBe("fail");
+    expect(src(verify(deliverable({ evidence: [] }), { ...assignment, recordsOnly: true }))).toBe("fail");
+    // A link it does cite must still be https.
+    expect(src(verify(deliverable({ evidence: [...records, { kind: "url", ref: "http://example.com" }] }), { ...assignment, recordsOnly: true }))).toBe("fail");
+  });
   it("an AI fact check alone is never proof, and an unsupported claim fails", () => {
     const v = verify(deliverable({ verification: { factCheck: { checked: 5, supported: 2, unclear: 1, unsupported: ["x", "y"] } } }), assignment);
     expect(v.failures.find((f) => f.id === "fact-check")?.method).toBe("ai_assisted");

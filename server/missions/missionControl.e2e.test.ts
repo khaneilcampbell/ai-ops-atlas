@@ -296,6 +296,10 @@ describe("Atlas's free rules check on live deliverables (Khaneil's pick, 2026-12
     const receipt = await missionReceiptOf(db, m.id);
     expect(receipt.outcome).toBe("unverified");
     expect(receipt.reasons.join(" ")).toMatch(/failed Atlas's rules check/);
+    // Research reads outside sources: an n8n run is no substitute for an https source (records-only rule, 2027-01-02).
+    const [f] = await db.query<{ findings: unknown }>("SELECT findings FROM atlas.deliverable_reviews WHERE mission_id = $1 LIMIT 1", [m.id]);
+    expect(JSON.stringify(f.findings)).toMatch(/https source/);
+    expect(JSON.stringify(f.findings)).not.toMatch(/Reads only Atlas's records/);
   });
 });
 

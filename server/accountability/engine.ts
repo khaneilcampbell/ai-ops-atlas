@@ -70,13 +70,20 @@ interface DeliverableRow {
   acceptance: string[] | null;
   work: string | null;
   work_class: string | null;
+  /** The mission reads only Atlas's own records (see recordsOnly in loadDeliverable). */
+  records_only?: boolean | null;
 }
 
 async function loadDeliverable(db: Db, id: string): Promise<DeliverableRow> {
   const [d] = await db.query<DeliverableRow>(
     `SELECT d.id, d.mission_id, d.task_id, d.deliverable_key, d.version, d.title, d.format, d.summary, d.evidence, d.verification,
             d.dry_run, d.created_by, d.kind, d.content_sha256, m.correlation_id, m.goal_id,
-            t.deliverables AS promised, t.acceptance, t.work, t.work_class
+            t.deliverables AS promised, t.acceptance, t.work, t.work_class,
+            -- Records-only work (Khaneil, 2027-01-02): an operations step, or the executive report of a
+            -- mission whose every working step (not its own plan or report) is an operations step.
+            (t.work LIKE 'operations.%' OR (t.work = 'mission.report' AND EXISTS (
+               SELECT 1 FROM atlas.mission_tasks s WHERE s.mission_id = d.mission_id AND s.work LIKE 'operations.%') AND NOT EXISTS (
+               SELECT 1 FROM atlas.mission_tasks s WHERE s.mission_id = d.mission_id AND s.work NOT LIKE 'mission.%' AND s.work NOT LIKE 'operations.%'))) AS records_only
        FROM atlas.mission_deliverables d
        JOIN atlas.missions m ON m.id = d.mission_id
        LEFT JOIN atlas.mission_tasks t ON t.id = d.task_id
@@ -113,7 +120,7 @@ export function checksOf(d: DeliverableRow, identicalTo: string[] = []) {
       verification: d.verification,
       contentSha256: d.content_sha256,
     },
-    { promised: d.promised ?? [], acceptance: d.acceptance ?? [], goalId: d.goal_id, workClass, identicalTo },
+    { promised: d.promised ?? [], acceptance: d.acceptance ?? [], goalId: d.goal_id, workClass, identicalTo, recordsOnly: d.records_only === true },
   );
 }
 
@@ -121,7 +128,7 @@ export function checksOf(d: DeliverableRow, identicalTo: string[] = []) {
 const REMEDY: Record<string, string> = {
   "content-present": "Store the full deliverable, not a pointer or a one-liner.",
   "evidence-listed": "List the runs, records and sources the work rests on.",
-  sources: "Cite at least one https source for every external figure.",
+  sources: "Cite at least one https source for every external figure (work that reads only Atlas's records cites the runs or records it read).",
   calculations: "Let Atlas compute the figures from stated inputs (price, fee rates, costs, volumes) so they can be rechecked.",
   "labelled-figures": "Label every figure [S1], [assumption], [estimate] or [verified].",
   "confidence-stated": "State confidence and limits.",
