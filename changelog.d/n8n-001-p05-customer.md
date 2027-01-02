@@ -1,0 +1,1 @@
+- 2027-01-02 · Customer messages Atlas already receives can now be grouped into one task per topic (refunds, something broken, integrations, prices, requests) with the customer's words as evidence, an owner, a priority and the Benjaire objective it helps; names and emails are never kept and nothing is sent to customers (#930)
