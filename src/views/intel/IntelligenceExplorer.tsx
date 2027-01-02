@@ -41,6 +41,7 @@ import { LaneCanvas } from "./LaneCanvas";
 import { Stage } from "./Stage";
 import { useExplorerGraph } from "./useExplorerGraph";
 import "../../styles/intelligence-explorer.css";
+import { HowItWorks } from "../../components/HowItWorks";
 
 /** The six Explorer views (brief §5), all over the same graph. */
 type Mode = "architecture" | ViewId | "health";
@@ -103,7 +104,7 @@ export function IntelligenceExplorerView() {
       <div className="page-head">
         <div className="grow">
           <div className="eyebrow">Intel · Explorer</div>
-          <h1>Intelligence Explorer</h1>
+          <div className="tool-title"><h1>Intelligence Explorer</h1><HowItWorks tool="explorer" /></div>
           <p className="lede">Every part of Atlas and how it connects: agents, automations, memory, data and goals. Read from the catalog and live records; anything without evidence says so.</p>
         </div>
       </div>

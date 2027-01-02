@@ -9,6 +9,7 @@ import { fetchMissions } from "../../missions/client";
 import { fetchStoredStrategy } from "../../strategy/client";
 import { dayKey } from "../../lib/timezone";
 import { readFeedFile } from "./feedFile";
+import { HowItWorks } from "../../components/HowItWorks";
 import { readBookFile } from "./bookFile";
 import { isTauri } from "../../lib/env";
 import { type Book } from "../../learning/book";
@@ -112,7 +113,12 @@ export function KnowledgeReview() {
 }
 
 function Intro() {
-  return <p className="lib-sub">Passages screened from what you add. Each one goes to every agent in its area at once, marked unreviewed. Approving marks it trusted, ticking agents keeps it to them, and rejecting takes it back.</p>;
+  return (
+    <>
+      <div className="kr-head"><h3 className="kr-title">Knowledge review</h3><HowItWorks tool="knowledge-review" /></div>
+      <p className="lib-sub">Passages screened from what you add. Each one goes to every agent in its area at once, marked unreviewed. Approving marks it trusted, ticking agents keeps it to them, and rejecting takes it back.</p>
+    </>
+  );
 }
 
 // ── Add knowledge (read and screened on this device) ─────────────────────────
@@ -257,6 +263,7 @@ function AddFiles({ pills, onClose, onSent }: { pills: React.ReactNode; onClose:
     <section className="kr-import" aria-label="Add knowledge">
       <div className="kr-import-head">
         <b>Add knowledge</b>
+        <HowItWorks tool="add-knowledge" compact />
         <button type="button" className="lib-link" onClick={onClose}>Close</button>
       </div>
       {pills}
@@ -379,6 +386,7 @@ function AddBook({ pills, onClose, onSent }: { pills: React.ReactNode; onClose: 
     <section className="kr-import" aria-label="Add knowledge">
       <div className="kr-import-head">
         <b>Add knowledge</b>
+        <HowItWorks tool="add-knowledge" compact />
         <button type="button" className="lib-link" onClick={onClose}>Close</button>
       </div>
       {pills}

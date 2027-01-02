@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type CSSProperties } from "react";
 import { Icon } from "../../components/Icon";
 import { useAtlas } from "../../state";
-import { clampStep, TUTORIAL_STEPS } from "../../tutorial/steps";
+import { TUTORIAL_STEPS, type TutorialStep } from "../../tutorial/steps";
 import "../../styles/tutorial.css";
 
 // The Atlas tutorial (2026-12-21): a walkthrough over the real screens. It opens each step's page,
 // lights up the part the step is about and explains it. It reads the page only; it never writes.
+// The same card runs each tool's short "How it works" tour (Khaneil, 2027-01-02, layout A): pass the
+// tool's steps, its name for the tag and the last button's words.
 
 interface Rect { top: number; left: number; width: number; height: number }
 
@@ -23,13 +25,24 @@ function findTarget(selectors: readonly string[] | undefined): { el: Element; re
   return null;
 }
 
-export function Tutorial({ onClose, onFinish }: { onClose: () => void; onFinish?: () => void }) {
+interface TutorialProps {
+  onClose: () => void;
+  onFinish?: () => void;
+  /** The steps to walk through; the whole-app walkthrough when left out. */
+  steps?: readonly TutorialStep[];
+  /** The card's tag, such as "Knowledge review". */
+  label?: string;
+  /** The last step's button. */
+  finishLabel?: string;
+}
+
+export function Tutorial({ onClose, onFinish, steps = TUTORIAL_STEPS, label = "Tutorial", finishLabel = "Create my first mission" }: TutorialProps) {
   const { view, setView } = useAtlas();
   const [at, setAt] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
-  const step = TUTORIAL_STEPS[at];
-  const last = TUTORIAL_STEPS.length - 1;
-  const go = useCallback((n: number) => setAt(clampStep(n)), []);
+  const step = steps[at];
+  const last = steps.length - 1;
+  const go = useCallback((n: number) => setAt(Math.max(0, Math.min(last, n))), [last]);
 
   // Open the step's page first; the next effect finds its part once the page has drawn.
   useEffect(() => {
@@ -83,8 +96,9 @@ export function Tutorial({ onClose, onFinish }: { onClose: () => void; onFinish?
       else if (e.key === "ArrowRight") go(at + 1);
       else if (e.key === "ArrowLeft") go(at - 1);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture: a tool's tour renders in a portal that stops its keys reaching the tool underneath.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [at, go, onClose]);
 
   const finish = () => {
@@ -101,13 +115,13 @@ export function Tutorial({ onClose, onFinish }: { onClose: () => void; onFinish?
       )}
       <div className={`tutorial-card${rect ? "" : " centred"}`} style={rect ? cardPlace(rect) : undefined}>
         <div className="tutorial-head">
-          <span className="tutorial-tag">Tutorial · {at + 1} of {TUTORIAL_STEPS.length}</span>
+          <span className="tutorial-tag">{label} · {at + 1} of {steps.length}</span>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close the tutorial"><Icon name="close" size={14} /></button>
         </div>
         <h2 id="tutorial-title">{step.title}</h2>
         <p>{step.body}</p>
         <div className="tutorial-dots" aria-hidden>
-          {TUTORIAL_STEPS.map((s, i) => <span key={s.id} className={i === at ? "on" : i < at ? "done" : undefined} />)}
+          {steps.map((s, i) => <span key={s.id} className={i === at ? "on" : i < at ? "done" : undefined} />)}
         </div>
         <div className="tutorial-nav">
           {at === 0 ? (
@@ -118,7 +132,7 @@ export function Tutorial({ onClose, onFinish }: { onClose: () => void; onFinish?
           {at < last ? (
             <button type="button" className="tutorial-next" onClick={() => go(at + 1)} autoFocus>{at === 0 ? "Start" : "Next"}</button>
           ) : (
-            <button type="button" className="tutorial-next" onClick={finish} autoFocus>Create my first mission</button>
+            <button type="button" className="tutorial-next" onClick={finish} autoFocus>{finishLabel}</button>
           )}
         </div>
       </div>

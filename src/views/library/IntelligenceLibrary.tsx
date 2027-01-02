@@ -16,6 +16,7 @@ import { ReportCoverage } from "./ReportCoverage";
 import { KnowledgeReview } from "./KnowledgeReview";
 import { useVaultSync, vaultLine } from "../../lib/obsidianSync";
 import { ApprovalPill, BundleRow, FormatIcon, OutputDetailPane, OutputRow, type LibraryList, type Sort, type StatusFilter } from "./LibraryParts";
+import { HowItWorks } from "../../components/HowItWorks";
 
 // The full-screen Intelligence Library, opened from the Output Library drawer's "Full library"
 // button (no new tab or navigation entry). Three panels: navigation (scopes, categories, smart
@@ -119,7 +120,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask, a
         </button>
         <div className="ilib-titles">
           <div className="lib-eyebrow">Atlas Library</div>
-          <h2 id="ilib-title">Intelligence Library</h2>
+          <div className="tool-title"><h2 id="ilib-title">Intelligence Library</h2>{!knowledge && <HowItWorks tool="library" compact={phone} />}</div>
           {vault.available && <div className="ilib-vault-line" role="status">{vault.error ?? vaultLine(vault.status)}</div>}
         </div>
         <div className="lib-search ilib-search">

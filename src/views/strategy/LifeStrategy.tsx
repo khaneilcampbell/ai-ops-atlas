@@ -19,6 +19,7 @@ import { loadSettings, saveSettings, type StrategySettings } from "../../strateg
 import type { EditContext } from "./GoalEditor";
 import { DecisionsTab } from "./DecisionsTab";
 import { AgentOperationsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, ReportsTab, SettingsTab, TimelineTab } from "./StrategyTabs";
+import { HowItWorks } from "../../components/HowItWorks";
 
 // The Life Strategy Center: an executive overview (standard layout from src/strategy/overview.ts:
 // three answers, numbered steps, then details) of Khaneil's life objectives, KPIs,
@@ -301,7 +302,7 @@ export function LifeStrategyView() {
       <div className="page-head">
         <div className="grow">
           <div className="eyebrow">{greeting(input.now)}, Khaneil · {formatDay(input.now, { weekday: "long", month: "long", day: "numeric" })}</div>
-          <h1>Atlas Compass</h1>
+          <div className="tool-title"><h1>Atlas Compass</h1><HowItWorks tool="compass" /></div>
           <p className="lede">Intelligent direction. Deliberate action. Meaningful progress.</p>
         </div>
         <div className="ls-head-actions">
