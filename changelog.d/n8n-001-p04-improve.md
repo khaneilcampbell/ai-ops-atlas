@@ -1,0 +1,1 @@
+- 2027-01-02 · A failed agent answer can now become a saved test case (with private details removed), and a change to an agent's skill is only put to you once it fixes that case, breaks nothing that passed before and was checked by someone other than its author; model checks come last and only within an approved budget (#PR)
