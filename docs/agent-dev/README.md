@@ -25,12 +25,15 @@ Gap (`src/skills/gaps.ts`) → tool proposal (improvement proposal) → code (en
   outages (never a capability gap), a step failing its own checks at least twice in 7 days (a tool gap),
   and an approved tool that already fits (reuse, or assign it, before building another).
 
+## Pilot tool measurements (sandbox, CI container, Jan 2)
+price-evidence 1.0.0 (sha256 `da2fac4c…`): 30 regression runs, p50 23 ms, max 33 ms, child peak memory about 13 MB.
+
 ## Steps and approvals
 | Step | What | Needs |
 | --- | --- | --- |
 | 1 | Gap detector + tool kind (this) | Approved Jan 2 (card) |
 | 2 | Sandbox harness and static checker, CI only (`ops/tool-sandbox/`) | Approved Jan 2 ("go apply") |
-| 3 | `tool_build` template on the engineering bridge, then the pilot tool `price-evidence` for Leila | OK, after #911 |
+| 3 | Pilot tool `price-evidence` for Leila (`tools/price-evidence/`, built by Claude Code, tested in the sandbox, not registered). The `tool_build` bridge template for later tools waits on #911 | Approved Jan 2 ("go apply") |
 | 4 | `tool-sandbox` service on Oracle, `tool.run_sandboxed` grant, switch `ATLAS_TOOL_SANDBOX` | OK: permission change, new execution, rebuild |
 | 5 | Yusuf's read-only `capability_gaps` tool and the outcome comparison | With step 1's OK |
 | Live | 2 to 3 Leila missions (about 2 cents each) | Each mission, as today |
