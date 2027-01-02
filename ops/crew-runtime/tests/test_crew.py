@@ -349,6 +349,10 @@ class OpsCrew(unittest.TestCase):
         self.assertEqual(r["status"], "completed", r["summary"])
         self.assertTrue(r["summary"].startswith("SHADOW RUN"))
         self.assertEqual([c["task"] for c in t.calls], ["ops_review"] * 3 + ["security_review", "action_plan"])
+        # What Atlas's rules check reads (src/accountability/verification.ts LABELLED, CONFIDENCE, RECOMMENDATION).
+        self.assertRegex(r["summary"], r"(?i)\[(S\d+|assumption|estimate|verified)")
+        self.assertRegex(r["summary"], r"(?i)\bconfidence: (low|medium|high)\b")
+        self.assertRegex(r["summary"], r"(?i)\brecommend(ation)?\b")
         # Andre's calls are numbered 1, 2, 3 and carry only the names of the tools he picked so far.
         self.assertEqual([(c["call"], c["steps"]) for c in t.calls[:3]], [(1, []), (2, ["mission_board"]), (3, ["mission_board", "database_health"])])
         self.assertEqual([c["prior"] for c in t.calls[3:]], [["ops_review"], ["ops_review", "security_review"]])
