@@ -10,7 +10,8 @@ import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, noteDeferral, routedAdapter, ru
 import { MAX_DEFERRALS, retryTask } from "../missions/engine";
 import { runtimeDetail } from "./detail";
 import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
-import { CLOUD_001, ENG_REPO_001, EXEC_001, EXEC_001_TARGETS } from "../../src/missions/templates";
+import { CLOUD_001, CLOUD_CHECK_2, CLOUD_CHECK_AGENTS, ENG_REPO_001, EXEC_001, EXEC_001_TARGETS } from "../../src/missions/templates";
+import { runtimeCheck } from "../../ops/oracle-runtime/worker/jobs/runtime-check.mjs";
 import { DatabaseSync } from "node:sqlite";
 import type { D1, D1Statement } from "../live";
 import { executionProviderOf } from "../../src/missions/adapters";
@@ -336,6 +337,37 @@ describe("missions: budget approval before a paid step (RND-01)", () => {
     const w = await events(m.id, "budget.warning");
     expect(w).toHaveLength(1);
     expect(w[0].detail).toMatch(/^90% of the \$\d+\.\d\d budget is used or held/);
+  });
+});
+
+describe("Oracle check for every agent (CLOUD-CHECK)", () => {
+  it("runs each agent's check on the worker, including agents with no grants, with no model and no cost", async () => {
+    stopReason = null;
+    const contexts: Record<string, unknown>[] = [];
+    const jobs = {
+      "operations.runtime_check": async (a: { job: { job_id: string }; api: (p: string, b: Record<string, unknown>) => Promise<Record<string, unknown>>; meta: Record<string, unknown> }) => {
+        const r = await runtimeCheck({ ...a, api: async (p: string, b: Record<string, unknown>) => { const c = await a.api(p, b); contexts.push(c); return c; } }, {});
+        // The test machine's own memory and disk aren't the worker's: judge the site's half here.
+        return r.error && !/Atlas/.test(r.error) ? { summary: "checked", findings: r.findings, markdown: "# check" } : r;
+      },
+    };
+    const call = (path: string, body: Record<string, unknown>) => inProcess(`https://atlas.example/api/hooks/runtime/${path}`, { method: "POST", headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json" }, body: JSON.stringify({ worker_id: cfg.workerId, ...body }) }).then((r) => r.json());
+    const w = createWorker({ ...cfg, concurrency: 1 }, { api: call, jobs, works: Object.keys(jobs) });
+    await w.beat();
+    const m = await startCloudMission(await deps(true), CLOUD_CHECK_2, "Oracle check: Benjaire and career team");
+    const agents = CLOUD_CHECK_AGENTS[CLOUD_CHECK_2]!;
+    for (let i = 0; i < agents.length + 2; i++) {
+      await w.poll();
+      for (let j = 0; j < 50 && w.active; j++) await new Promise((r) => setTimeout(r, 20));
+      await advance(await deps(true), m.id);
+    }
+    const rows = await db.query<{ agent_id: string; state: string }>("SELECT agent_id, state FROM atlas.runtime_jobs ORDER BY agent_id");
+    expect(rows).toEqual([...agents].sort().map((agent_id) => ({ agent_id, state: "reported" })));
+    expect(contexts.map((c) => c.agent_id).sort()).toEqual([...agents].sort());
+    expect(contexts.every((c) => c.database === "reachable")).toBe(true);
+    const v = await missionView(db, m.id);
+    expect(v.tasks.filter((t) => t.key.startsWith("check-")).every((t) => t.state === "completed")).toBe(true);
+    expect(v.spentUsd ?? 0).toBe(0);
   });
 });
 

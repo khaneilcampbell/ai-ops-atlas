@@ -13,6 +13,7 @@ import { publicExtract } from "./jobs/public-extract.mjs";
 import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { repoHealth } from "./jobs/repo-health.mjs";
 import { executiveAssessment } from "./jobs/executive-assessment.mjs";
+import { runtimeCheck } from "./jobs/runtime-check.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
@@ -59,6 +60,8 @@ export const JOBS = {
   "engineering.repo_health": repoHealth,
   // ATLAS-EXEC-002: Yusuf's executive assessment. The site reads Atlas's records and makes the one Gemini free-tier call.
   "operations.executive_assessment": executiveAssessment,
+  // Oracle infrastructure check for any agent (Khaneil, 2027-01-02). No model, no tools.
+  "operations.runtime_check": (args) => runtimeCheck(args),
 };
 
 /** Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on). */
