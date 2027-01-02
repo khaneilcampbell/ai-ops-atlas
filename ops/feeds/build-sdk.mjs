@@ -8,7 +8,8 @@ const name = process.argv[2];
 const caps = JSON.parse(readFileSync(new URL("./budget-caps.json", import.meta.url), "utf8"));
 const src = readFileSync(new URL(`./${name}.workflow.js`, import.meta.url), "utf8")
   .replace("__CAPS__", JSON.stringify({ caps: caps.caps, owners: caps.owners, names: caps.names }))
-  .replace("__TOTAL__", String(caps.total));
+  .replace("__TOTAL__", String(caps.total))
+  .replace("__PRODUCT_TEST__", () => JSON.stringify(readFileSync(new URL("./product-test.bundle.js", import.meta.url), "utf8")));
 const dir = mkdtempSync(join(tmpdir(), "feed-"));
 writeFileSync(join(dir, "sdk.mjs"), `
 const EXPR = Symbol("expr");

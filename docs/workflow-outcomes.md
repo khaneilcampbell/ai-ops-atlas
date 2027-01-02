@@ -14,7 +14,12 @@ Nothing here activates a workflow, calls a paid API, schedules model work or con
 
 ## P01 flow
 
-1. Leila plans one cheap demand test (validation workflow, by hand) and Khaneil runs it and records go or no-go.
+1. Leila plans one cheap demand test (validation workflow, by hand) and Khaneil runs it and records go or no-go
+   in the private form of **Leila · Build a product test** (`ops/feeds/product-test.workflow.js`, n8n login, by hand,
+   not in n8n yet). Its one Code node reads Leila's latest plan from the Output Library (success metric and
+   threshold) and runs `buildProductTest`, bundled from the app's TypeScript by `ops/feeds/product-test.bundle.mjs`;
+   a test fails if the bundle drifts. It saves the packet to the Output Library only: no model call, no shop
+   proposal, no email.
 2. `buildProductTest` checks the go (a person's, threshold met), the sources (at least one linked outside fact),
    blocked marks, margin (50% floor after fees), the startup ceiling, a 7 to 30 day time box, a $0 to $25 test
    budget, success in verified orders only, and the objective code.
