@@ -30,3 +30,21 @@ with a method that makes her account for every claim, and lets code check the pa
   same runner, rubric, schedule and grading.
 - No gateway schema for the audit answer yet; that comes with the baseline run.
 - Nothing here changes a permission, grant or autonomy level.
+
+## Round 2: Andre's price claims (`priceClaims.ts`)
+
+Khaneil, 2026-12-24 (EVAL-003 Round 2, section 3). The EVAL-002 runner already works out each Gumroad
+search's minimum, median and maximum price in code (`record.market`). On pilot day 3 Andre still wrote
+"pricing ranges up to $51" for digital art prints: $51 was the median, the maximum was $162.
+
+- `checkPriceClaims(record)` reads every evidence point Andre gave, finds the search block its citation
+  names (`request.context`), and compares each price word to the computed number: `match`, `mismatch`
+  ("Says max $51; computed max is $162 ($51 is the median)"), `wrong_source` (the text names one search
+  but cites another's block) or `unlabeled` (a price with no min, median or max word: reported, not
+  failed). Exact to the cent; a hedged figure ("around $27") may be off by 5%.
+- Replay: `node --disable-warning=ExperimentalWarning ops/eval/eval003/price-claims.mjs <record.json>`.
+  On the saved runs (Dec 20, pilot days 1-3) it finds exactly one mismatch, the day 3 one, and one
+  unlabeled figure on Dec 20.
+- It grades nothing. The EVAL-002 rubric, grades and running pilot are unchanged (a test checks that
+  `grade.ts` and `practicalRubric.ts` don't use it). It is the deterministic evidence step a reviewer,
+  or a later bounded correction, reads. The agent never sees it.
