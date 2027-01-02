@@ -1,0 +1,64 @@
+2027-01-01T18:51:34.9851077Z ##[group]Run cargo audit --file src-tauri/Cargo.lock
+2027-01-01T18:51:34.9851400Z [36;1mcargo audit --file src-tauri/Cargo.lock[0m
+2027-01-01T18:51:34.9890370Z shell: /usr/bin/bash -e {0}
+2027-01-01T18:51:34.9890594Z ##[endgroup]
+2027-01-01T18:51:36.6790134Z     Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+2027-01-01T18:51:38.6265684Z       Loaded 1728 security advisories (from /home/runner/.cargo/advisory-db)
+2027-01-01T18:51:38.6266123Z     Updating crates.io index
+2027-01-01T18:51:38.6439719Z     Scanning src-tauri/Cargo.lock for vulnerabilities (501 crate dependencies)
+2027-01-01T18:51:39.2686706Z Crate:     zbus
+2027-01-01T18:51:39.2687163Z Version:   5.19.2
+2027-01-01T18:51:39.2687985Z Title:     A deadlock can stop a D-Bus service from answering calls
+2027-01-01T18:51:39.2688702Z Date:      2026-12-31
+2027-01-01T18:51:39.2689090Z ID:        RUSTSEC-2026-0752
+2027-01-01T18:51:39.2689697Z URL:       https://rustsec.org/advisories/RUSTSEC-2026-0752
+2027-01-01T18:51:39.2690152Z Severity:  5.5 (medium)
+2027-01-01T18:51:39.2690595Z Solution:  Upgrade to ^5.19.3 OR >=6.12.0 (patched)
+2027-01-01T18:51:39.2690885Z 
+2027-01-01T18:51:39.2691076Z Crate:     chrono
+2027-01-01T18:51:39.2691360Z Version:   0.4.46
+2027-01-01T18:51:39.2692274Z Warning:   unmaintained
+2027-01-01T18:51:39.2692700Z Title:     chrono is unmaintained
+2027-01-01T18:51:39.2693067Z Date:      2026-09-14
+2027-01-01T18:51:39.2693404Z ID:        RUSTSEC-2026-0543
+2027-01-01T18:51:39.2693930Z URL:       https://rustsec.org/advisories/RUSTSEC-2026-0543
+2027-01-01T18:51:39.2694494Z Solution:  No fixed upgrade is available!
+2027-01-01T18:51:39.2694761Z 
+2027-01-01T18:51:39.2694922Z Crate:     zbus_names
+2027-01-01T18:51:39.2695229Z Version:   4.3.5
+2027-01-01T18:51:39.2695581Z Warning:   unmaintained
+2027-01-01T18:51:39.2695982Z Title:     `zbus_names` is unmaintained
+2027-01-01T18:51:39.2696326Z Date:      2026-10-16
+2027-01-01T18:51:39.2696763Z ID:        RUSTSEC-2026-0371
+2027-01-01T18:51:39.2697123Z URL:       https://rustsec.org/advisories/RUSTSEC-2026-0371
+2027-01-01T18:51:39.2697450Z Solution:  No fixed upgrade is available!
+2027-01-01T18:51:39.2697604Z 
+2027-01-01T18:51:39.2697701Z Crate:     zvariant
+2027-01-01T18:51:39.2697882Z Version:   5.15.2
+2027-01-01T18:51:39.2698071Z Warning:   unmaintained
+2027-01-01T18:51:39.2698301Z Title:     `zvariant` is unmaintained
+2027-01-01T18:51:39.2698530Z Date:      2026-10-16
+2027-01-01T18:51:39.2698766Z ID:        RUSTSEC-2026-0370
+2027-01-01T18:51:39.2699061Z URL:       https://rustsec.org/advisories/RUSTSEC-2026-0370
+2027-01-01T18:51:39.2699368Z Solution:  No fixed upgrade is available!
+2027-01-01T18:51:39.2699524Z 
+2027-01-01T18:51:39.2699614Z Crate:     zvariant_derive
+2027-01-01T18:51:39.2699822Z Version:   5.15.1
+2027-01-01T18:51:39.2700013Z Warning:   unmaintained
+2027-01-01T18:51:39.2700253Z Title:     `zvariant_derive` is unmaintained
+2027-01-01T18:51:39.2700487Z Date:      2026-10-16
+2027-01-01T18:51:39.2700688Z ID:        RUSTSEC-2026-0372
+2027-01-01T18:51:39.2700961Z URL:       https://rustsec.org/advisories/RUSTSEC-2026-0372
+2027-01-01T18:51:39.2701262Z Solution:  No fixed upgrade is available!
+2027-01-01T18:51:39.2701416Z 
+2027-01-01T18:51:39.2701514Z Crate:     field-offset
+2027-01-01T18:51:39.2701699Z Version:   0.3.6
+2027-01-01T18:51:39.2702100Z Warning:   yanked
+2027-01-01T18:51:39.2702245Z 
+2027-01-01T18:51:39.2702400Z Crate:     pin-project-lite
+2027-01-01T18:51:39.2702658Z Version:   0.2.17
+2027-01-01T18:51:39.2702923Z Warning:   yanked
+2027-01-01T18:51:39.2703025Z 
+2027-01-01T18:51:39.2703192Z error: 1 vulnerability found!
+2027-01-01T18:51:39.2703448Z warning: 6 allowed warnings found
+2027-01-01T18:51:39.2734878Z ##[error]Process completed with exit code 1.

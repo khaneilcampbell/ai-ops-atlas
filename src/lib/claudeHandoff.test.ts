@@ -20,7 +20,7 @@ const now = new Date("2027-01-02T01:00:00Z");
 
 // The read-only test case from the brief: Advisory watch failed on main, 2027-01-01 (run 53183441663).
 // Atlas prepares the handoff; nothing here repairs the workflow.
-const advisoryLog = readFileSync(new URL("./__fixtures__/advisory-watch-2027-01-01.log", import.meta.url), "utf8");
+const advisoryLog = readFileSync(new URL("./__fixtures__/advisory-watch-2027-01-01.txt", import.meta.url), "utf8");
 const advisory: HandoffContext = {
   kind: "Failing workflow",
   title: "Advisory watch is failing",

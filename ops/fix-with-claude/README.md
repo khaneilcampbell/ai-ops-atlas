@@ -21,7 +21,7 @@ Phase 1 (`src/lib/claudeHandoff.ts`): the complete repair prompt (rules, accepta
 required checks, tracking marker, then the item fenced as untrusted data), sanitized log excerpts
 with secrets redacted, the pre-fill link, the nine repair states with only provable ones shown, and
 a duplicate guard. The read-only test case is the Advisory watch failure of 2027-01-01
-(`src/lib/__fixtures__/advisory-watch-2027-01-01.log`). The confirm screen follows Khaneil's mockup
+(`src/lib/__fixtures__/advisory-watch-2027-01-01.txt`). The confirm screen follows Khaneil's mockup
 pick.
 
 Later phases (each its own draft PR, each needs Khaneil's OK):
