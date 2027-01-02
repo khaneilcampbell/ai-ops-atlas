@@ -1,0 +1,1 @@
+- 2026-12-31 · Atlas now measures where it stands before it tries to improve itself: one read-only baseline of 11 results (goals reached, missions finished vs. verified, cost per verified result, and more), with "not measured" instead of a made-up zero (#892)

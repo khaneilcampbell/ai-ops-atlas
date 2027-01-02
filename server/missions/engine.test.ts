@@ -1018,6 +1018,9 @@ describe("owner routes", () => {
     expect(appMissionRoute("GET", "learning")).toBe("learning");
     expect(appMissionRoute("GET", "accountability/workforce")).toBe("accountability/workforce");
     expect(appMissionRoute("GET", "accountability")).toBeNull();
+    expect(appMissionRoute("GET", "evolve/baseline")).toBe("evolve/baseline");
+    expect(appMissionRoute("POST", "evolve/baseline")).toBeNull();
+    expect(appMissionRoute("GET", "evolve")).toBeNull();
     expect(appMissionRoute("GET", "brief")).toBe("brief");
     expect(appMissionRoute("POST", "brief")).toBeNull();
     expect(appMissionRoute("GET", "brief/x")).toBeNull();
