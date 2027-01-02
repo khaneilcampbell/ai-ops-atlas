@@ -1,1 +1,1 @@
-- 2027-01-02 · Work that reads only Atlas's own records (operations reviews, the ops crew and their reports) may now cite those records as its source; research still needs web links (#PR)
+- 2027-01-02 · Work that reads only Atlas's own records (operations reviews, the ops crew and their reports) may now cite those records as its source; research still needs web links (#922)
