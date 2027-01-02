@@ -22,12 +22,24 @@ only a 503 is retried, once.
 Limits: 3 direct starts a day (Atlas), 30 an hour per task and 100 an hour per account (Claude Code). Each
 start uses Khaneil's Claude subscription, like an interactive session.
 
-## Setup still needed (Khaneil, before Phase 1b)
+## Phase 1b: the start route (no screen yet)
+
+- `server/engineering/requestsApi.ts`, `GET|POST /api/engineering/requests` (Access, same-site check) and
+  `/api/hooks/app/engineering/requests` (Mac sync key). `start` is Khaneil's approval of that exact request:
+  the server records the approval, checks the gates, reserves the item (D1 `eng_requests`, unique live row per
+  marker, so two quick presses can't both start), fires once and stores the session or the error. A start that
+  surely failed frees the item and the day's slot; an unclear one keeps both and shows `unknown`.
+  `cancel` closes a request so the item can start again.
+- Usage: one D1 insert and update per start, one read when the Fix with Claude box opens. No polling.
+- Still to do: the Fix with Claude box button (design pick pending), and for the Mac app the Rust allowlist
+  entry in `src-tauri/src/live.rs` plus Touch ID (high risk, macOS build by hand).
+
+## Setup (Khaneil, done 2027-01-02)
 
 1. New scheduled task at https://claude.ai/code/routines: **New**, name `Atlas: Engineering request (direct)`,
    prompt = the text under the line in `ops/fix-with-claude/routine-direct.md`, repositories
    `khaneilcampbell/ai-ops-atlas` and `khaneilcampbell/khaneilcampbell.com`, only the GitHub connector.
-   Trigger: **API**. Copy the token shown once.
+   Trigger: **API**. Copy the token shown once. Created: `trig_01FvQEoPvEov7h9Ue1PHLXF5`.
 2. The token and task id go in as Cloudflare Pages secrets (`ATLAS_CLAUDE_ROUTINE_TOKEN`,
    `ATLAS_CLAUDE_ROUTINE_ID`). Khaneil chose the site secret over the Mac Keychain on 2027-01-02.
 
