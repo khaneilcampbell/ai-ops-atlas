@@ -53,7 +53,7 @@ describe("Cloud worker card", () => {
 
   it("counts failed and expired jobs together and shows running ones", () => {
     const v = cloudWorkerView(status({ jobs: { queued: 2, running: 1, reported24h: 3, failed24h: 1, expired24h: 1 } }), NOW);
-    expect(v.answers[1]).toMatchObject({ answer: "3 jobs in 24 h", detail: "2 failed · 2 waiting · 1 running" });
+    expect(v.answers[1]).toMatchObject({ answer: "3 done, 2 failed in 24 h", detail: "2 waiting · 1 running" });
   });
 
   it("formats uptime", () => {

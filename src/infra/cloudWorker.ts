@@ -79,8 +79,9 @@ export function cloudWorkerView(s: RuntimeStatus, now = Date.now()): CloudWorker
   const failed = s.jobs.failed24h + s.jobs.expired24h;
   const work: CloudAnswer = {
     question: "Is it doing work?",
-    answer: `${plural(s.jobs.reported24h, "job")} in 24 h`,
-    detail: [`${failed} failed`, `${s.jobs.queued} waiting`, ...(s.jobs.running ? [`${s.jobs.running} running`] : [])].join(" · "),
+    // Failures lead when there are any: "1 job in 24 h" next to Yusuf's "7 sent" read as lost work (Jan 2).
+    answer: failed ? `${s.jobs.reported24h} done, ${failed} failed in 24 h` : `${plural(s.jobs.reported24h, "job")} in 24 h`,
+    detail: [...(failed ? [] : ["0 failed"]), `${s.jobs.queued} waiting`, ...(s.jobs.running ? [`${s.jobs.running} running`] : [])].join(" · "),
   };
 
   const free: CloudAnswer = {

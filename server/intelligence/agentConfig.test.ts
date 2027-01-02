@@ -192,3 +192,25 @@ describe("agent config: Mac app route", () => {
     expect((await agentConfigForApp(app("other", {}), e, "other", NOW)).status).toBe(404);
   });
 });
+
+describe("what AI a cloud job used (Intel > Cloud, Jan 2)", () => {
+  it("counts a crew's per-call log rows (<run>.c1 ... .c7) under its job, not as No model", async () => {
+    const { runAiSummary } = await import("./agentConfigStore");
+    const { agentDayLeft } = await import("./gemini");
+    const db = sqliteD1();
+    await agentDayLeft(db, ANDRE, "x", true, NOW); // creates the log table
+    const add = (id: string, runId: string, model: string, state = "done") =>
+      db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, live) VALUES (?, ?, ?, ?, 1, 'claude', 'operations_review', 'anthropic', ?, ?, 'test', 1)").bind(id, new Date(NOW).toISOString(), ANDRE, runId, model, state).run();
+    const crew = "fd9ab39d-c5ba:crew:s30";
+    for (let i = 1; i <= 7; i++) await add(`c${i}`, `${crew}.c${i}`, "claude-haiku-5-5");
+    await add("d1", `${crew}.c8`, "claude-haiku-5-5", "denied");
+    await add("a1", "b663ae05:assess:s1", "claude-haiku-5-5");
+    await add("o1", "fd9ab39d-c5ba:crew:s3.c1", "other"); // s3 is not s30's prefix with .c
+    await add("o2", `${crew}x.c1`, "other");
+    const out = await runAiSummary(db, [crew, "b663ae05:assess:s1", "never-ran"]);
+    expect(out?.get(crew)).toMatchObject({ calls: 7, models: ["claude-haiku-5-5"] });
+    expect(out?.get("b663ae05:assess:s1")).toMatchObject({ calls: 1 });
+    expect(out?.has("never-ran")).toBe(false);
+    expect(out?.has("fd9ab39d-c5ba:crew:s3")).toBe(false);
+  });
+});

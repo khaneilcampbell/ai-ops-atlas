@@ -88,16 +88,19 @@ export async function runAiSummary(live: D1 | undefined, runIds: (string | null)
   if (!ids.length) return out;
   const rows = (
     await live
-      .prepare(`SELECT run_id, model, config_rev FROM intelligence_log WHERE state <> 'denied' AND run_id IN (${ids.map(() => "?").join(", ")}) ORDER BY at`)
-      .bind(...ids)
+      // A crew logs each call as <run>.c<n> (crew:s30.c1 ... .c7), so match those too and count them under the run.
+      .prepare(`SELECT run_id, model, config_rev FROM intelligence_log WHERE state <> 'denied' AND (${ids.map(() => "run_id = ? OR run_id GLOB ?").join(" OR ")}) ORDER BY at`)
+      .bind(...ids.flatMap((id) => [id, `${id}.c[0-9]*`])) // run ids hold only A-Z a-z 0-9 . _ : - (runIdFromKey), none of them GLOB syntax
       .all<{ run_id: string; model: string | null; config_rev: number | null }>()
   ).results;
   for (const r of rows) {
-    const e = out.get(r.run_id) ?? { calls: 0, models: [], configRev: null };
+    const run = ids.includes(r.run_id) ? r.run_id : r.run_id.replace(/\.c\d+$/, "");
+    if (!ids.includes(run)) continue;
+    const e = out.get(run) ?? { calls: 0, models: [], configRev: null };
     e.calls += 1;
     if (r.model && !e.models.includes(r.model)) e.models.push(r.model);
     if (e.configRev == null && r.config_rev != null) e.configRev = r.config_rev;
-    out.set(r.run_id, e);
+    out.set(run, e);
   }
   return out;
 }
