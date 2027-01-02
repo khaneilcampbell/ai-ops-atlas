@@ -48,19 +48,22 @@ TASK_CALL = {"brand_strategy": 8, "visual_identity": 9, "copy_seo": 10, "launch_
              "security_review": 6, "action_plan": 7}
 
 
-def c_to_e(value: Any, n_sources: int, n_tools: int = 0) -> Any:
-    """The site numbers data blocks C1.. with the pages first, then the tool answers it attached, so C<i>
-    is the job's source E<i>, and C<n_sources + j> is tool answer T<j>."""
+def c_to_e(value: Any, n_sources: int, n_tools: int = 0, n_sandbox: int = 0) -> Any:
+    """The site numbers data blocks C1.. with the pages first, then the tool answers it attached, then the
+    sandbox tool results the worker sent, so C<i> is the job's source E<i>, C<n_sources + j> is tool answer
+    T<j> and C<n_sources + n_tools + k> is sandbox result X<k>."""
     if isinstance(value, dict):
-        return {k: c_to_e(v, n_sources, n_tools) for k, v in value.items()}
+        return {k: c_to_e(v, n_sources, n_tools, n_sandbox) for k, v in value.items()}
     if isinstance(value, list):
-        return [c_to_e(v, n_sources, n_tools) for v in value]
+        return [c_to_e(v, n_sources, n_tools, n_sandbox) for v in value]
     if isinstance(value, str) and len(value) <= 4 and value[:1] == "C" and value[1:].isdigit():
         i = int(value[1:])
         if 1 <= i <= n_sources:
             return "E" + value[1:]
         if n_sources < i <= n_sources + n_tools:
             return f"T{i - n_sources}"
+        if n_sources + n_tools < i <= n_sources + n_tools + n_sandbox:
+            return f"X{i - n_sources - n_tools}"
     return value
 
 
@@ -70,9 +73,12 @@ class ScriptedTransport:
         self.model = model
         self.tools = tools or {}
         self.calls: list[dict[str, Any]] = []
+        # Sandbox tool results (sandbox_tools.py) sent with the pages, as the gateway transport does.
+        self.tool_results: list[dict[str, Any]] = []
 
     def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None, steps: list[str] | None = None, feedback: list[str] | None = None, observations: list[dict[str, Any]] | None = None) -> Answer:
         self.calls.append({"call": call, "task": task_key, "schema": schema, "prompt_chars": len(prompt), "system_chars": len(system), "sources": len(sources or []), "prior": sorted(prior or {}),
+                           "tool_results": [t["id"] for t in self.tool_results] if sources else [],
                            "steps": list(steps or []), "feedback": list(feedback or []), "observations": [o.get("label") for o in observations or []]})
         if task_key not in self.answers:
             raise TransportRefused(f"No scripted answer for {task_key}.")
@@ -98,12 +104,17 @@ class GatewayTransport:
             raise ValueError("ATLAS_RUNTIME_TOKEN is missing.")
         self.url = site.rstrip("/") + "/api/hooks/runtime/infer"
         self.token, self.worker_id, self.job_id, self.live, self.opener = token, worker_id, job_id, live, opener
+        # Sandbox tool results for this job (sandbox_tools.py): sent with the pages on each research call, as
+        # compact text. Derived only from those pages, so the site treats them like the pages: data, not orders.
+        self.tool_results: list[dict[str, Any]] = []
 
     def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None, steps: list[str] | None = None, feedback: list[str] | None = None, observations: list[dict[str, Any]] | None = None) -> Answer:
         # The site builds the prompt itself from fixed task instructions; only data goes up: the pages read
         # and the crew's earlier answers. CrewAI's own prompt text stays on the worker.
         sources = sources or []
         payload: dict[str, Any] = {"worker_id": self.worker_id, "job_id": self.job_id, "call": TASK_CALL.get(task_key, call), "task_key": task_key, "sources": sources, "prior": prior or {}, "live": self.live}
+        if sources and self.tool_results:
+            payload["tool_results"] = [{"id": t["id"], "tool": t["tool"], "version": t["version"], "sha256": t["sha256"], "text": t["text"]} for t in self.tool_results]
         if steps is not None:  # an agentic step: only the tool names Andre picked; the site reads them itself
             payload["steps"] = list(steps)
             payload["feedback"] = list(feedback or [])
@@ -128,7 +139,7 @@ class GatewayTransport:
         tools = [t for t in data.get("tools") or [] if isinstance(t, dict)]
         # A step answer's ids are mapped by the investigation (llm.py), which knows every block it was sent.
         agentic = steps is not None or observations is not None
-        answer = data.get("answer") if agentic else c_to_e(data.get("answer"), len(sources), sum(1 for t in tools if t.get("state") == "read"))
+        answer = data.get("answer") if agentic else c_to_e(data.get("answer"), len(sources), sum(1 for t in tools if t.get("state") == "read"), len(self.tool_results) if sources else 0)
         return Answer(text=json.dumps(answer) if not isinstance(answer, str) else answer, model=str(data.get("model", "")),
                       input_tokens=int(u.get("input_tokens", 0)), output_tokens=int(u.get("output_tokens", 0)), cost_usd=float(u.get("cost_usd", 0.0)), provider_ref=data.get("log_id"), tools=tools,
                       observation=data.get("observation") if isinstance(data.get("observation"), str) else None,

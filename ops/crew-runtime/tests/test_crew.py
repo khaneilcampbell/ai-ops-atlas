@@ -128,6 +128,32 @@ class ShadowCrew(unittest.TestCase):
         self.assertEqual(r2["status"], "failed")
         self.assertTrue(any("T1" in f and "never read" in f for f in r2["findings"]))
 
+    def test_sandbox_tool_result_is_sent_and_citable_as_x1(self):
+        import atlas_crew.runner as rmod
+        j = job(limits={**BASE["limits"], "tools": ["public_page", "price_evidence"]})
+        a = copy.deepcopy(j["shadow"]["answers"])
+        a["market_analysis"]["buyer_sentiment"]["evidence"] = ["E1", "X1"]
+        t = ScriptedTransport(a)
+        real = rmod.run_sandbox_tools
+        try:
+            rmod.run_sandbox_tools = lambda tools, sources, commerce, events: real(tools, sources, commerce, events, call=lambda tid, d: {
+                "ok": True, "version": "1.0.0", "sha256": "b" * 64, "ms": 20, "output": {"summary": {"count": 2}, "observations": []}})
+            r = runner.run_job(j, transport=t, fetcher=lambda u: j["shadow"]["pages"][u], require_switch=False, sleep=lambda s: None)
+        finally:
+            rmod.run_sandbox_tools = real
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertEqual(r["execution"]["sandbox_tools"][0]["id"], "X1")
+        self.assertIn("price-evidence", r["report_markdown"])
+        self.assertTrue(all(c["tool_results"] == ["X1"] for c in t.calls if c["sources"]))
+        r2, _ = go(job(), a)  # the tool didn't run: X1 is an invented source
+        self.assertEqual(r2["status"], "failed")
+
+    def test_missing_tool_sandbox_never_fails_the_job(self):
+        j = job(limits={**BASE["limits"], "tools": ["public_page", "price_evidence"]})
+        r, _ = go(j)
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertTrue(any(e["event"] == "tool.unavailable" for e in r["execution"]["events"]))
+
     def test_call_limit_stops_crew(self):
         r, t = go(job(limits={**BASE["limits"], "max_model_calls": 4}))
         self.assertEqual(r["status"], "failed")
@@ -323,6 +349,10 @@ class OpsCrew(unittest.TestCase):
         self.assertEqual(r["status"], "completed", r["summary"])
         self.assertTrue(r["summary"].startswith("SHADOW RUN"))
         self.assertEqual([c["task"] for c in t.calls], ["ops_review"] * 3 + ["security_review", "action_plan"])
+        # What Atlas's rules check reads (src/accountability/verification.ts LABELLED, CONFIDENCE, RECOMMENDATION).
+        self.assertRegex(r["summary"], r"(?i)\[(S\d+|assumption|estimate|verified)")
+        self.assertRegex(r["summary"], r"(?i)\bconfidence: (low|medium|high)\b")
+        self.assertRegex(r["summary"], r"(?i)\brecommend(ation)?\b")
         # Andre's calls are numbered 1, 2, 3 and carry only the names of the tools he picked so far.
         self.assertEqual([(c["call"], c["steps"]) for c in t.calls[:3]], [(1, []), (2, ["mission_board"]), (3, ["mission_board", "database_health"])])
         self.assertEqual([c["prior"] for c in t.calls[3:]], [["ops_review"], ["ops_review", "security_review"]])

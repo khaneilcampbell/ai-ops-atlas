@@ -95,6 +95,8 @@ export interface Assignment {
   acceptance: readonly string[];
   allowedTools: readonly string[];
   maxCostUsd: number;
+  /** The work needs no tool at all (the Oracle infrastructure check, src/missions/departments.ts anyAgent), so none is missing. */
+  toolFree?: boolean;
 }
 
 export interface ReadinessAnswer {
@@ -141,16 +143,16 @@ export function assignmentReadiness(a: Assignment, profile: ProfessionalProfile 
     { question: QUESTIONS[0], answer: clean(a.objective) || null },
     { question: QUESTIONS[1], answer: why },
     { question: QUESTIONS[2], answer: profile?.professions.length ? profile.professions.map((p) => p.name).join(", ") : null },
-    { question: QUESTIONS[3], answer: tools.length ? `Tools: ${tools.join(", ")}. Budget $${a.maxCostUsd.toFixed(2)}.` : null },
+    { question: QUESTIONS[3], answer: tools.length ? `Tools: ${tools.join(", ")}. Budget $${a.maxCostUsd.toFixed(2)}.` : a.toolFree ? `No tools: the work uses none. Budget $${a.maxCostUsd.toFixed(2)}.` : null },
     { question: QUESTIONS[4], answer: `${nameOf(profile?.reportsTo ?? null)} receives ${deliverables.length ? deliverables.join(", ") : "the report"}; the mission coordinator consolidates it.` },
-    { question: QUESTIONS[5], answer: tools.length ? `Only the tools above. Never: ${(profile?.limits ?? []).join("; ") || "anything outside them"}.` : null },
+    { question: QUESTIONS[5], answer: tools.length ? `Only the tools above. Never: ${(profile?.limits ?? []).join("; ") || "anything outside them"}.` : a.toolFree ? `No tool and no model. Never: ${(profile?.limits ?? []).join("; ") || "anything else"}.` : null },
     { question: QUESTIONS[6], answer: acceptance.length ? acceptance.join("; ") : null },
     { question: QUESTIONS[7], answer: acceptance.length ? "Atlas re-checks the report against the acceptance criteria and evidence; a reviewer other than you, or Khaneil, verifies it. Your own claim of success is not verification." : null },
   ];
   const missing: string[] = [];
   if (!answers[0].answer) missing.push("The mission has no stated business outcome.");
   if (!profile) missing.push(`${a.agentId} has no professional profile (src/organization/staff.ts).`);
-  if (!tools.length) missing.push(`${a.agentId} is granted no tool for "${a.work}".`);
+  if (!tools.length && !a.toolFree) missing.push(`${a.agentId} is granted no tool for "${a.work}".`);
   if (!acceptance.length) missing.push("The task has no acceptance criteria, so success can't be verified.");
   return { ready: missing.length === 0, answers, missing };
 }

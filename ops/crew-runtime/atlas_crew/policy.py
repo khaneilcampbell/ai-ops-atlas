@@ -19,13 +19,16 @@ from typing import Any
 # worker they only hand CrewAI the counts the site returned for the step Andre took. web_search: Google
 # results for Leila's scout and analyst, run by the site with its Serper key (server/runtime/webSearch.ts).
 ATLAS_RECORD_TOOLS = frozenset({"site_health", "database_health", "mission_board", "cloud_worker", "recent_failures"})
+# Approved Python tools that run only in the no-network tool sandbox (sandbox_tools.py, ATLAS-AGENT-DEV-001).
+# Read-only by construction: they see the pages the job already read and return numbers.
+SANDBOX_TOOL_NAMES = frozenset({"price_evidence"})
 
 AUTONOMY_TOOLS: dict[int, frozenset[str]] = {
     0: frozenset(),
-    1: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS,
-    2: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS,
-    3: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS,
-    4: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS,
+    1: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS | SANDBOX_TOOL_NAMES,
+    2: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS | SANDBOX_TOOL_NAMES,
+    3: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS | SANDBOX_TOOL_NAMES,
+    4: frozenset({"public_page", "web_search"}) | ATLAS_RECORD_TOOLS | SANDBOX_TOOL_NAMES,
 }
 
 # Tools that would act outside Atlas. None is implemented; a job naming one is refused before it starts.

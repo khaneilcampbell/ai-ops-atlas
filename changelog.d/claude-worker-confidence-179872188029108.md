@@ -1,0 +1,1 @@
+- 2026-12-31 · Cloud worker reports (readiness review, executive assessment) now say how confident they are and why, so Atlas's rules check can read it. Takes effect after the next worker rebuild (#902)

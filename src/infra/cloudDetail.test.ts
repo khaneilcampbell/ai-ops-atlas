@@ -50,8 +50,13 @@ describe("cloud agents", () => {
         ["agent-operations-lead", "operations.executive_assessment", "Lead"],
       ]),
     );
-    expect(CLOUD_AGENTS).toHaveLength(8);
-    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead", "atlas-health-monitor", "agent-operations-lead"]));
+    // 8 kinds of agent work, plus the Oracle infrastructure check for every named agent (Khaneil, 2027-01-02).
+    const checks = CLOUD_AGENTS.filter((a) => a.work === "operations.runtime_check");
+    expect(checks).toHaveLength(18);
+    expect(checks.every((a) => a.modelCalls === 0 && a.providers.length === 0 && a.role === "Lead")).toBe(true);
+    expect(CLOUD_AGENTS.filter((a) => a.work !== "operations.runtime_check")).toHaveLength(8);
+    expect(CLOUD_AGENT_IDS).toHaveLength(18);
+    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(checks.map((a) => a.agentId)));
     expect(CLOUD_AGENTS.find((a) => a.work === "operations.executive_assessment")).toMatchObject({ label: "Executive assessment of production gaps", missions: ["EXEC-ASSESS-001"], modelCalls: 2, providers: ["anthropic", "gemini"] }); // Claude first, Gemini free backup (Khaneil, 2026-12-30)
     expect(CLOUD_AGENTS.find((a) => a.work === "qa.browser_verify")).toMatchObject({ missions: ["EXEC-001"], modelCalls: 0 });
     expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
@@ -76,7 +81,10 @@ describe("cloud page", () => {
 
   it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
     const rows = cloudPage(status(detail()), nameOf, NOW).agents;
-    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "agent-operations-lead", "soc-detection-lead"]);
+    expect(rows.map((r) => r.agentId).slice(0, 6)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "atlas-health-monitor", "repo-intelligence", "agent-operations-lead", "soc-detection-lead"]);
+    // Every other named agent has only the no-AI Oracle check (Khaneil, 2027-01-02).
+    expect(rows).toHaveLength(18);
+    expect(rows.find((r) => r.agentId === "site-builder")).toMatchObject({ work: "Oracle infrastructure check report", lastRun: "not run yet", ai: "None", role: "Lead" });
     expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Claude, Gemini free tier", role: "Lead" });
     expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Claude, Gemini free tier" });
     expect(rows[1]!.work).toContain("Public web evidence");

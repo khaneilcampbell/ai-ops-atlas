@@ -279,7 +279,8 @@ export type AppRead =
   | "missions"
   | `missions/${string}`
   | "executive"
-  | "engineering";
+  | "engineering"
+  | `engineering/requests?${string}`;
 
 type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 

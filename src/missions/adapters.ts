@@ -98,9 +98,14 @@ export interface RuntimeAdapter {
   providers?: readonly string[];
 }
 
+/** The Oracle infrastructure check any agent may run (departments.ts anyAgent; Khaneil, 2027-01-02). */
+export const RUNTIME_CHECK_WORK = "operations.runtime_check";
+
 export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   // No model at all (read-only checks), whatever the agent's grants: Andre's Claude share is for his crew (below).
   { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0, providers: [] },
+  // Oracle infrastructure check for any agent (Khaneil, 2027-01-02): claim, reach Atlas, host room, report. No model.
+  { work: RUNTIME_CHECK_WORK, provider: "oracle", job: "runtime-check", modelCallsPerAttempt: 0, providers: [] },
   // Real-World Execution Engine (ATLAS-EXEC-001, Khaneil 2026-12-18). Firecrawl is called by the SITE when the
   // worker asks for the job's context (the worker never holds that key); Playwright runs on the worker.
   { work: "research.public_extract", provider: "oracle", job: "public-extract", modelCallsPerAttempt: 0 },

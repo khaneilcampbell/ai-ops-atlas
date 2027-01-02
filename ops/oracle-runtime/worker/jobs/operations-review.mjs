@@ -53,7 +53,7 @@ export function review(ctx, host, meta) {
   if (!blockers.length) recs.unshift("No blockers found in the site's records: Atlas can take on its next mission.");
 
   const status = blockers.length ? "Blocked" : unknown.length ? "Ready with gaps" : "Ready";
-  const summary = `Operational readiness: ${status}. ${blockers.length} blocker(s), ${recs.length} recommendation(s). Run entirely on cloud worker ${meta.workerId} (execution ${meta.executionId}), no model call, $0.`;
+  const summary = `Operational readiness: ${status}. ${blockers.length} blocker(s), ${recs.length} recommendation(s). Run entirely on cloud worker ${meta.workerId} (execution ${meta.executionId}), no model call, $0. Confidence: high (rules over Atlas's own records and the worker's measurements; no model).`;
   const lines = [
     `# ${meta.missionCode}: Operational readiness review`,
     "",

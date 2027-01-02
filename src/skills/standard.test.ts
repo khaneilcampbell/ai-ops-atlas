@@ -37,7 +37,7 @@ describe("skill standard (KNOW-001)", () => {
   it("refuses a domain outside the 12 and an unknown kind", () => {
     const bad = parseRegistryYaml("skills:\n  - { id: x-skill, name: X, category: knowledge, domain: astrology, kind: magic, status: planned, objectives: [frontier] }\n");
     expect(bad.problems.join("\n")).toMatch(/domain must be one of/);
-    expect(bad.problems.join("\n")).toMatch(/kind must be executable or reference/);
+    expect(bad.problems.join("\n")).toMatch(/kind must be executable, reference or tool/);
   });
 
   it("requires standard 2 packages to carry Safety restrictions, in place, with at least two bullets", () => {

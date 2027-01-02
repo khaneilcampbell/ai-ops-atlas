@@ -1,4 +1,4 @@
-import { ATLAS_001, CLOUD_001, ENG_REPO_001, EXEC_ASSESS_001, OPS_001, OPS_CREW_001, PASSION_001, PRODUCT_INTEL_001, TEMPLATES, WEB_001 } from "./templates";
+import { ATLAS_001, CLOUD_001, CLOUD_CHECK_1, CLOUD_CHECK_2, ENG_REPO_001, EXEC_ASSESS_001, OPS_001, OPS_CREW_001, PASSION_001, PRODUCT_INTEL_001, TEMPLATES, WEB_001 } from "./templates";
 import type { MissionPlan } from "./types";
 
 // Ready-made missions for the New mission form (Khaneil picked design A, 2026-12-10): gold chips beside
@@ -9,8 +9,9 @@ import type { MissionPlan } from "./types";
 /** Order shown in the form: revenue first, then the other ready-made missions. Operation Cloud Independence
  *  (Khaneil, 2026-12-19) is listed so it can be started from any device, including the iPhone with the Macs off.
  *  Leila's six-specialist crew and Andre + Connor's crew follow (Khaneil, 2026-12-21: "get things running now"), then Samuel's repository health report
- *  and Yusuf's executive assessment (ATLAS-EXEC-002, 2026-12-30: it starts only from here, by hand; no schedule). */
-const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001, CLOUD_001, PRODUCT_INTEL_001, OPS_CREW_001, ENG_REPO_001, EXEC_ASSESS_001] as const;
+ *  and Yusuf's executive assessment (ATLAS-EXEC-002, 2026-12-30: it starts only from here, by hand; no schedule), then the
+ *  two Oracle checks that run every agent on the cloud worker (Khaneil, 2027-01-02; by hand, no schedule). */
+const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001, CLOUD_001, PRODUCT_INTEL_001, OPS_CREW_001, ENG_REPO_001, EXEC_ASSESS_001, CLOUD_CHECK_1, CLOUD_CHECK_2] as const;
 
 export interface ReadyMade {
   template: string;
@@ -66,7 +67,7 @@ export function readyMade(): ReadyMade[] {
       title: t.title,
       objective: t.objective,
       budgetUsd: t.budgetUsd,
-      headline: `${plan.departments.length} departments · ${plan.tasks.length} steps · ${gates ? `you decide ${TIMES[gates] ?? `${gates} times`}` : "no decisions after you start it"}`,
+      headline: `${plan.departments.length} ${plan.departments.length === 1 ? "department" : "departments"} · ${plan.tasks.length} steps · ${gates ? `you decide ${TIMES[gates] ?? `${gates} times`}` : "no decisions after you start it"}`,
       outline: outlineOf(plan),
     };
   });

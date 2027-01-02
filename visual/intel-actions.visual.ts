@@ -106,10 +106,17 @@ async function checkReview(page: Page) {
   await expect(rec.locator(".rec-meta button.ref-link", { hasText: "Commerce Loop" })).toBeVisible();
   await expect(box.locator(".recs > li").nth(1)).toContainText("Owner: Khaneil");
   await expect(box.locator(".recs > li").nth(2)).toContainText("Owner unknown");
-  const fix = new URL((await rec.locator(".fix-claude").first().getAttribute("href"))!);
+  // Fix with Claude opens its confirm dialog: Claude Code for that repository, the labeled issue as a fallback.
+  await rec.locator(".fix-claude").first().click();
+  const dialog = page.getByRole("dialog");
+  // The Claude app on a Mac, claude.ai/code elsewhere; either way the request names the repository.
+  const go = decodeURIComponent((await dialog.locator(".fix-go").getAttribute("href"))!);
+  expect(go).toContain("Repository: khaneilcampbell/multi-agent-commerce-pipeline");
+  const fix = new URL((await dialog.getByRole("link", { name: "Create GitHub issue instead" }).getAttribute("href"))!);
   expect(fix.pathname).toBe(`/${ATLAS}/issues/new`);
   expect(fix.searchParams.get("labels")).toBe("claude-fix");
   expect(fix.searchParams.get("body")).toContain("khaneilcampbell/multi-agent-commerce-pipeline");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(rec.locator(".codex-copy").first()).toContainText("Copy Codex prompt");
   const issue = new URL((await rec.locator(".open-issue").first().getAttribute("href"))!);
   expect(issue.pathname).toBe("/khaneilcampbell/multi-agent-commerce-pipeline/issues/new");

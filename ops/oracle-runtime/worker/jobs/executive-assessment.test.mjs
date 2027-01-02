@@ -48,7 +48,7 @@ describe("executive-assessment job (EXEC-ASSESS-001)", () => {
   it("writes every finding with its evidence, impact, action, owner, approval and acceptance, plus each tool's result", () => {
     const r = toExecReport(answered, { workerId: "atlas-cloud-runtime-01", executionId: "oci-x" });
     expect(r.model_calls).toBe(1);
-    expect(r.summary).toBe("Executive assessment: 2 finding(s) (0 high), 1 ranked by gemini-3.5-flash-lite, $0.0000, on cloud worker atlas-cloud-runtime-01.");
+    expect(r.summary).toBe("Executive assessment: 2 finding(s) (0 high), 1 ranked by gemini-3.5-flash-lite, $0.0000, on cloud worker atlas-cloud-runtime-01. Confidence: medium (Atlas computed the gaps from its records; a model only ranked them).");
     expect(r.findings).toEqual(["G-orphan-steps · medium · needs Khaneil: ATLAS-007 still has open steps (owner agent-operations-lead)", "G-goals-unowned · low · needs Khaneil: Active goals with no owning agent (owner agent-operations-lead)"]);
     expect(r.markdown).toContain("by 1 of 2 read-only tools. Run on cloud worker atlas-cloud-runtime-01, execution oci-x, never on Khaneil's computers. Nothing was changed.");
     for (const line of ["### 1. G-orphan-steps · Medium", "- Evidence: F-orphans (Open steps on closed missions: ATLAS-007 (CANCELLED) 12)", "- Impact: Pending work is overstated.", "- Recommended action: Fix the reject path", "- Yusuf's note (model wording, not a fact): Close the steps first", "- Owner: agent-operations-lead", "- Approval: Khaneil approves", "- Done when: No closed mission has an open step.", "- Ranked by: Atlas (not ranked by the model)"]) expect(r.markdown).toContain(line);

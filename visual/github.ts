@@ -46,8 +46,8 @@ function meta(fullName: string, i: number) {
   };
 }
 
-function runs(fullName: string, i: number) {
-  const failing = FAILING.has(fullName);
+function runs(fullName: string, i: number, failingRepos: ReadonlySet<string> = FAILING) {
+  const failing = failingRepos.has(fullName);
   return {
     total_count: 3,
     workflow_runs: [0, 1, 2].map((k) => ({
@@ -109,7 +109,8 @@ function workflows(fullName: string) {
 }
 
 /** The JSON GitHub would answer for an API path, or null for a 404. */
-export function answer(path: string): unknown {
+/** `failing` swaps which repositories keep a red run, for checks that need a failure in a given repository. */
+export function answer(path: string, failing: ReadonlySet<string> = FAILING): unknown {
   const url = new URL(path, "https://api.github.com");
   const p = url.pathname;
   if (/^\/users\/[^/]+\/repos$/.test(p)) return REPOS.map(meta);
@@ -125,7 +126,7 @@ export function answer(path: string): unknown {
   if (rest === "/actions/workflows") return workflows(full);
   const agent = /^\/actions\/workflows\/([^/]+)\/runs$/.exec(rest);
   if (agent && AGENT_WORKFLOWS[agent[1]]) return agentRuns(full, agent[1]);
-  if (rest === "/actions/runs" || agent) return runs(full, i);
+  if (rest === "/actions/runs" || agent) return runs(full, i, failing);
   if (rest === "/pulls") return [];
   return null;
 }
