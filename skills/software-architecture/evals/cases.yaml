@@ -1,0 +1,106 @@
+cases:
+- id: decided
+  expect: pass
+  because: Two options, choice among them, source named, new module justified, rollback.
+  output:
+    decision: Serve skill cards to the cloud worker
+    context: The Oracle worker can't read the repo's skills folder
+    source_of_truth: catalog/skills/skills.yaml
+    options:
+    - name: Generated JSON from the registry
+      pros:
+      - One source
+      cons:
+      - Must be regenerated
+    - name: Second list in the worker
+      pros:
+      - Simple
+      cons:
+      - Drifts from the registry
+    chosen: Generated JSON from the registry
+    new_modules:
+    - path: server/knowledge/skillCards.json
+      why: The worker bundle can't import YAML
+    imports_ok: true
+    consequences:
+    - A test fails when the JSON is stale
+    rollback: Revert the pull request
+- id: no-new-module
+  expect: pass
+  because: Extends an existing module with no new ones.
+  output:
+    decision: Add a review date to skills
+    context: Skills need periodic review
+    source_of_truth: catalog/skills/skills.yaml
+    options:
+    - name: Field in the registry
+      pros:
+      - One place
+      cons: []
+    - name: Separate review file
+      pros: []
+      cons:
+      - Second list
+    chosen: Field in the registry
+    new_modules: []
+    imports_ok: true
+    consequences: []
+    rollback: Revert the pull request
+- id: one-option
+  expect: fail
+  because: A decision compares at least two options.
+  output:
+    decision: d
+    context: c
+    source_of_truth: s
+    options:
+    - name: A
+      pros: []
+      cons: []
+    chosen: A
+    new_modules: []
+    imports_ok: true
+    consequences: []
+    rollback: Revert
+- id: logic-imports-screen
+  expect: fail
+  because: Import direction must hold and a new module needs a reason.
+  output:
+    decision: d
+    context: c
+    source_of_truth: s
+    options:
+    - name: A
+      pros: []
+      cons: []
+    - name: B
+      pros: []
+      cons: []
+    chosen: A
+    new_modules:
+    - path: src/lib/x.ts
+      why: ''
+    imports_ok: false
+    consequences: []
+    rollback: Revert
+- id: no-rollback
+  expect: fail
+  because: Every design names its rollback and its source of truth.
+  output:
+    decision: d
+    context: c
+    source_of_truth: ''
+    options:
+    - name: A
+      pros: []
+      cons: []
+    - name: B
+      pros: []
+      cons: []
+    chosen: C
+    new_modules: []
+    imports_ok: true
+    consequences: []
+    rollback: ''
+rubric:
+- The rejected option is a real alternative, not a straw man.

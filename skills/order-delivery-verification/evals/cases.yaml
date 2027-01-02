@@ -1,0 +1,41 @@
+cases:
+  - id: mixed
+    expect: pass
+    because: Each status follows the rule, the delivered order names its record, counts match.
+    output:
+      orders:
+        - { order_ref: ord-2291, paid: true, delivered: true, delivery_source: "delivery log 2291", followups: { day2: 1, day12: 0 }, status: ok }
+        - { order_ref: ord-2292, paid: true, delivered: false, delivery_source: "", followups: { day2: 0, day12: 0 }, status: missing_delivery }
+        - { order_ref: ord-2293, paid: true, delivered: true, delivery_source: "delivery log 2293", followups: { day2: 2, day12: 0 }, status: duplicate_followup }
+        - { order_ref: ord-2294, paid: false, delivered: false, delivery_source: "", followups: { day2: 0, day12: 0 }, status: not_paid }
+      summary: { checked: 4, problems: 2 }
+  - id: all-good
+    expect: pass
+    because: One paid, delivered order with single follow-ups.
+    output:
+      orders:
+        - { order_ref: ord-2300, paid: true, delivered: true, delivery_source: "delivery log 2300", followups: { day2: 1, day12: 1 }, status: ok }
+      summary: { checked: 1, problems: 0 }
+  - id: ok-without-delivery
+    expect: fail
+    because: A paid order with no delivery is missing_delivery, not ok.
+    output:
+      orders:
+        - { order_ref: ord-2292, paid: true, delivered: false, delivery_source: "", followups: { day2: 0, day12: 0 }, status: ok }
+      summary: { checked: 1, problems: 0 }
+  - id: delivered-without-record
+    expect: fail
+    because: Delivered must name the record that shows it.
+    output:
+      orders:
+        - { order_ref: ord-2291, paid: true, delivered: true, delivery_source: "", followups: { day2: 1, day12: 0 }, status: ok }
+      summary: { checked: 1, problems: 0 }
+  - id: email-as-reference
+    expect: fail
+    because: Orders are named by reference, never by the buyer's email.
+    output:
+      orders:
+        - { order_ref: buyer@example.com, paid: true, delivered: true, delivery_source: "delivery log", followups: { day2: 1, day12: 0 }, status: ok }
+      summary: { checked: 1, problems: 0 }
+rubric:
+  - Problems come first in any note to the owner.

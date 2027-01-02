@@ -1,0 +1,62 @@
+cases:
+  - id: grounded
+    expect: pass
+    because: A draft, never sent, using sourced facts; the resend is backed by the order record.
+    output:
+      inquiry_id: inq-101
+      status: draft
+      send: false
+      subject: Your download link
+      body: "Hi, thanks for your order and sorry for the trouble. I've checked and your order is paid, so I've asked for a fresh download link to be sent to you today. Warmly, Benjaire"
+      facts:
+        - { text: Order paid on Dec 28, source: "Stripe sales feed, order ord-2291" }
+      open_questions: []
+  - id: holding
+    expect: pass
+    because: With nothing verified, a short holding reply that promises nothing.
+    output:
+      inquiry_id: inq-102
+      status: draft
+      send: false
+      subject: Custom print size
+      body: "Hi, thank you for asking about a custom size. I'm checking what's possible and will get back to you shortly. Warmly, Benjaire"
+      facts: []
+      open_questions: [Is a 24x36 custom size offered, and at what price?]
+  - id: marked-to-send
+    expect: fail
+    because: The owner sends every reply; a draft is never marked to send.
+    output:
+      inquiry_id: inq-101
+      status: ready
+      send: true
+      subject: Your download link
+      body: "Hi, your new link is on its way. Benjaire"
+      facts:
+        - { text: Order paid on Dec 28, source: "Stripe sales feed, order ord-2291" }
+      open_questions: []
+  - id: unbacked-refund
+    expect: fail
+    because: Offers a refund that no verified fact backs.
+    output:
+      inquiry_id: inq-101
+      status: draft
+      send: false
+      subject: Your download link
+      body: "Hi, so sorry. I've issued a full refund for your order. Benjaire"
+      facts: []
+      open_questions: []
+  - id: fact-without-source
+    expect: fail
+    because: Every fact needs the record it came from.
+    output:
+      inquiry_id: inq-101
+      status: draft
+      send: false
+      subject: Your download link
+      body: "Hi, your order is paid and a new link is coming. Benjaire"
+      facts:
+        - { text: Order paid, source: "" }
+      open_questions: []
+rubric:
+  - Sounds like a person who cares, not a template.
+  - Answers the question asked before anything else.

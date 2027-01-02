@@ -1,0 +1,1 @@
+- 2027-01-02 · Built Leila's first tool, price evidence: it finds every price her sources actually state and compares them with the mission's price range, so her research can cite real numbers. It's tested in the sandbox only; she can't use it until you approve switching it on (#916)

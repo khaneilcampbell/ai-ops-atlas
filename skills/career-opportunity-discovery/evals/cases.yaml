@@ -1,0 +1,81 @@
+cases:
+- id: found
+  expect: pass
+  because: Each role has a page, a date and a reason; nothing applied.
+  output:
+    query: AI operations engineer, remote US
+    roles:
+    - title: AI Operations Engineer
+      company: Example Labs
+      url: https://jobs.example.com/123
+      posted: '2026-12-28'
+      location: Remote US
+      salary:
+        value: 150000
+        basis: verified
+        source: https://jobs.example.com/123
+      match_score: 86
+      why: Agent ops and n8n match the profile
+    - title: Automation Engineer
+      company: Sample Co
+      url: https://careers.sample.com/9
+      posted: '2026-12-20'
+      location: New York
+      salary:
+        value: null
+        basis: unknown
+        source: ''
+      match_score: 71
+      why: Workflow automation
+      on-site: null
+    applications_sent: 0
+    gaps: []
+- id: none
+  expect: pass
+  because: Nothing fit, with a gap.
+  output:
+    query: Staff AI engineer, Boston
+    roles: []
+    applications_sent: 0
+    gaps:
+    - No roles posted in 30 days; widen to remote
+- id: applied
+  expect: fail
+  because: The skill never applies.
+  output:
+    query: q
+    roles: []
+    applications_sent: 2
+    gaps: []
+- id: duplicate-undated
+  expect: fail
+  because: No duplicates, and each role needs a date and a reason.
+  output:
+    query: q
+    roles:
+    - title: t
+      company: c
+      url: https://jobs.example.com/1
+      posted: ''
+      location: l
+      salary:
+        value: null
+        basis: unknown
+        source: ''
+      match_score: 50
+      why: ''
+    - title: t
+      company: c
+      url: https://jobs.example.com/1
+      posted: '2026-12-28'
+      location: l
+      salary:
+        value: null
+        basis: unknown
+        source: ''
+      match_score: 140
+      why: w
+    applications_sent: 0
+    gaps: []
+rubric:
+- The best match comes first.

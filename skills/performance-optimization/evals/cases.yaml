@@ -1,0 +1,80 @@
+cases:
+- id: faster
+  expect: pass
+  because: Both measured, lower is better, after under budget.
+  output:
+    target:
+      metric: map draw calls
+      budget: 800
+      unit: draws
+      lower_is_better: true
+    baseline:
+      value: 910
+      source: npm run perf Dec 30
+    after:
+      value: 676
+      source: npm run perf Dec 31
+    changes:
+    - Merged building materials
+    improved: true
+    within_budget: true
+    regressions: []
+- id: not-measured
+  expect: pass
+  because: No after value, so no improvement claimed.
+  output:
+    target:
+      metric: load time
+      budget: 2
+      unit: s
+      lower_is_better: true
+    baseline:
+      value: 3.1
+      source: Lighthouse Dec 30
+    after:
+      value: null
+      source: ''
+    changes: []
+    improved: false
+    within_budget: false
+    regressions: []
+- id: claimed-without-proof
+  expect: fail
+  because: An improvement needs a measured after value.
+  output:
+    target:
+      metric: m
+      budget: 2
+      unit: s
+      lower_is_better: true
+    baseline:
+      value: 3.1
+      source: s
+    after:
+      value: null
+      source: ''
+    changes: []
+    improved: true
+    within_budget: true
+    regressions: []
+- id: worse
+  expect: fail
+  because: Higher is worse here, so it did not improve.
+  output:
+    target:
+      metric: m
+      budget: 800
+      unit: draws
+      lower_is_better: true
+    baseline:
+      value: 700
+      source: s
+    after:
+      value: 750
+      source: s
+    changes: []
+    improved: true
+    within_budget: true
+    regressions: []
+rubric:
+- The change is the smallest that meets the budget.

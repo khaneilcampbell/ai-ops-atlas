@@ -1,0 +1,66 @@
+cases:
+- id: drift
+  expect: pass
+  because: One drifted setting with an approved-only change.
+  output:
+    target: GitHub repository
+    settings:
+    - name: Secret scanning
+      expected: 'on'
+      actual: 'on'
+      ok: true
+      evidence: Settings page
+    - name: Force push to main
+      expected: blocked
+      actual: allowed
+      ok: false
+      evidence: Ruleset list
+    secrets_found: 0
+    changes:
+    - setting: Force push to main
+      change: Block force pushes in the main ruleset
+      needs_approval: true
+- id: clean
+  expect: pass
+  because: All settings match.
+  output:
+    target: n8n
+    settings:
+    - name: Public API
+      expected: key required
+      actual: key required
+      ok: true
+      evidence: Settings
+    secrets_found: 0
+    changes: []
+- id: leaked
+  expect: fail
+  because: A secret value appears in the report.
+  output:
+    target: t
+    settings:
+    - name: API key
+      expected: in vault
+      actual: abc123-live-value
+      ok: false
+      evidence: e
+    secrets_found: 1
+    changes:
+    - setting: API key
+      change: Rotate
+      needs_approval: true
+- id: unfixed
+  expect: fail
+  because: A failing setting needs a change and ok must match the values.
+  output:
+    target: t
+    settings:
+    - name: s
+      expected: blocked
+      actual: allowed
+      ok: true
+      evidence: e
+    secrets_found: 0
+    changes: []
+rubric:
+- Changes are the smallest that restore the expected value.

@@ -94,7 +94,8 @@ describe("Missions panel", () => {
     // Priya's read-only browser check on the cloud worker is Security & Infrastructure's too (ATLAS-EXEC-001, 2026-12-18).
     // Yusuf's read-only executive assessment on the cloud worker is Agent Operations' only live work (ATLAS-EXEC-002, 2026-12-30).
     for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center", "agent_operations"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
-    for (const w of LIVE_WORK) if (WORK_KINDS.find((k) => k.id === w)?.department === "agent_operations") expect(w).toBe("operations.executive_assessment");
+    // Plus the no-AI Oracle infrastructure check any agent may run (Khaneil, 2027-01-02).
+    for (const w of LIVE_WORK) if (WORK_KINDS.find((k) => k.id === w)?.department === "agent_operations") expect(["operations.executive_assessment", "operations.runtime_check"]).toContain(w);
     // Those three departments are live only for the synthetic incident, nothing that touches real systems, plus
     // Samuel's read-only repository health report on the cloud worker (Khaneil's card 2026-12-21; it changes nothing)
     // and Priya's read-only public site check (qa.browser_verify, ATLAS-EXEC-001).

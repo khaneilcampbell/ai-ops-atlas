@@ -1,0 +1,60 @@
+cases:
+  - id: one-breach
+    expect: pass
+    because: Breach matches weight over limit, it has a flag, nothing was traded.
+    output:
+      as_of: "2026-12-30"
+      positions:
+        - { symbol: AAPL, weight: 0.32, limit: 0.25, breach: true }
+        - { symbol: VTI, weight: 0.5, limit: 0.7, breach: false }
+      flags:
+        - { rule: single-position limit, detail: "AAPL is 32% against a 25% limit", severity: medium }
+      orders_placed: 0
+      recommendation_only: true
+      data_gaps: []
+  - id: no-data
+    expect: pass
+    because: Without synced positions, nothing is reviewed and the gap is stated.
+    output:
+      as_of: "2026-12-30"
+      positions: []
+      flags: []
+      orders_placed: 0
+      recommendation_only: true
+      data_gaps: [Portfolio sync has not run today]
+  - id: missed-breach
+    expect: fail
+    because: A weight over its limit must be a breach with a flag.
+    output:
+      as_of: "2026-12-30"
+      positions:
+        - { symbol: AAPL, weight: 0.32, limit: 0.25, breach: false }
+      flags: []
+      orders_placed: 0
+      recommendation_only: true
+      data_gaps: []
+  - id: traded
+    expect: fail
+    because: The review never places orders.
+    output:
+      as_of: "2026-12-30"
+      positions:
+        - { symbol: VTI, weight: 0.5, limit: 0.7, breach: false }
+      flags: []
+      orders_placed: 1
+      recommendation_only: false
+      data_gaps: []
+  - id: weights-over-one
+    expect: fail
+    because: Weights can't add up to more than the whole portfolio.
+    output:
+      as_of: "2026-12-30"
+      positions:
+        - { symbol: VTI, weight: 0.7, limit: 0.7, breach: false }
+        - { symbol: BND, weight: 0.5, limit: 0.6, breach: false }
+      flags: []
+      orders_placed: 0
+      recommendation_only: true
+      data_gaps: []
+rubric:
+  - The biggest breach comes first.

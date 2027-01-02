@@ -1,0 +1,83 @@
+cases:
+- id: planned
+  expect: pass
+  because: Ordered, paid step approved, manual start, no schedule.
+  output:
+    mission: Launch the city map bundle
+    steps:
+    - id: s1
+      agent: market-research
+      depends_on: []
+      paid: true
+      outside: false
+      needs_approval: true
+      schedule: none
+    - id: s2
+      agent: benjaire-product-lab
+      depends_on:
+      - s1
+      paid: false
+      outside: false
+      needs_approval: false
+      schedule: none
+    - id: s3
+      agent: benjaire-shop-manager
+      depends_on:
+      - s2
+      paid: false
+      outside: true
+      needs_approval: true
+      schedule: none
+    start: manual
+- id: single
+  expect: pass
+  because: One free internal step.
+  output:
+    mission: m
+    steps:
+    - id: s1
+      agent: documentation-lead
+      depends_on: []
+      paid: false
+      outside: false
+      needs_approval: false
+      schedule: none
+    start: manual
+- id: scheduled
+  expect: fail
+  because: No schedules and the start is manual.
+  output:
+    mission: m
+    steps:
+    - id: s1
+      agent: a
+      depends_on: []
+      paid: false
+      outside: false
+      needs_approval: false
+      schedule: daily
+    start: auto
+- id: unapproved-paid
+  expect: fail
+  because: A paid step needs approval and steps depend only on earlier ones.
+  output:
+    mission: m
+    steps:
+    - id: s1
+      agent: a
+      depends_on:
+      - s2
+      paid: true
+      outside: false
+      needs_approval: false
+      schedule: none
+    - id: s2
+      agent: b
+      depends_on: []
+      paid: false
+      outside: false
+      needs_approval: false
+      schedule: none
+    start: manual
+rubric:
+- Steps that can run in parallel don't wait on each other.

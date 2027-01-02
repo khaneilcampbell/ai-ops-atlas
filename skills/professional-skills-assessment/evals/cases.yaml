@@ -1,0 +1,56 @@
+cases:
+- id: rated
+  expect: pass
+  because: Levels backed by evidence, gaps aim higher.
+  output:
+    skills:
+    - name: Workflow automation
+      level: 4
+      evidence:
+      - text: 20 n8n workflows in production
+        source: Atlas catalog
+    - name: Kubernetes
+      level: 1
+      evidence: []
+    gaps:
+    - skill: Kubernetes
+      current: 1
+      target: 3
+    self_rated: false
+- id: modest
+  expect: pass
+  because: Low levels need no evidence.
+  output:
+    skills:
+    - name: Go
+      level: 2
+      evidence: []
+    gaps: []
+    self_rated: false
+- id: unproven-expert
+  expect: fail
+  because: Level 3 and up needs sourced evidence.
+  output:
+    skills:
+    - name: Security
+      level: 5
+      evidence:
+      - text: I am good at it
+        source: ''
+    gaps: []
+    self_rated: false
+- id: self-rated
+  expect: fail
+  because: Ratings come from evidence, and a gap must aim higher.
+  output:
+    skills:
+    - name: Go
+      level: 2
+      evidence: []
+    gaps:
+    - skill: Go
+      current: 2
+      target: 2
+    self_rated: true
+rubric:
+- Evidence is the strongest available, not the most recent.

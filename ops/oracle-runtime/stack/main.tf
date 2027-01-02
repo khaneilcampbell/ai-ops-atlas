@@ -313,6 +313,9 @@ resource "oci_core_instance" "runtime" {
         swap_gb            = local.swap_gb
         worker_dockerfile  = local.worker_dockerfile
         crew_runtime       = var.crew_runtime ? "on" : "off"
+        # ATLAS-AGENT-DEV-001 step 4: the no-network tool sandbox runs beside the crew image (compose profile
+        # "tools"). It only answers the worker; the site decides whether any job may use a tool.
+        compose_profiles   = var.crew_runtime ? "tools" : ""
         runtime_secret_id  = oci_vault_secret.runtime_token.id
         backup_bucket      = oci_objectstorage_bucket.backups.name
         backup_namespace   = data.oci_objectstorage_namespace.ns.namespace

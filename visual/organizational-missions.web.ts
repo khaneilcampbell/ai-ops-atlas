@@ -161,6 +161,14 @@ for (const width of [1512, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await form.screenshot({ path: join(OUT, `form-repo-${width}.png`) });
     await repo.click();
+    // The Oracle check for every agent (Khaneil, 2027-01-02): no AI, no tools, $0, one check per agent.
+    const check = form.getByRole("button", { name: "Oracle check: Benjaire and career team" });
+    await check.click();
+    await expect(form).toContainText("1 department · 10 steps · no decisions after you start it");
+    await expect(form).toContainText("Oracle check for Nina Petrova");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await form.screenshot({ path: join(OUT, `form-oracle-check-${width}.png`) });
+    await check.click();
     // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
     const plan = form.getByRole("button", { name: "Plan mission" });
     await expect(form).toContainText("Goal it serves");

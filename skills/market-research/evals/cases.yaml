@@ -1,0 +1,98 @@
+cases:
+- id: sized
+  expect: pass
+  because: Sizes cite sources, the unknown size has no value, trends are cited, gaps listed.
+  output:
+    question: How big is the US market for printable wall art?
+    market: Printable wall art, United States
+    segments:
+    - name: Etsy digital prints
+      size:
+        value: 120
+        unit: million USD a year
+        basis: estimate
+        source: https://www.example-research.com/etsy-digital
+    - name: Home decor bloggers
+      size:
+        value: null
+        unit: ''
+        basis: unknown
+        source: ''
+    trends:
+    - text: Searches for city map prints rise every November
+      sources:
+      - https://trends.example.com/city-map-print
+    demand_signals:
+    - signal: 2
+      400 monthly searches for minimalist city print: null
+      source: https://keywords.example.com/report
+    gaps:
+    - No public figure for blogger-driven sales
+    confidence: medium
+- id: nothing-found
+  expect: pass
+  because: With no figures, everything is unknown and the gaps say why.
+  output:
+    question: How big is the market for printable lab posters in Canada?
+    market: Printable lab posters, Canada
+    segments:
+    - name: University labs
+      size:
+        value: null
+        unit: ''
+        basis: unknown
+        source: ''
+    trends: []
+    demand_signals: []
+    gaps:
+    - No sales or search data found for Canada
+    confidence: low
+- id: unknown-with-value
+  expect: fail
+  because: An unknown size can't carry a number.
+  output:
+    question: q
+    market: m
+    segments:
+    - name: Etsy digital prints
+      size:
+        value: 50
+        unit: million USD
+        basis: unknown
+        source: ''
+    trends: []
+    demand_signals: []
+    gaps: []
+    confidence: low
+- id: uncited-trend
+  expect: fail
+  because: Every trend needs an https source.
+  output:
+    question: q
+    market: m
+    segments: []
+    trends:
+    - text: Wall art is booming
+      sources: []
+    demand_signals: []
+    gaps: []
+    confidence: high
+- id: verified-without-source
+  expect: fail
+  because: A verified size needs its source.
+  output:
+    question: q
+    market: m
+    segments:
+    - name: Etsy digital prints
+      size:
+        value: 120
+        unit: million USD
+        basis: verified
+        source: ''
+    trends: []
+    demand_signals: []
+    confidence: medium
+rubric:
+- Segments are the ones that change the decision, not a textbook list.
+- The answer to the question comes first.

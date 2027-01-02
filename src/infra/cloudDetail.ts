@@ -2,6 +2,7 @@ import { AGENT_INTELLIGENCE } from "../intelligence/providers";
 import { formatDay, formatTime } from "../lib/timezone";
 import { relative } from "../lib/time";
 import { MISSION_COORDINATOR } from "../missions/types";
+import { RUNTIME_CHECK_WORK } from "../missions/adapters";
 import { CLOUD_AGENTS, type CloudAgent } from "./cloudAgents";
 import { cloudWorkerView, type CloudAnswer, type CloudBar, type CloudHealth, type RuntimeStatus } from "./cloudWorker";
 
@@ -199,18 +200,24 @@ export function cloudPage(s: RuntimeWithDetail, nameOf: (agentId: string) => str
 
   // One row per agent: Andre leads two kinds of cloud work, and Connor works inside Andre's crew job.
   const runOf = new Map((d?.agents ?? []).map((a) => [a.agentId, a]));
-  const ids = [...new Set(CLOUD_AGENTS.map((a) => a.agentId))];
+  // Agents with their own cloud work come first; those with only the Oracle infrastructure check follow. The check
+  // never changes an agent's role: Connor stays a crew member of Andre's job.
+  const own = (agentId: string) => CLOUD_AGENTS.some((a) => a.agentId === agentId && a.work !== RUNTIME_CHECK_WORK);
+  const all = [...new Set(CLOUD_AGENTS.map((a) => a.agentId))];
+  const ids = [...all.filter(own), ...all.filter((id) => !own(id))];
   const agents: CloudAgentRow[] = ids.map((agentId) => {
     const mine = CLOUD_AGENTS.filter((a) => a.agentId === agentId);
     const r = runOf.get(agentId);
-    const crewOnly = mine.every((a) => a.role === "Crew member");
-    const lead = crewOnly ? CLOUD_AGENTS.find((b) => b.work === mine[0]!.work && b.role === "Lead") : undefined;
+    const work = mine.filter((a) => a.work !== RUNTIME_CHECK_WORK);
+    const basis = work.length ? work : mine;
+    const crewOnly = basis.every((a) => a.role === "Crew member");
+    const lead = crewOnly ? CLOUD_AGENTS.find((b) => b.work === basis[0]!.work && b.role === "Lead") : undefined;
     const lastRun = r ? `${formatDay(r.at, { month: "short", day: "numeric" })} · ${(STATE[r.state]?.label ?? r.state).toLowerCase()}` : lead ? `inside ${nameOf(lead.agentId).split(" ")[0]}'s job` : "not run yet";
     // Only work that calls a model counts: Andre's readiness review uses none, his crew job uses Gemini.
     const used = [...new Set(mine.filter((a) => a.modelCalls > 0).flatMap((a) => a.providers))];
     const ai = mine.every((a) => a.modelCalls === 0) ? "None" : used.length ? used.map((p) => PROVIDER_SHORT[p] ?? p).join(", ") : "Through the gateway";
     const spent = d?.spend?.byAgent[agentId];
-    return { agentId, work: mine.map((a) => a.label).join(" · "), role: crewOnly ? "Crew member" : "Lead", lastRun, ai, spend: spent ? money(spent) : null };
+    return { agentId, work: basis.map((a) => a.label).join(" · "), role: crewOnly ? "Crew member" : "Lead", lastRun, ai, spend: spent ? money(spent) : null };
   });
 
   const jobs: CloudJobRow[] = (d?.jobs ?? []).map((j) => {
