@@ -37,7 +37,7 @@ export async function intakeReady(db: Db): Promise<boolean> {
 }
 export const INTAKE_NOT_MIGRATED = no(503, "Knowledge intake needs database migration 0020 (docs/intelligence-evolution.md).");
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -53,7 +53,7 @@ const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
  * its area (no agent_id), tagged "unreviewed" until Khaneil decides. Uses the same mapping approval
  * uses, so nothing about the row differs but trust and readers.
  */
-function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string | null; capturedAt: string; domain: KnowledgeDomain; epistemic: KnowledgeRecord["epistemic"]; text: string; note: string | null }): Record<string, unknown> | null {
+export function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string | null; capturedAt: string; domain: KnowledgeDomain; epistemic: KnowledgeRecord["epistemic"]; text: string; note: string | null }): Record<string, unknown> | null {
   const firstLine = p.text.split(/(?<=[.!?])\s/)[0] ?? p.text;
   // The note is for Khaneil's review ("Claims a decision…", "From <report>…"), never the title agents see.
   const at = new Date().toISOString();
