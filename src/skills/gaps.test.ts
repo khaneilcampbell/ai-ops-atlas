@@ -27,6 +27,8 @@ const ERR = {
 };
 
 const fail = (jobId: string, error: string, at = "2027-01-02T00:55:00Z", extra: Partial<JobFailure> = {}): JobFailure => ({ jobId, at, error, ...extra });
+// The registry as it was before the first tool (step 1): the gaps that led to price-evidence.
+const NO_TOOLS = { ...SKILL_REGISTRY, skills: SKILL_REGISTRY.skills.filter((s) => s.kind !== "tool") };
 const grants = { [LEILA]: ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "improvement.propose"] };
 
 describe("failure causes", () => {
@@ -48,7 +50,7 @@ describe("failure causes", () => {
 
 describe("gap detector", () => {
   it("finds Leila's niche_scout gap from ATLAS-024's record, and nothing from one market_analysis failure", () => {
-    const out = detectGaps({ agentId: LEILA, workKindId: WORK, assigned: [], grants, now: NOW, failures: [fail("b7f02c0e", ERR.niche), fail("ad78731b", ERR.niche), fail("330c5bc9", ERR.market)] });
+    const out = detectGaps({ agentId: LEILA, workKindId: WORK, assigned: [], grants, now: NOW, registry: NO_TOOLS, failures: [fail("b7f02c0e", ERR.niche), fail("ad78731b", ERR.niche), fail("330c5bc9", ERR.market)] });
     const gaps = out.filter((g) => g.kind === "tool_gap");
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatchObject({ id: `gap:${LEILA}:${WORK}:niche_scout`, target: `${WORK}:niche_scout`, evidence: ["b7f02c0e", "ad78731b"], checks: [] });
@@ -57,7 +59,7 @@ describe("gap detector", () => {
 
   it("names the failing checks once the engine records them", () => {
     const checks = ["niche_scout.candidates[0]: no evidence cited"];
-    const out = detectGaps({ agentId: LEILA, workKindId: WORK, assigned: [], grants, now: NOW, failures: [fail("j1", ERR.niche, undefined, { checks }), fail("j2", ERR.niche, undefined, { checks: [...checks, "niche_scout: 2 candidates; the scout evaluates 3 to 5"] })] });
+    const out = detectGaps({ agentId: LEILA, workKindId: WORK, assigned: [], grants, now: NOW, registry: NO_TOOLS, failures: [fail("j1", ERR.niche, undefined, { checks }), fail("j2", ERR.niche, undefined, { checks: [...checks, "niche_scout: 2 candidates; the scout evaluates 3 to 5"] })] });
     const g = out.find((x) => x.kind === "tool_gap");
     expect(g && g.kind === "tool_gap" ? g.checks : []).toEqual(["niche_scout.candidates[0]: no evidence cited", "niche_scout: 2 candidates; the scout evaluates 3 to 5"]);
   });
@@ -82,7 +84,7 @@ describe("gap detector", () => {
   });
 
   it("points to an approved tool before proposing a new one", () => {
-    const tool = { ...SKILL_REGISTRY.skills[0], id: "price-evidence", name: "Price evidence", kind: "tool" as const, status: "approved" as const, tool: { entry: "tools/price-evidence/tool.py", schema: "tools/price-evidence/schema.json", supports: [`${WORK}:niche_scout`], dependencies: [], dataClass: "public" as const, sandbox: { timeoutMs: 10_000, memoryMb: 96, maxOutputKb: 256 } } };
+    const tool = { ...SKILL_REGISTRY.skills[0], id: "price-evidence", name: "Price evidence", kind: "tool" as const, status: "approved" as const, tool: { entry: "tools/price-evidence/tool.py", sha256: "b".repeat(64), schema: "tools/price-evidence/schema.json", supports: [`${WORK}:niche_scout`], dependencies: [], dataClass: "public" as const, sandbox: { timeoutMs: 10_000, memoryMb: 96, maxOutputKb: 256 } } };
     const registry: SkillRegistry = { ...SKILL_REGISTRY, skills: [tool] };
     const failures = [fail("j1", ERR.niche), fail("j2", ERR.niche)];
     expect(detectGaps({ agentId: LEILA, workKindId: WORK, assigned: ["price-evidence"], grants, now: NOW, failures, registry }).map((g) => g.kind)).toEqual(["use_existing_tool"]);
@@ -92,17 +94,18 @@ describe("gap detector", () => {
 
 describe("tool kind of skill", () => {
   const entry = (tool: string, over = "") => `departments:\n  business: { name: Business, objective: genesis }\nskills:\n  - id: price-evidence\n    name: Price evidence\n    domain: research-intelligence\n    kind: tool\n    category: business\n    version: 1.0.0\n    status: draft\n    objectives: [genesis]\n    risk: low\n    tools: [tool.run_sandboxed]\n    providers: []\n    model_tier: 0\n    budget: { per_run_usd: 0, max_runs_day: 20 }\n    depends_on: []\n    memory: { reads: approved, writes: none, retain_days: 90 }\n    approvals: []\n    rollback: previous_version\n    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }\n    history:\n      - { version: 1.0.0, sha256: ${"a".repeat(64)}, date: "2027-01-02" }\n    review: { last: "2027-01-02", every_days: 90 }\n${over}${tool}`;
-  const good = "    tool:\n      entry: tools/price-evidence/tool.py\n      schema: tools/price-evidence/schema.json\n      supports: [research.product_intelligence:niche_scout]\n      dependencies: []\n      data_class: public\n      sandbox: { timeout_ms: 10000, memory_mb: 96, max_output_kb: 256 }\n";
+  const good = `    tool:\n      entry: tools/price-evidence/tool.py\n      sha256: ${"b".repeat(64)}\n      schema: tools/price-evidence/schema.json\n      supports: [research.product_intelligence:niche_scout]\n      dependencies: []\n      data_class: public\n      sandbox: { timeout_ms: 10000, memory_mb: 96, max_output_kb: 256 }\n`;
 
   it("parses a well-formed tool block", () => {
     const r = parseRegistryYaml(entry(good));
     expect(r.problems).toEqual([]);
-    expect(r.skills[0].tool).toEqual({ entry: "tools/price-evidence/tool.py", schema: "tools/price-evidence/schema.json", supports: ["research.product_intelligence:niche_scout"], dependencies: [], dataClass: "public", sandbox: { timeoutMs: 10_000, memoryMb: 96, maxOutputKb: 256 } });
+    expect(r.skills[0].tool).toEqual({ entry: "tools/price-evidence/tool.py", sha256: "b".repeat(64), schema: "tools/price-evidence/schema.json", supports: ["research.product_intelligence:niche_scout"], dependencies: [], dataClass: "public", sandbox: { timeoutMs: 10_000, memoryMb: 96, maxOutputKb: 256 } });
   });
 
   it("refuses code outside its folder, packages, private data, a model, and limits above the ceilings", () => {
     const bad = (from: string, to: string) => parseRegistryYaml(entry(good.replace(from, to))).problems.join("\n");
     expect(bad("tools/price-evidence/tool.py", "ops/oracle-runtime/worker/worker.mjs")).toMatch(/tool.entry must be tools\/price-evidence\/tool.py/);
+    expect(bad(`sha256: ${"b".repeat(64)}`, "sha256: latest")).toMatch(/tool.sha256 must be the sha256/);
     expect(bad("dependencies: []", "dependencies: [requests]")).toMatch(/standard library only/);
     expect(bad("data_class: public", "data_class: private")).toMatch(/data_class must be public/);
     expect(bad("timeout_ms: 10000", "timeout_ms: 60000")).toMatch(/timeout_ms/);
@@ -117,11 +120,13 @@ describe("tool kind of skill", () => {
     expect(parseRegistryYaml(entry(good).replace("kind: tool", "kind: executable")).problems.join("\n")).toMatch(/only a tool skill has a tool block/);
   });
 
-  it("can't be registered yet: tool.run_sandboxed is not an Atlas capability until the sandbox PR", () => {
-    expect(SKILL_REGISTRY.skills.some((s) => s.kind === "tool")).toBe(false);
+  it("registers price-evidence (step 4) and sends Leila's niche_scout gap to it instead of a new tool", () => {
+    expect(SKILL_REGISTRY.skills.filter((s) => s.kind === "tool").map((s) => [s.id, s.status])).toEqual([["price-evidence", "approved"]]);
+    const out = detectGaps({ agentId: LEILA, workKindId: WORK, assigned: ["price-evidence"], grants, now: NOW, failures: [fail("b7f02c0e", ERR.niche), fail("ad78731b", ERR.niche)] });
+    expect(out.map((g) => g.kind)).toEqual(["use_existing_tool"]);
   });
 
-  it("is never authorized to run while the sandbox is off", () => {
+  it("is never authorized as a skill run: it runs only inside a crew job, in the tool sandbox", () => {
     const r = parseRegistryYaml(entry(good).replace("status: draft", "status: approved"));
     const registry: SkillRegistry = { departments: r.departments, skills: r.skills, packages: new Map(), problems: [] };
     const a = authorizeSkill({ agentId: LEILA, skillId: "price-evidence", assigned: ["price-evidence"], grants: { [LEILA]: ["tool.run_sandboxed"] }, registry });

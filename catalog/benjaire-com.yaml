@@ -397,7 +397,10 @@ agents:
         event: "Aire District launch (ATLAS-COM-002, Khaneil 2026-12-21): assigned Product Strategy and Creative Director (briefs, scripts, storyboards and copy; the render pipeline makes the art and video under her brief) for Benjaire's first consumer brand. No new agent and no new permission. Made so far, all $0: three logo concepts, the five-design Launch Collection and five rendered videos (campaign AD-001, QA passed, waiting on Khaneil's approval). Nothing is registered, listed, published or paid; accounts, domain, listings and launch need Khaneil's approval"
       - at: 2026-12-30
         event: "Claude first for her crew (Khaneil's card 2026-12-30, Crews: Claude first, Gemini backup, after Gemini's free daily quota stopped ATLAS-019): each crew call asks Claude Haiku first on her own $0.50 a month Claude share (intelligence.reason, added for this) and free Gemini only if Claude can't answer. Same data rules as before: public pages, search results and shop sales counts only. Recommends only; nothing is published, priced or bought. No live Claude crew run yet"
+      - at: 2027-01-02
+        event: "Tools she can build on (ATLAS-AGENT-DEV-001, Khaneil 2027-01-02): her crew may use price-evidence, the first approved Python tool. It lists the prices stated on the pages her crew read, tied to each page, so her niche scout and market analyst cite real prices. It runs in its own no-network sandbox on the Oracle worker with no keys, $0. New grant tool.run_sandboxed. Off until Pages var ATLAS_TOOL_SANDBOX is on and the worker is rebuilt; no live run yet"
     permissions:
+      - 'Atlas missions: run approved sandbox tools (tool.run_sandboxed, added 2027-01-02) inside her CrewAI research: price-evidence only, on pages the job already read, no network or keys, $0. Off until ATLAS_TOOL_SANDBOX is on. No live run yet'
       - 'Atlas missions: free Gemini (intelligence.gemini_free, added 2026-12-19 by Khaneil''s card) for the CrewAI product research only: public pages, at most 12 calls a day, $0, through the Atlas gateway. No live call yet'
       - 'Atlas missions: Claude Haiku (intelligence.reason, added 2026-12-30 by Khaneil''s card) for the same CrewAI product research, first in line with free Gemini as the backup: $0.50 a month share, same data rules, through the Atlas gateway. No live Claude call yet'
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
@@ -411,7 +414,7 @@ agents:
       skills:
         foundational: [deep-research, evidence-validation, report-generation, risk-security-awareness, self-evaluation]
         departmental: [market-research, competitive-intelligence, customer-demand-validation, product-discovery, digital-product-development, commercial-viability-assessment, business-experiment-design]
-        specialized: []
+        specialized: [price-evidence]
       identity:
         display_name: Leila Haddad
         accent: "#C2410C"

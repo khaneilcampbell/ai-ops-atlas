@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { GEMINI_PILOT } from "../../src/intelligence/providers";
 import { GEMINI_SCHEMAS } from "../intelligence/geminiSchemas";
 import type { MissionEnvelope } from "../missions/engine";
+import { SANDBOX_TOOLS, sandboxResults, sandboxToolsFor } from "./crew";
 import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewBudgetUsd, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
 import type { JobRow } from "./queue";
 import type { D1, D1Statement } from "../live";
@@ -436,3 +437,41 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
     });
   });
 });
+
+// ATLAS-AGENT-DEV-001 step 4: approved Python tools in the Oracle tool sandbox.
+describe("sandbox tools for crew jobs", () => {
+  const result = { id: "X1", tool: "price-evidence", version: "1.0.0", sha256: "a".repeat(64), text: '{"summary":{"count":1}}' };
+
+  it("offers price_evidence only with the switch on and the grant held", () => {
+    expect(sandboxToolsFor({}, LEILA)).toEqual([]);
+    expect(sandboxToolsFor({ ATLAS_TOOL_SANDBOX: "on" }, LEILA)).toEqual(["price_evidence"]);
+    expect(sandboxToolsFor({ ATLAS_TOOL_SANDBOX: "on" }, OPS_CREW.lead)).toEqual([]);
+    expect(crewContext({ ATLAS_CREW_RUNTIME: "on" }, job(), 0).limits.tools).toEqual(["public_page", "web_search"]);
+    expect(crewContext({ ATLAS_CREW_RUNTIME: "on", ATLAS_TOOL_SANDBOX: "on" }, job(), 0).limits.tools).toEqual(["public_page", "web_search", "price_evidence"]);
+    expect(Object.values(SANDBOX_TOOLS)).toEqual(["price-evidence"]);
+  });
+
+  it("shows the result after the pages, before the searches, as data", () => {
+    const r = crewRequest(job(), body("niche_scout", { tool_results: [result] }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const ctx = r.value.context;
+    expect(ctx.map((c) => c.source)).toEqual(["https://benjaire.com/", "https://atlas.local/tools/price-evidence/job-1"]);
+    expect((ctx[1] as { text: string }).text).toMatch(/no-network sandbox/);
+    expect((ctx[1] as { text: string }).text).toContain('{"summary":{"count":1}}');
+  });
+
+  it("refuses unknown tools, wrong ids, and agents without the grant", () => {
+    expect(crewRequest(job(), body("niche_scout", { tool_results: [{ ...result, tool: "shell" }] }))).toMatchObject({ ok: false, status: 400 });
+    expect(crewRequest(job(), body("niche_scout", { tool_results: [{ ...result, id: "X2" }] }))).toMatchObject({ ok: false, status: 400 });
+    expect(crewRequest(job(), body("niche_scout", { tool_results: [result, { ...result, id: "X2" }] }))).toMatchObject({ ok: false, status: 400 });
+    expect(sandboxResults(job({ agent_id: OPS_CREW.lead }), [result])).toMatchObject({ ok: false });
+    expect(sandboxResults(job(), undefined)).toEqual({ ok: true, items: [] });
+  });
+
+  it("cuts a long result to its limit", () => {
+    const r = sandboxResults(job(), [{ ...result, text: "x".repeat(20_000) }]);
+    expect(r.ok && (r.items[0] as { text: string }).text.length < 8_300).toBe(true);
+  });
+});
+

@@ -1,0 +1,50 @@
+cases:
+  - id: counts-add-up
+    expect: pass
+    because: Every price names a source it was given, and below + inside + above equals the count.
+    output:
+      tool: price-evidence
+      band: { min_usd: 5, max_usd: 35 }
+      summary: { count: 3, min: 3, max: 40, median: 12.99, p25: 3, p75: 40, in_band: 1, below_band: 1, above_band: 1 }
+      observations:
+        - { source_id: E1, price_usd: 12.99, range_end: null, context: Printable planner $12.99 }
+        - { source_id: E1, price_usd: 40, range_end: null, context: Bundle of 5 for $40 }
+        - { source_id: E2, price_usd: 3, range_end: null, context: Stickers $3 }
+      evidence: [E1, E2]
+      notes: []
+  - id: nothing-found
+    expect: pass
+    because: No price on the pages gives an empty summary, not a guess.
+    output:
+      tool: price-evidence
+      band: { min_usd: 5, max_usd: 35 }
+      summary: { count: 0, min: null, max: null, median: null, p25: null, p75: null, in_band: 0, below_band: 0, above_band: 0 }
+      observations: []
+      evidence: []
+      notes: [No prices found on the pages read.]
+  - id: counts-do-not-add-up
+    expect: fail
+    because: The band counts must add up to the count.
+    output:
+      tool: price-evidence
+      band: { min_usd: 5, max_usd: 35 }
+      summary: { count: 2, min: 12, max: 14, median: 13, p25: 12, p75: 14, in_band: 1, below_band: 0, above_band: 0 }
+      observations:
+        - { source_id: E1, price_usd: 12, range_end: null, context: $12 }
+        - { source_id: E1, price_usd: 14, range_end: null, context: $14 }
+      evidence: [E1]
+      notes: []
+  - id: price-without-source
+    expect: fail
+    because: Every observation names the page it came from.
+    output:
+      tool: price-evidence
+      band: { min_usd: 5, max_usd: 35 }
+      summary: { count: 1, min: 12, max: 12, median: 12, p25: 12, p75: 12, in_band: 1, below_band: 0, above_band: 0 }
+      observations:
+        - { source_id: "", price_usd: 12, range_end: null, context: $12 }
+      evidence: []
+      notes: []
+rubric:
+  - Each price is read from the page as written, not converted or rounded into a different claim.
+  - The summary is used as evidence for a recommendation, never as the recommendation itself.
