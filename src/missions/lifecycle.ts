@@ -26,6 +26,8 @@ export type MissionEvent =
   | "schedule.started"
   | "tasks.settled"
   | "owner.accepted"
+  /** Yusuf's daily assessment closing yesterday's report when today's run files (Khaneil's card, 2027-01-02). */
+  | "standing.closed"
   | "owner.paused"
   | "owner.resumed"
   | "owner.cancelled"
@@ -66,7 +68,7 @@ const MISSION: Record<MissionState, Rule> = {
     CANCELLED: ["owner.cancelled"],
   },
   REVIEW: {
-    COMPLETED: ["owner.accepted"],
+    COMPLETED: ["owner.accepted", "standing.closed"],
     RUNNING: ["task.recovered"],
     CANCELLED: ["owner.cancelled"],
   },
