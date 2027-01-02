@@ -1,1 +1,1 @@
-- 2027-01-02 · The Cloud page now shows which AI a crew job used (it said No model) and leads with failed jobs in the top card (#PR)
+- 2027-01-02 · The Cloud page now shows which AI a crew job used (it said No model) and leads with failed jobs in the top card (#919)
