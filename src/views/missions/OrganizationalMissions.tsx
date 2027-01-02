@@ -11,6 +11,8 @@ import { RelatedStrip } from "./RelatedStrip";
 import { MissionOutcomeCard } from "./MissionOutcomeCard";
 import { activeGoalChoices, goalLabel, noGoalFrom, pickedGoalLink } from "../../strategy/goalLink";
 import { formatDateTime } from "../../lib/timezone";
+import { diagnoseStep, stepFixRequest } from "../../missions/stepFailure";
+import { FixWithClaude } from "../../components/FixWithClaude";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
 import { aiPreview } from "../../missions/aiPreview";
@@ -593,7 +595,7 @@ function Graph({ m, busy, run, editable }: { m: MissionView; busy: boolean; run:
       {cols.map((col, i) => (
         <div key={i} className="org-col">
           {col.map((t) => (
-            <Node key={t.id} t={t} retry={editable && canRetry(m, t) ? () => run(() => retryMissionTask(m.id, t.id)) : null} busy={busy} />
+            <Node key={t.id} m={m} t={t} retry={editable && canRetry(m, t) ? () => run(() => retryMissionTask(m.id, t.id)) : null} busy={busy} />
           ))}
         </div>
       ))}
@@ -601,7 +603,8 @@ function Graph({ m, busy, run, editable }: { m: MissionView; busy: boolean; run:
   );
 }
 
-function Node({ t, retry, busy }: { t: MissionTaskView; retry: (() => void) | null; busy: boolean }) {
+function Node({ m, t, retry, busy }: { m: MissionView; t: MissionTaskView; retry: (() => void) | null; busy: boolean }) {
+  const d = diagnoseStep(t);
   return (
     <div className={`exec-node org-node ${tone(t.state)}`}>
       <b>{t.title}</b>
@@ -617,7 +620,20 @@ function Node({ t, retry, busy }: { t: MissionTaskView; retry: (() => void) | nu
         {t.kind === "approval_gate" ? "Khaneil" : who(t.agentId, t.agentName)} · {deptName(t.department)}
         {t.costUsd ? ` · ${usd(t.costUsd)}` : t.maxCostUsd ? ` · up to ${usd(t.maxCostUsd)}` : ""}
       </span>
-      {(t.blockedReason || t.error) && <span className="small exec-why">{t.blockedReason ?? t.error}</span>}
+      {d && (
+        <span className="small org-diagnosis">
+          <b>Why:</b> {d.why} <b>Next:</b> {d.next}
+        </span>
+      )}
+      {(t.blockedReason || t.error) &&
+        (d ? (
+          <details className="small">
+            <summary>Full error</summary>
+            <span className="exec-why">{t.blockedReason ?? t.error}</span>
+          </details>
+        ) : (
+          <span className="small exec-why">{t.blockedReason ?? t.error}</span>
+        ))}
       {t.kind === "review" && t.outcome === "passed" && t.findings.length > 0 && (
         <details className="small">
           <summary>Corrections for the next step to accept or reject</summary>
@@ -628,10 +644,20 @@ function Node({ t, retry, busy }: { t: MissionTaskView; retry: (() => void) | nu
           </ul>
         </details>
       )}
-      {retry && (
-        <button className="btn small" disabled={busy} onClick={retry}>
-          Retry
-        </button>
+      {(retry || d?.fixable) && (
+        <span className="org-node-actions">
+          {retry && (
+            <button
+              className={`btn small${d?.retry === "now" ? " primary" : ""}`}
+              disabled={busy}
+              onClick={retry}
+              title={d && d.retry !== "now" ? "A retry now will probably fail the same way and spend model calls." : undefined}
+            >
+              {d && d.retry !== "now" ? "Retry anyway" : "Retry"}
+            </button>
+          )}
+          {d?.fixable && <FixWithClaude request={stepFixRequest(m, t, d)} />}
+        </span>
       )}
     </div>
   );

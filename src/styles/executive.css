@@ -121,3 +121,5 @@
 .ai-cost-switch { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--gold-soft); cursor: pointer; }
 .ai-cost-switch input { margin-top: 3px; }
 @media (max-width: 640px) { .ai-cost-list li { grid-template-columns: 1fr; gap: 0; } }
+.org-diagnosis { display: block; margin-top: 4px; }
+.org-node-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
