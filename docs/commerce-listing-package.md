@@ -1,0 +1,66 @@
+# Listing package (ATLAS-COM-LIST-001)
+
+One record carries a marketplace listing from first draft to publishing. Code:
+`src/commerce/listingPackage.ts`; the real Tower Lights draft as a fixture:
+`src/commerce/listingPackage.fixture.ts`. This step is offline only: no model, network or
+marketplace call, and nothing in it can publish.
+
+## What it extends, not copies
+- `listingId` is the lifecycle fact `listingDraftId` (`src/commerce/lifecycle.ts`); quality assurance
+  already checks it, and publishing still needs Khaneil's approval and `publishedListingId`.
+- Copy and price become a `ListingVersion` on the product's `MarketplaceListing`
+  (`src/business/types.ts`, `addListingVersion`, `approveListing`). A listing is "published" only when a
+  person records the live link, as today.
+- Blocked marks come from the initiative policy (`blockedTermsIn`, `ROCKSTAR_TERMS`).
+- No new store, registry, agent, dashboard, n8n workflow or permission.
+
+## Fields
+SKU, brand, seller (Benjaire LLC), marketplace, account label (never a credential, email or id number),
+category, title, description, tags, price in cents and currency, quantity, renewal, fulfillment,
+file manifest (name, role, type, bytes, sha256, width and height, attached or not, seller's own photo),
+license, AI disclosure (AI assisted, stated in the description, creator classification chosen by a
+person), promised codes, listing id, revision, status, Khaneil's approval of one revision, evidence and
+failure.
+
+Statuses: drafted, validated, marketplace_draft, owner_review, approved_to_publish, published, failed.
+Only a marketplace record sets a listing id. Only Khaneil moves a package to approved_to_publish, and his
+approval names one revision, so any change to copy, price or files needs approval again.
+
+Idempotency key: `marketplace:account:SKU:r<revision>`. A retry of the same revision is the same key.
+`duplicateListings` flags a second listing id for the same SKU on the same account, so the existing
+draft (Tower Lights: 4649457509) is reused instead of creating another.
+
+## The flow, and who does what
+1. ChatGPT: intake, market research and draft copy (as today, through the prompt inbox
+   `atlas_prompt_inbox_pilot`; the registry records status, it does not dispatch).
+2. Claude: engineering and QA of the package (this contract and its tests).
+3. Atlas, and later the same rules in n8n: `validateListingPackage` must return no problems.
+4. Marketplace draft: today by hand in the Etsy listing editor (Khaneil, or ChatGPT in his own session),
+   recorded as evidence. Later, if approved (P03), the Etsy API.
+5. Khaneil reviews the draft; `publishBlockers` lists what is left.
+6. Khaneil publishes, as a separate step. No agent publishes.
+
+## Etsy Open API v3 (official docs, read 2026-12-27)
+- `createDraftListing` POST `/v3/application/shops/{shop_id}/listings`, scope `listings_w`. Required:
+  quantity, title, description, price, who_made, when_made, taxonomy_id. Digital listings use
+  `type` "download".
+- `uploadListingImage` and `uploadListingFile` (the buyer's digital file), POST on the listing, scope
+  `listings_w`. `uploadListingVideo` exists (up to 2 videos).
+- A listing stays a draft until `updateListing` sets `state` to "active" (or it has no image). Atlas
+  would never make that call.
+- OAuth 2.0 authorization code with PKCE on every request. Access token 1 hour, refresh token 90 days.
+  Scopes include `listings_r`, `listings_w`, `listings_d`, `shops_r`, `shops_w`, `transactions_r`.
+  Requests send `x-api-key` (keystring:shared secret) and `Bearer <user id>.<token>`.
+- Not on those pages: the AI or creator disclosure field, `should_auto_renew`, size limits, rate limits,
+  and whether a personal app needs Etsy approval. Check the API reference before P03.
+
+Least privilege for a future draft writer: `listings_r` and `listings_w` only. `listings_w` can also
+set a listing active, so the writer must never call `updateListing` with a state, and that is enforced
+in code and tests, not by the scope.
+
+## Gaps (honest)
+- Draft creation is manual today. The API supports drafts, but Atlas has no Etsy app, keystring or
+  OAuth grant, and P03 needs Khaneil's approval of the account and scopes first.
+- The creator classification and the seller's own unedited photo are Khaneil's choices in the editor.
+- Which four photos are on draft 4649457509 is reported, not checked; the ZIP is not attached yet.
+- Nothing is saved to the database yet; the package lives in code and tests in this step.
