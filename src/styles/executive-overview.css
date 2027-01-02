@@ -51,7 +51,6 @@ button.xo-tile:disabled { cursor: default; }
 
 @media (max-width: 760px) {
   .mc-head-actions { justify-content: flex-start; width: 100%; }
-  .mc-head-actions .ghost-btn { display: none; }
   .mc-new { margin-left: auto; }
   .xo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .xo-tile { padding: 10px 12px; }
