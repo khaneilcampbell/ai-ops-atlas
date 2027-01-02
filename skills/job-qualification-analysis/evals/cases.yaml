@@ -1,0 +1,76 @@
+cases:
+- id: stretch
+  expect: pass
+  because: One must missing, so stretch.
+  output:
+    role: AI Operations Engineer, Example Labs
+    requirements:
+    - text: Built LLM agent workflows
+      kind: must
+      met: met
+      evidence: Atlas agent platform
+    - text: Kubernetes in production
+      kind: must
+      met: missing
+      evidence: ''
+    - text: TypeScript
+      kind: nice
+      met: met
+      evidence: Atlas codebase
+    must_met: 1
+    must_total: 2
+    fit: stretch
+    next_steps:
+    - Deploy one Atlas service on a managed Kubernetes cluster
+- id: strong
+  expect: pass
+  because: Every must met.
+  output:
+    role: Automation Engineer, Sample Co
+    requirements:
+    - text: n8n workflows
+      kind: must
+      met: met
+      evidence: 20 Atlas n8n workflows
+    must_met: 1
+    must_total: 1
+    fit: strong
+    next_steps: []
+- id: overstated
+  expect: fail
+  because: A met requirement needs evidence and the fit follows the counts.
+  output:
+    role: r
+    requirements:
+    - text: Kubernetes
+      kind: must
+      met: met
+      evidence: ''
+    - text: Go
+      kind: must
+      met: missing
+      evidence: ''
+    - text: Rust
+      kind: must
+      met: missing
+      evidence: ''
+    must_met: 1
+    must_total: 3
+    fit: strong
+    next_steps: []
+- id: miscounted
+  expect: fail
+  because: must_met counts only met musts.
+  output:
+    role: r
+    requirements:
+    - text: a
+      kind: must
+      met: partial
+      evidence: e
+    must_met: 1
+    must_total: 1
+    fit: strong
+    next_steps: []
+rubric:
+- Next steps close the most important missing requirement.

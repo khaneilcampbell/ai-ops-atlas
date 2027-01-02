@@ -1,0 +1,99 @@
+cases:
+- id: decided
+  expect: pass
+  because: Two valued options, a reversible choice, review date.
+  output:
+    decision: Which Benjaire product to launch next
+    objective: Genesis revenue
+    options:
+    - name: City map bundle
+      expected_value:
+        value: 120
+        basis: estimate
+        source: pricing strategy Dec 31
+      risks:
+      - Seasonal
+      reversible: true
+    - name: Seating chart
+      expected_value:
+        value: null
+        basis: unknown
+        source: ''
+      risks:
+      - Crowded
+      reversible: true
+    chosen: City map bundle
+    why: Only option with evidence of demand
+    approval: not_required
+    review_date: '2027-01-31'
+- id: irreversible
+  expect: pass
+  because: A paid commitment requires approval.
+  output:
+    decision: Pay for a year of n8n Pro
+    objective: Frontier reliability
+    options:
+    - name: Annual plan
+      expected_value:
+        value: 60
+        basis: estimate
+        source: n8n pricing
+      risks:
+      - Locked in
+      reversible: false
+    - name: Stay monthly
+      expected_value:
+        value: 0
+        basis: verified
+        source: n8n billing
+      risks: []
+      reversible: true
+    chosen: Annual plan
+    why: Saves $60 a year
+    approval: required
+    review_date: '2027-06-30'
+- id: one-option
+  expect: fail
+  because: Compare at least two options.
+  output:
+    decision: d
+    objective: o
+    options:
+    - name: A
+      expected_value:
+        value: null
+        basis: unknown
+        source: ''
+      risks: []
+      reversible: true
+    chosen: A
+    why: w
+    approval: not_required
+    review_date: '2027-01-31'
+- id: irreversible-unapproved
+  expect: fail
+  because: An irreversible choice needs approval and a review date.
+  output:
+    decision: d
+    objective: o
+    options:
+    - name: A
+      expected_value:
+        value: 5
+        basis: verified
+        source: ''
+      risks: []
+      reversible: false
+    - name: B
+      expected_value:
+        value: null
+        basis: unknown
+        source: ''
+      risks: []
+      reversible: true
+    chosen: A
+    why: w
+    approval: not_required
+    review_date: ''
+rubric:
+- The reason names the deciding factor in one line.

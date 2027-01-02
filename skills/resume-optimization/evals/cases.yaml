@@ -1,0 +1,65 @@
+cases:
+- id: tailored
+  expect: pass
+  because: Sourced short bullets, honest keywords.
+  output:
+    role: AI Operations Engineer
+    bullets:
+    - text: Built Atlas
+      a 20-agent operations platform with n8n and Claude: null
+      claim_source: github.com/khaneilcampbell/ai-ops-atlas
+      metric: 20 agents
+    - text: Cut n8n executions by moving schedules to a cloud worker
+      claim_source: 'Atlas PR #791'
+      metric: ''
+    keywords_matched:
+    - n8n
+    - LLM agents
+    keywords_missing:
+    - Kubernetes
+    length_words: 420
+    truthful: true
+- id: minimal
+  expect: pass
+  because: One sourced bullet.
+  output:
+    role: Automation Engineer
+    bullets:
+    - text: Automated Benjaire order follow-ups end to end
+      claim_source: n8n commerce workflows
+      metric: ''
+    keywords_matched:
+    - automation
+    keywords_missing: []
+    length_words: 300
+    truthful: true
+- id: unsourced
+  expect: fail
+  because: Every bullet needs its record.
+  output:
+    role: r
+    bullets:
+    - text: Led a team of 50 engineers
+      claim_source: ''
+      metric: '50'
+    keywords_matched: []
+    keywords_missing: []
+    length_words: 300
+    truthful: true
+- id: padded
+  expect: fail
+  because: Over 800 words, and a keyword can't be both matched and missing.
+  output:
+    role: r
+    bullets:
+    - text: t
+      claim_source: s
+      metric: ''
+    keywords_matched:
+    - Kubernetes
+    keywords_missing:
+    - Kubernetes
+    length_words: 1400
+    truthful: true
+rubric:
+- Bullets lead with the result.

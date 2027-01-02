@@ -38,12 +38,16 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills, Andre's 4 business skills, approved, and 55 planned departmental skills (5 added by KNOW-001 for domain gaps)", () => {
+  it("holds the 10 foundational skills and 63 departmental skills, all approved (59 written for skills by role, KNOW-001, 2026-12-31), with none left planned", () => {
     expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
     expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
-    expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual(["commercial-viability-assessment", "outcome-evaluation", "profitability-modeling", "revenue-performance-analysis"]);
-    expect(approved).toHaveLength(14);
-    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(55);
+    expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual([
+      "business-experiment-design", "client-reply-drafting", "commercial-viability-assessment", "competitive-intelligence", "customer-demand-validation",
+      "digital-product-development", "ecommerce-operations", "inquiry-triage", "market-research", "order-delivery-verification", "outcome-evaluation",
+      "portfolio-risk-review", "pricing-strategy", "product-discovery", "profitability-modeling", "revenue-performance-analysis",
+    ]);
+    expect(approved).toHaveLength(73);
+    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toEqual([]);
   });
 
   it("pins every package to its latest history entry (edit a skill => add a version)", () => {
@@ -112,7 +116,7 @@ describe("eval cases", () => {
   }
 
   it("fails closed for a skill without checks", () => {
-    expect(checkOutput("market-research", {}, ctx).pass).toBe(false);
+    expect(checkOutput("made-up-skill", {}, ctx).pass).toBe(false);
   });
 });
 
@@ -126,7 +130,7 @@ describe("authorization (deterministic)", () => {
 
   it.each([
     [{ skillId: "made-up" }, "unknown_skill"],
-    [{ skillId: "market-research", assigned: ["market-research"] }, "not_approved"],
+    [{ skillId: "planned-skill", assigned: ["planned-skill"], registry: { ...SKILL_REGISTRY, skills: [...SKILL_REGISTRY.skills, { ...skillById("deep-research")!, id: "planned-skill", status: "planned" as const }] } }, "not_approved"],
     [{ assigned: [] }, "not_assigned"],
     [{ agentId: "exec", assigned: ["deep-research"] }, "tool_not_granted"],
     [{ provider: undefined }, "provider_not_allowed"],
@@ -151,9 +155,10 @@ describe("authorization (deterministic)", () => {
 describe("pilot assignments in the catalog", () => {
   const pilots = ["atlas-executive", "market-research", "career-studio-lead", "development-hub-lead", "atlas-release-manager", "documentation-lead"];
 
-  it("are valid and limited to the six pilot agents plus Andre (Business Operations, Khaneil 2026-12-11)", () => {
+  it("are valid and limited to the six pilot agents, Andre (Business Operations, Khaneil 2026-12-11) and the 11 agents given skills by role (Khaneil 2026-12-31)", () => {
     expect(assignmentProblems(catalog.agents)).toEqual([]);
-    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor"].sort());
+    const byRole = ["atlas-engineering-review", "atlas-health-monitor", "benjaire-inquiry-manager", "benjaire-product-lab", "benjaire-shop-manager", "commerce-operations-manager", "github-profile-manager", "repo-intelligence", "site-builder", "soc-detection-lead", "trade-desk"];
+    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor", ...byRole].sort());
   });
 
   it("lets Andre run only his rules skills without a provider, and his model skills only with one", () => {
@@ -188,12 +193,13 @@ describe("pilot assignments in the catalog", () => {
     // Model skills need a provider (checked below). Nadia's deep-research grants: Khaneil, 2026-12-09.
     // The intelligence gateway pilot (#663) gave Career Studio and Development Hub a recommendation and
     // memory grants, so evidence-validation and knowledge-synthesis became runnable for them.
+    // Skills by role (2026-12-31) approved the rules-only skills Nadia, Daniel and the Executive were already assigned.
     expect(runnable).toEqual({
-      "atlas-executive": ["collaboration-delegation", "mission-decomposition", "risk-security-awareness"],
-      "market-research": ["evidence-validation", "risk-security-awareness"],
+      "atlas-executive": ["collaboration-delegation", "mission-decomposition", "mission-orchestration", "risk-security-awareness"],
+      "market-research": ["customer-demand-validation", "evidence-validation", "risk-security-awareness"],
       "career-studio-lead": ["evidence-validation", "risk-security-awareness"],
       "development-hub-lead": ["knowledge-synthesis", "risk-security-awareness"],
-      "atlas-release-manager": ["evidence-validation", "risk-security-awareness"],
+      "atlas-release-manager": ["evidence-validation", "release-engineering", "risk-security-awareness"],
       "documentation-lead": ["evidence-validation", "knowledge-synthesis", "risk-security-awareness"],
     });
     expect(skillById("deep-research")?.tools).toContain("research.web_search");

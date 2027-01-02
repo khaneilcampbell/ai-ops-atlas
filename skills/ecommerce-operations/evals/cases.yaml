@@ -1,0 +1,58 @@
+cases:
+  - id: weekly
+    expect: pass
+    because: Counts have sources, the failed check has an action, the price change waits for approval.
+    output:
+      period: Dec 22 to Dec 28, 2026
+      listings: { active: 12, draft: 2, issues: [One listing has no preview image] }
+      orders: { count: 3, basis: verified, source: Stripe sales feed }
+      checks:
+        - { name: Every paid order delivered, status: fail, evidence: "order delivery verification: ord-2292 missing" }
+        - { name: Follow-ups sent once, status: pass, evidence: "order delivery verification: no duplicates" }
+      actions:
+        - { text: Resend the download for ord-2292, needs_approval: true }
+        - { text: Lower the 18x24 print price to test demand, needs_approval: true }
+        - { text: Add a preview image to the draft listing, needs_approval: false }
+  - id: records-down
+    expect: pass
+    because: Unreadable records leave counts unknown with no value.
+    output:
+      period: Dec 22 to Dec 28, 2026
+      listings: { active: null, draft: null, issues: [] }
+      orders: { count: null, basis: unknown, source: "" }
+      checks:
+        - { name: Every paid order delivered, status: unknown, evidence: Shop records unreadable }
+      actions:
+        - { text: Restore access to the shop records, needs_approval: false }
+  - id: unknown-as-zero
+    expect: fail
+    because: An unknown count has no value; unknown is not zero.
+    output:
+      period: Dec 22 to Dec 28, 2026
+      listings: { active: 12, draft: 2, issues: [] }
+      orders: { count: 0, basis: unknown, source: "" }
+      checks: []
+      actions: []
+  - id: failed-check-no-action
+    expect: fail
+    because: Every failed check needs an action.
+    output:
+      period: Dec 22 to Dec 28, 2026
+      listings: { active: 12, draft: 2, issues: [] }
+      orders: { count: 3, basis: verified, source: Stripe sales feed }
+      checks:
+        - { name: Every paid order delivered, status: fail, evidence: "ord-2292 missing" }
+      actions: []
+  - id: refund-without-approval
+    expect: fail
+    because: Refunds and emails to buyers need the owner's approval.
+    output:
+      period: Dec 22 to Dec 28, 2026
+      listings: { active: 12, draft: 2, issues: [] }
+      orders: { count: 3, basis: verified, source: Stripe sales feed }
+      checks:
+        - { name: Every paid order delivered, status: fail, evidence: "ord-2292 missing" }
+      actions:
+        - { text: Refund ord-2292 and email the buyer, needs_approval: false }
+rubric:
+  - Actions are specific enough to do in one sitting.

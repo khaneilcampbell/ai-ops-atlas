@@ -70,14 +70,17 @@ describe("controlled evaluation and the pilots", () => {
     expect(runControlled("deep-research")).toBeNull();
   });
 
-  it("only knowledge-synthesis (Eleanor, and Development Hub since its gateway grants) reaches Level 2; every other pilot skill is Level 1", () => {
+  it("only knowledge-synthesis reaches Level 2 (Eleanor, Development Hub, and Claire and Samuel since skills by role); every other skill is Level 1", () => {
     const levels = Object.fromEntries(
       catalog.agents
         .filter((a) => a.registry?.skills)
         .flatMap((a) => agentProficiency(a, [], NOW).map((p) => [`${a.id}/${p.skillId}`, p.proficiency.level])),
     );
     const above1 = Object.entries(levels).filter(([, l]) => l > 1);
+    // Claire and Samuel already hold the memory grants its rules-only executor needs (skills by role, 2026-12-31).
     expect(above1).toEqual([
+      ["repo-intelligence/knowledge-synthesis", 2],
+      ["benjaire-inquiry-manager/knowledge-synthesis", 2],
       ["development-hub-lead/knowledge-synthesis", 2],
       ["documentation-lead/knowledge-synthesis", 2],
     ]);

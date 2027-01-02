@@ -96,7 +96,7 @@ describe("standard skill card", () => {
   });
 
   it("marks planned skills as not runnable and reads sections by exact heading", () => {
-    expect(skillCard(skillById("workflow-automation-design")!, catalog.agents).gaps[0]).toMatch(/never runnable/);
+    expect(skillCard({ ...skillById("mission-orchestration")!, status: "planned" }, catalog.agents).gaps[0]).toMatch(/never runnable/);
     expect(section("## A\none\n## AB\ntwo\n", "A")).toBe("one");
   });
 });

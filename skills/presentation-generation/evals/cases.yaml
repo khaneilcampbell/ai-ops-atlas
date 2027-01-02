@@ -1,0 +1,69 @@
+cases:
+- id: deck
+  expect: pass
+  because: Numbered, short, sourced, PDF.
+  output:
+    title: Atlas skills, end of 2026
+    audience: Owner
+    slides:
+    - n: 1
+      headline: Every agent now has skills that fit its role
+      points:
+      - 64 skills
+      - 18 agents
+    - n: 2
+      headline: Every skill is checked by rules
+      not self-rating: null
+      points:
+      - Fixed test cases
+      - Fails closed
+    numbers:
+    - value: 64 skills
+      source: catalog/skills/skills.yaml
+    format: pdf
+- id: single
+  expect: pass
+  because: A one-slide deck.
+  output:
+    title: t
+    audience: a
+    slides:
+    - n: 1
+      headline: h
+      points: []
+    numbers: []
+    format: pptx
+- id: crowded
+  expect: fail
+  because: At most five points and a short headline.
+  output:
+    title: t
+    audience: a
+    slides:
+    - n: 1
+      headline: This headline is much too long to read on a slide because it keeps going and going on
+      points:
+      - a
+      - b
+      - c
+      - d
+      - e
+      - f
+    numbers: []
+    format: pdf
+- id: unsourced
+  expect: fail
+  because: Numbers need sources and slides are numbered from 1.
+  output:
+    title: t
+    audience: a
+    slides:
+    - n: 2
+      headline: h
+      points: []
+    numbers:
+    - value: 40% growth
+      source: ''
+    format: keynote
+rubric:
+- A reader gets the story from the headlines alone.

@@ -1,0 +1,55 @@
+cases:
+- id: learned
+  expect: pass
+  because: A repeated pattern, unverified, change held for approval.
+  output:
+    lessons:
+    - text: Deliverables without labelled figures fail the checks
+      from_runs:
+      - rt-done-101
+      - rt-done-107
+      applies_to:
+      - benjaire-ops-monitor
+      - market-research
+      change_proposed: Add a figure label line to the report template
+      needs_approval: true
+      verification: unverified
+    one_off:
+    - One timeout on Dec 24
+- id: no-pattern
+  expect: pass
+  because: Nothing repeated.
+  output:
+    lessons: []
+    one_off:
+    - A single missing source
+- id: anecdote
+  expect: fail
+  because: A lesson needs at least two runs.
+  output:
+    lessons:
+    - text: t
+      from_runs:
+      - r1
+      applies_to:
+      - a
+      change_proposed: ''
+      needs_approval: true
+      verification: unverified
+    one_off: []
+- id: auto-applied
+  expect: fail
+  because: Lessons stay unverified and changes need approval.
+  output:
+    lessons:
+    - text: t
+      from_runs:
+      - r1
+      - r2
+      applies_to: []
+      change_proposed: Change the prompt
+      needs_approval: false
+      verification: verified
+    one_off: []
+rubric:
+- Lessons are specific enough to act on.

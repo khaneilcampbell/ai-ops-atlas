@@ -1,0 +1,93 @@
+cases:
+- id: planned
+  expect: pass
+  because: Options, a choice, dated measurable milestones.
+  output:
+    goal: AI operations engineer role by mid-2027
+    horizon_months: 6
+    options:
+    - name: Apply now with Atlas as the portfolio
+      pros:
+      - Fast
+      cons:
+      - Kubernetes gap
+    - name: Close the Kubernetes gap first
+      pros:
+      - Stronger fit
+      cons:
+      - Two months slower
+    chosen: Apply now with Atlas as the portfolio
+    milestones:
+    - text: Ten tailored applications
+      due: '2027-01-31'
+      measure: Applications logged in Career Studio
+    - text: Kubernetes deployment shipped
+      due: '2027-03-15'
+      measure: Public repo with a running service
+    risks:
+    - Few remote roles in winter
+- id: short-horizon
+  expect: pass
+  because: A one-month plan with two milestones.
+  output:
+    goal: Certification
+    horizon_months: 1
+    options:
+    - name: Self-study
+      pros:
+      - Free
+      cons: []
+    - name: Course
+      pros:
+      - Structure
+      cons:
+      - Cost
+    chosen: Self-study
+    milestones:
+    - text: Finish practice exam
+      due: '2027-01-15'
+      measure: Score 80% or more
+    - text: Pass exam
+      due: '2027-01-30'
+      measure: Certificate issued
+    risks: []
+- id: one-path
+  expect: fail
+  because: Compare at least two options.
+  output:
+    goal: g
+    horizon_months: 6
+    options:
+    - name: A
+      pros: []
+      cons: []
+    chosen: A
+    milestones:
+    - text: m1
+      due: '2027-01-31'
+      measure: x
+    - text: m2
+      due: '2027-02-28'
+      measure: y
+    risks: []
+- id: vague-milestones
+  expect: fail
+  because: Milestones need dates and measures.
+  output:
+    goal: g
+    horizon_months: 120
+    options:
+    - name: A
+      pros: []
+      cons: []
+    - name: B
+      pros: []
+      cons: []
+    chosen: A
+    milestones:
+    - text: Get better
+      due: soon
+      measure: ''
+    risks: []
+rubric:
+- The first milestone can start this month.

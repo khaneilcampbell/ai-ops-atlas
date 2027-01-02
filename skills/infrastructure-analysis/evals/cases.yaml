@@ -1,0 +1,77 @@
+cases:
+- id: reviewed
+  expect: pass
+  because: Statuses have evidence, spend is sourced, over-cap is a high risk.
+  output:
+    services:
+    - name: Cloudflare Pages
+      host: cloudflare
+      status: up
+      checked_at: 2026-12-31T09:00Z
+      evidence: Deploy check 200
+    - name: Oracle worker
+      host: oracle
+      status: unknown
+      checked_at: ''
+      evidence: ''
+    spend:
+    - service: Cloudflare Pages
+      month_usd: 6
+      cap_usd: 5
+      basis: verified
+      source: Cloudflare billing Dec
+    risks:
+    - text: Cloudflare spend passed its cap
+      severity: high
+      service: Cloudflare Pages
+    - text: Worker health unchecked
+      severity: medium
+      service: Oracle worker
+- id: quiet
+  expect: pass
+  because: All healthy and under caps.
+  output:
+    services:
+    - name: n8n Cloud
+      host: n8n
+      status: up
+      checked_at: 2026-12-31T09:00Z
+      evidence: API 200
+    spend:
+    - service: n8n Cloud
+      month_usd: null
+      cap_usd: 24
+      basis: unknown
+      source: ''
+    risks: []
+- id: unproven-up
+  expect: fail
+  because: A known status needs evidence.
+  output:
+    services:
+    - name: Oracle worker
+      host: oracle
+      status: up
+      checked_at: ''
+      evidence: ''
+    spend: []
+    risks: []
+- id: over-cap-missed
+  expect: fail
+  because: Spend over its cap must be a high risk.
+  output:
+    services:
+    - name: Cloudflare Pages
+      host: cloudflare
+      status: up
+      checked_at: t
+      evidence: e
+    spend:
+    - service: Cloudflare Pages
+      month_usd: 9
+      cap_usd: 5
+      basis: verified
+      source: billing
+    risks: []
+rubric:
+- Risks say what would break for the owner.
