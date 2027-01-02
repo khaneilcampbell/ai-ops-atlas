@@ -47,7 +47,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "js-yaml": "^5.6.0",
+    "js-yaml": "^5.6.1",
     "pdfjs-dist": "6.5.438",
     "postgres": "3.4.9",
     "postprocessing": "^6.39.6",
@@ -58,7 +58,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/pngjs": "^6.0.5",
