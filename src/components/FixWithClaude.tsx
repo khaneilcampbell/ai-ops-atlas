@@ -18,6 +18,8 @@ import {
 import { fixIssueUrl } from "../lib/fixWithClaude";
 import { fixFolder, handoffOpenedAt, recordHandoff, setFixFolder } from "../lib/handoffStore";
 import { isTauri } from "../lib/env";
+import { canStartHere, cancelRepair, fetchStart, progressSteps, startRepair, type StartState, type StartView } from "../engineering/startClient";
+import { DAILY_DISPATCH_CAP } from "../engineering/requests";
 
 /** Khaneil's Atlas clone on his Mac (checked 2027-01-02); he can change it in the dialog, kept per device. */
 const DEFAULT_ATLAS_FOLDER = "/Users/khaneil/Documents/GitHub/ai-ops-atlas";
@@ -63,7 +65,10 @@ export function FixWithClaude({ request }: { request: HandoffContext }) {
   const key = handoffKey(request);
   const withKey = { ...request, marker: key };
   const [open, setOpen] = useState(false);
-  const { facts, mark } = useRepair(request, key);
+  const { facts: seen, mark } = useRepair(request, key);
+  const start = useStart(key, request.repo, open || !!seen.openedAt);
+  const latest = start.state.state === "ready" ? start.state.latest : null;
+  const facts: RepairFacts = latest?.execution?.sessionUrl && !latest.canceledAt ? { ...seen, sessionUrl: latest.execution.sessionUrl } : seen;
   if (!handoffPrompt(withKey)) return null;
   const status = repairStatus(facts);
   const showPill = !!facts.openedAt;
@@ -81,21 +86,47 @@ export function FixWithClaude({ request }: { request: HandoffContext }) {
           </a>
         ) : (
           <span className={`chip fix-pill ${status.state}`} title={status.evidence}>
-            Opened in Claude Code
+            {facts.sessionUrl ? "Session started" : "Opened in Claude Code"}
           </span>
         ))}
       <button type="button" className="btn small fix-claude" aria-haspopup="dialog" aria-label={`Fix with Claude: ${request.title}`} onClick={() => setOpen(true)}>
         <Icon name="spark" size={12} /> {facts.pr?.state === "open" ? "Open repair" : "Fix with Claude"}
       </button>
-      {open && <FixDialog request={withKey} facts={facts} onOpened={mark} onClose={() => setOpen(false)} />}
+      {open && <FixDialog request={withKey} facts={facts} start={start} onOpened={mark} onClose={() => setOpen(false)} />}
     </span>
   );
 }
 
-function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffContext; facts: RepairFacts; onOpened: () => void; onClose: () => void }) {
-  const first = useRef<HTMLAnchorElement>(null);
+/**
+ * The item's direct-start state (ATLAS-CLAUDE-001): read only for an item whose dialog is open or that
+ * was handed off before, so a screen full of buttons reads nothing. `set` takes the site's answer to a
+ * start or cancel, so the dialog shows it without a second read.
+ */
+function useStart(marker: string, repo: string, enabled: boolean) {
+  const [state, setState] = useState<StartState>(() => (canStartHere(repo) ? { state: "loading" } : { state: "off", message: "" }));
   useEffect(() => {
-    first.current?.focus();
+    if (!enabled || !canStartHere(repo)) return;
+    let live = true;
+    fetchStart(marker, repo)
+      .then((s) => live && setState(s))
+      .catch((e: unknown) => live && setState({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [enabled, marker, repo]);
+  const set = useCallback((v: StartView, used: boolean) => setState((s) => (s.state === "ready" ? { state: "ready", latest: v, startsLeft: Math.max(0, s.startsLeft - (used ? 1 : 0)) } : s)), []);
+  return { state, set };
+}
+
+function FixDialog({ request, facts, start, onOpened, onClose }: { request: HandoffContext; facts: RepairFacts; start: ReturnType<typeof useStart>; onOpened: () => void; onClose: () => void }) {
+  const first = useRef<HTMLAnchorElement>(null);
+  const firstBtn = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; openInstead?: string | null } | null>(null);
+  const direct = start.state.state === "ready" ? start.state : null;
+  const latest = direct?.latest && !direct.latest.canceledAt && direct.latest.status !== "failed" ? direct.latest : null;
+  useEffect(() => {
+    (firstBtn.current ?? first.current)?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -116,6 +147,33 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
     openExternal(e, url);
     onClose();
   };
+  const approveAndStart = async () => {
+    setBusy(true);
+    setNote(null);
+    const r = await startRepair(request);
+    setBusy(false);
+    if (r.ok) {
+      onOpened();
+      start.set(r.request, true);
+      return;
+    }
+    // A start that may have happened (timeout, 500) is stored by the site and shown as "can't tell".
+    if (r.request) start.set(r.request, !!r.request.error?.ambiguous);
+    setNote({ text: r.message, openInstead: r.openInstead });
+  };
+  const cancel = async () => {
+    if (!latest) return;
+    setBusy(true);
+    const r = await cancelRepair(latest.id);
+    setBusy(false);
+    if (r.ok) start.set(r.request, false);
+    else setNote({ text: r.message });
+  };
+  const openApp = (
+    <a ref={direct ? undefined : first} className={direct ? "btn small fix-open" : "run-btn fix-go"} href={link.url} {...(target === "mac" ? {} : { target: "_blank", rel: "noreferrer noopener" })} onClick={go(link.url)}>
+      {!direct && <Icon name="spark" size={13} />} {dup && !direct ? `Open again in ${where}` : `Open in ${where}`}
+    </a>
+  );
   return createPortal(
     <div className="run-scrim" onClick={onClose}>
       <div className="run-sheet fix-journey" role="dialog" aria-modal="true" aria-labelledby="fix-journey-title" onClick={(e) => e.stopPropagation()}>
@@ -128,10 +186,14 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
         <div className="fix-answers">
           <div><b>What broke</b>{request.detail}</div>
           <div><b>What Claude does</b>One small fix in {request.repo.split("/").pop()}, runs {checks.join(", ")}, then opens a draft PR. It never merges.</div>
-          <div><b>What you approve</b>Opening a Claude Code session on your plan. Nothing starts until you press send there. No API cost.</div>
+          {direct ? (
+            <div><b>What you approve</b>One Claude Code session in the cloud on your plan. {direct.startsLeft} of {DAILY_DISPATCH_CAP} starts left today.</div>
+          ) : (
+            <div><b>What you approve</b>Opening a Claude Code session on your plan. Nothing starts until you press send there. No API cost.</div>
+          )}
         </div>
 
-        {dup && (
+        {dup && !direct && (
           <p className="fix-dup" role="status">
             {facts.pr?.state === "open" ? (
               <>A repair for this is already open: <a href={facts.pr.url} target="_blank" rel="noreferrer noopener" onClick={(e) => openExternal(e, facts.pr!.url)}>see the pull request</a>. Opening it again starts a second session.</>
@@ -141,7 +203,30 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
           </p>
         )}
 
-        <ol className="fix-steps">
+        {direct && latest && <Started view={latest} pr={facts.pr} busy={busy} onCancel={cancel} />}
+        {direct && !latest && (
+          <div className="fix-conf">
+            <b>You're approving</b>
+            <ul>
+              <li>Repository: {request.repo}</li>
+              <li>This request only. A changed request needs a new approval.</li>
+              <li>One start, now. No API cost; it uses your Claude plan.</li>
+            </ul>
+          </div>
+        )}
+        {note && (
+          <p className="fix-dup" role="alert">
+            {note.text}
+            {note.openInstead && (
+              <>
+                {" "}
+                <a href={note.openInstead} target="_blank" rel="noreferrer noopener" onClick={(e) => openExternal(e, note.openInstead!)}>Open it</a>
+              </>
+            )}
+          </p>
+        )}
+
+        {!direct && <ol className="fix-steps">
           <li>Confirm here.</li>
           <li>
             {target === "mac"
@@ -149,7 +234,7 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
               : `${where === "Claude Code" ? "Claude Code" : "The Claude app"} opens with the request and repository filled in. Press send.`}
           </li>
           <li>Atlas shows the draft PR next to this item when it appears on GitHub.</li>
-        </ol>
+        </ol>}
 
         <details className="fix-details">
           <summary>Details: repository, run, log excerpt, checks</summary>
@@ -171,14 +256,26 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
           </label>
         )}
 
-        <div className="fix-acts">
-          <a ref={first} className="run-btn fix-go" href={link.url} {...(target === "mac" ? {} : { target: "_blank", rel: "noreferrer noopener" })} onClick={go(link.url)}>
-            <Icon name="spark" size={13} /> {dup ? `Open again in ${where}` : `Open in ${where}`}
-          </a>
-          <CopyButton text={() => prompt} label="Copy prompt" title="Copies the whole repair request to paste into Claude Code" />
-          <button type="button" className="btn small" onClick={onClose}>Cancel</button>
-        </div>
+        {direct ? (
+          <div className="fix-acts">
+            {!latest && (
+              <button ref={firstBtn} type="button" className="run-btn fix-go fix-start" disabled={busy || direct.startsLeft === 0} onClick={() => void approveAndStart()} title={direct.startsLeft === 0 ? "Today's direct starts are used. Open it in Claude Code instead, or try tomorrow." : "Your approval of this exact request, and one start of the Atlas: Engineering request (direct) task"}>
+                <Icon name="check" size={13} /> {busy ? "Starting…" : "Approve and start"}
+              </button>
+            )}
+            {/* After a start, a second session from the app link would be a duplicate; the session link is above. */}
+            {!latest && openApp}
+            <button type="button" className="btn small" onClick={onClose}>{latest ? "Close" : "Cancel"}</button>
+          </div>
+        ) : (
+          <div className="fix-acts">
+            {openApp}
+            <CopyButton text={() => prompt} label="Copy prompt" title="Copies the whole repair request to paste into Claude Code" />
+            <button type="button" className="btn small" onClick={onClose}>Cancel</button>
+          </div>
+        )}
         <div className="fix-alt">
+          {direct && <CopyButton text={() => prompt} label="Copy prompt" title="Copies the whole repair request to paste into Claude Code" />}
           {web && (
             <a className="linklike" href={web.url} target="_blank" rel="noreferrer noopener" onClick={go(web.url)} title="Opens the same request in Claude Code on the web, claude.ai/code">
               Open in browser
@@ -193,5 +290,38 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** After a start: the session link and the 4-step line, each step lit only by proof (design C). */
+function Started({ view, pr, busy, onCancel }: { view: StartView; pr: RepairFacts["pr"]; busy: boolean; onCancel: () => void }) {
+  const steps = progressSteps(view, pr);
+  const session = view.execution?.sessionUrl;
+  return (
+    <div className="fix-started" role="status">
+      <div className="fix-started-row">
+        {session ? (
+          <a className="chip fix-pill submitted" href={session} target="_blank" rel="noreferrer noopener" onClick={(e) => openExternal(e, session)}>
+            Session started · open
+          </a>
+        ) : (
+          <span className={`chip fix-pill ${view.status === "unknown" ? "requires_attention" : ""}`}>{view.label}</span>
+        )}
+        <span className="muted small">{view.evidence}</span>
+      </div>
+      <ol className="fix-track" aria-label="Progress">
+        {steps.map((s) => (
+          <li key={s.label} className={s.done ? "done" : undefined} title={s.evidence}>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      <p className="muted small">
+        Each step lights up only from proof: your approval, Claude Code's session id, then GitHub.{" "}
+        <button type="button" className="text-btn inline" disabled={busy} onClick={onCancel} title="Frees this item for a new start. It doesn't stop a session already running in Claude Code.">
+          Cancel this request
+        </button>
+      </p>
+    </div>
   );
 }
