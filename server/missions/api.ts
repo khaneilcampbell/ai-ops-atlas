@@ -182,7 +182,7 @@ export async function withDeps<T>(
     if (seams.adapter) return seams.adapter;
     const configured = runtimeConfigured(env);
     const online = configured ? await workerOnline(db, seams.now ? seams.now() : Date.now()).catch(() => false) : false;
-    return routedAdapter(missionAdapter(env), { configured, online, db });
+    return routedAdapter(missionAdapter(env), { configured, online, db, ...(seams.now ? { now: seams.now } : {}) });
   };
   const build = async (db: Db): Promise<Deps> => ({
     db,

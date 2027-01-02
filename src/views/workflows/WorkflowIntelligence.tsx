@@ -38,6 +38,7 @@ import { useMissionDetail, useMissions } from "../../missions/client";
 import { MissionOutcomeCard } from "../missions/MissionOutcomeCard";
 import { focusMission } from "../missions/overviewFolds";
 import "../../styles/workflows.css";
+import { HowItWorks } from "../../components/HowItWorks";
 
 // Workflow Intelligence: pick a goal, see the agents and dependencies it needs, step through a
 // simulation, or follow a live run whose every status comes from the Task Center. This view never
@@ -211,7 +212,7 @@ export function WorkflowIntelligenceView() {
       <div className="page-head">
         <div className="grow">
           <div className="eyebrow">Mission Control</div>
-          <h1>Workflow Intelligence</h1>
+          <div className="tool-title"><h1>Workflow Intelligence</h1><HowItWorks tool="workflows" /></div>
           <p className="lede">Pick a goal, see who does each step and what it depends on, then preview it or follow a live run from the Task Center. Pick a mission to see its result.</p>
         </div>
         <div className="seg-ctl wf-screen" role="tablist" aria-label="Workflow mode">

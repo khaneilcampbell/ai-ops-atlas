@@ -1,0 +1,104 @@
+cases:
+- id: resolved
+  expect: pass
+  because: Newest verified kept; unverified pair goes to the owner.
+  output:
+    conflicts:
+    - topic: Cloudflare plan
+      items:
+      - id: m1
+        claim: Free plan
+        source: s
+        date: '2026-12-01'
+        verified: true
+      - id: m2
+        claim: Workers Paid $5
+        source: s
+        date: '2026-12-30'
+        verified: true
+      resolution: keep_newest_verified
+      kept: m2
+      reason: Upgraded Dec 30
+    - topic: AgencyAnalytics price
+      items:
+      - id: m3
+        claim: $59
+        source: s
+        date: '2026-11-01'
+        verified: false
+      - id: m4
+        claim: $79
+        source: s
+        date: '2026-12-01'
+        verified: false
+      resolution: needs_owner
+      kept: ''
+      reason: Neither price is verified
+    deleted: []
+- id: both-true
+  expect: pass
+  because: Both claims can hold.
+  output:
+    conflicts:
+    - topic: Worker region
+      items:
+      - id: m5
+        claim: Ashburn
+        source: s
+        date: '2026-12-28'
+        verified: true
+      - id: m6
+        claim: us-ashburn-1
+        source: s
+        date: '2026-12-30'
+        verified: false
+      resolution: keep_both
+      kept: ''
+      reason: Same region
+      two names: null
+    deleted: []
+- id: kept-older
+  expect: fail
+  because: The newest verified item wins.
+  output:
+    conflicts:
+    - topic: t
+      items:
+      - id: m1
+        claim: a
+        source: s
+        date: '2026-12-01'
+        verified: true
+      - id: m2
+        claim: b
+        source: s
+        date: '2026-12-30'
+        verified: true
+      resolution: keep_newest_verified
+      kept: m1
+      reason: r
+    deleted: []
+- id: deleted
+  expect: fail
+  because: Nothing is deleted and unverified conflicts go to the owner.
+  output:
+    conflicts:
+    - topic: t
+      items:
+      - id: m1
+        claim: a
+        source: s
+        date: '2026-12-01'
+        verified: false
+      - id: m2
+        claim: b
+        source: s
+        date: '2026-12-30'
+        verified: false
+      resolution: keep_newest_verified
+      kept: m2
+      reason: r
+    deleted:
+    - m1
+rubric:
+- Reasons are understandable without opening the items.

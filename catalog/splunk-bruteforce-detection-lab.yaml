@@ -341,6 +341,12 @@ agents:
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'CrewAI operations crew: free Gemini (intelligence.gemini_free) for one security review call a run, Atlas-computed counts and states only (Khaneil''s card 2026-12-19). No live call yet'
     registry:
+      # Skills by role (ATLAS-KNOW-001, Khaneil 2026-12-31): assigned, not yet proven. A skill runs only when
+      # this agent's grants already hold its tools; planned ones (executive, incident) never run yet.
+      skills:
+        foundational: [evidence-validation, report-generation, risk-security-awareness, self-evaluation]
+        departmental: [threat-intelligence, security-posture-assessment, vulnerability-analysis, threat-modeling, incident-investigation]
+        specialized: []
       identity:
         display_name: Connor Walsh
         accent: "#38BDF8"

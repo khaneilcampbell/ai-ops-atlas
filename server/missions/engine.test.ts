@@ -1458,6 +1458,54 @@ describe("live dispatch (Phase 2)", () => {
     expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1]);
   });
 
+  it("stops after a crew fails its own checks, and keeps which checks failed (VELOCITY-001)", async () => {
+    const { m, d, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")!;
+    // The cloud worker's shape for ATLAS-021 on 2027-01-02: the count in the summary, the checks in findings.
+    const summary = "The crew finished but 3 check(s) failed, so nothing is offered as a result.";
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION,
+      message_id: `rt-fail-${e.idempotency_key.slice(-40)}`,
+      mission_id: e.mission_id,
+      task_id: e.task_id,
+      source_department: "product_growth",
+      source_agent: e.agent_id,
+      target_department: "agent_operations",
+      target_agent: "agent-operations-lead",
+      message_type: "failure_notification",
+      objective: "Research",
+      status: "failed",
+      summary,
+      findings: [
+        summary,
+        "security_review: security_review.F1.evidence: cite the data blocks Atlas sent",
+        "security_review: security_review.F2.evidence: cite the data blocks Atlas sent",
+        "action_plan: action_plan.3: a step that changes production, access or spending must say needs_approval",
+      ],
+      deliverable_ids: [],
+      evidence_refs: [],
+      dependencies: [],
+      approval_required: false,
+      correlation_id: e.correlation_id,
+      attempt: e.attempt,
+      idempotency_key: e.idempotency_key,
+      nonce: e.nonce,
+      dry_run: false,
+      sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    const t = await task(m.id, "market-research");
+    // One run, not three: the retry would meet the same checks with the same input.
+    expect(t.attempts).toBe(1);
+    expect(t.state).toBe("failed");
+    expect(t.error).toContain("3 check(s) failed");
+    expect(t.error).toContain("security_review evidence: cite the data blocks Atlas sent (2 times)");
+    expect(t.error).toContain("must say needs_approval");
+    expect(t.error).toContain("Atlas didn't retry");
+    await advance(d, m.id);
+    expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1]);
+  });
+
   it("finishes the step after the report when n8n's first call was cut off, and its retry moves the mission on", async () => {
     // ATLAS-002 (2026-12-04): the competitor report was stored, the step after it never ran, and
     // n8n's retry got "duplicate". The report step stayed pending.

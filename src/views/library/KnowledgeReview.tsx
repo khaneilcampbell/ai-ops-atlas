@@ -9,6 +9,14 @@ import { fetchMissions } from "../../missions/client";
 import { fetchStoredStrategy } from "../../strategy/client";
 import { dayKey } from "../../lib/timezone";
 import { readFeedFile } from "./feedFile";
+import { HowItWorks } from "../../components/HowItWorks";
+import { readBookFile } from "./bookFile";
+import { isTauri } from "../../lib/env";
+import { type Book } from "../../learning/book";
+import { type PrincipleCard } from "../../learning/cards";
+import { sendCards, studyBook, type StudyProgress, type StudyResult } from "../../learning/client";
+import { studyPlan } from "../../learning/plan";
+import { LEARNING_CATEGORIES, resourceProblem, slugOf, type LearningCategory, type LearningResource } from "../../learning/resource";
 import {
   decideIntake,
   defaultReviewDate,
@@ -105,7 +113,12 @@ export function KnowledgeReview() {
 }
 
 function Intro() {
-  return <p className="lib-sub">Passages screened from what you add. Each one goes to every agent in its area at once, marked unreviewed. Approving marks it trusted, ticking agents keeps it to them, and rejecting takes it back.</p>;
+  return (
+    <>
+      <div className="kr-head"><h3 className="kr-title">Knowledge review</h3><HowItWorks tool="knowledge-review" /></div>
+      <p className="lib-sub">Passages screened from what you add. Each one goes to every agent in its area at once, marked unreviewed. Approving marks it trusted, ticking agents keeps it to them, and rejecting takes it back.</p>
+    </>
+  );
 }
 
 // ── Add knowledge (read and screened on this device) ─────────────────────────
@@ -132,7 +145,20 @@ function useLinkOptions(): LinkOption[] {
   return options;
 }
 
+/** The two ways in (ATLAS-LEARN-001 layout A, Khaneil 2026-12-31): files or paste, or one book studied by Yusuf. */
 function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: KnowledgeBatch | null) => void }) {
+  const [mode, setMode] = useState<"files" | "book">("files");
+  const pills = (
+    <div className="kr-tabs kr-modes" role="tablist" aria-label="What to add">
+      {([["files", "Files or paste"], ["book", "A book or long document"]] as const).map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => setMode(id)}>{label}</button>
+      ))}
+    </div>
+  );
+  return mode === "book" ? <AddBook pills={pills} onClose={onClose} onSent={onSent} /> : <AddFiles pills={pills} onClose={onClose} onSent={onSent} />;
+}
+
+function AddFiles({ pills, onClose, onSent }: { pills: React.ReactNode; onClose: () => void; onSent: (b: KnowledgeBatch | null) => void }) {
   const [sources, setSources] = useState<FeedSource[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [paste, setPaste] = useState("");
@@ -237,8 +263,10 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
     <section className="kr-import" aria-label="Add knowledge">
       <div className="kr-import-head">
         <b>Add knowledge</b>
+        <HowItWorks tool="add-knowledge" compact />
         <button type="button" className="lib-link" onClick={onClose}>Close</button>
       </div>
+      {pills}
       <label
         className={`kr-drop${over ? " over" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
@@ -282,6 +310,170 @@ function AddKnowledge({ onClose, onSent }: { onClose: () => void; onSent: (b: Kn
       )}
       {note && <p className={`kr-note ${note.ok ? "" : "bad"}`} role={note.ok ? "status" : "alert"}>{note.message}</p>}
     </section>
+  );
+}
+
+// ── A book or long document (ATLAS-LEARN-001 L-3) ────────────────────────────
+// Read on this device; the plan shows chapters, calls and cost before anything is sent. One confirm
+// starts the study (Mac app only: each part goes to Yusuf's capped Claude share); the cards that pass
+// the checks are shown, and only "Send for review" queues them, held until Khaneil approves each.
+
+const CATEGORY_LABEL: Record<LearningCategory, string> = { productivity: "Productivity", operations: "Operations", engineering: "Engineering", business: "Business", leadership: "Leadership", marketing: "Marketing", finance: "Finance", personal: "Personal growth", research: "Research", other: "Other" };
+const money = (n: number) => `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}`;
+
+function AddBook({ pills, onClose, onSent }: { pills: React.ReactNode; onClose: () => void; onSent: (b: KnowledgeBatch | null) => void }) {
+  const { catalog } = useAtlas();
+  const linkOptions = useLinkOptions();
+  const objectiveOptions = linkOptions.filter((o) => o.link.kind === "objective");
+  const [file, setFile] = useState<{ book: Book; sha256: string; name: string } | null>(null);
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [category, setCategory] = useState<LearningCategory>("productivity");
+  const [outcome, setOutcome] = useState("");
+  const [readers, setReaders] = useState<string[]>([]);
+  const [objectives, setObjectives] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [progress, setProgress] = useState<StudyProgress | null>(null);
+  const [result, setResult] = useState<StudyResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null);
+  const app = isTauri();
+  const plan = useMemo(() => (file ? studyPlan(file.book) : null), [file]);
+  const resource: LearningResource | null = file
+    ? { slug: slugOf(title), title: title.trim(), author: author.trim() || null, category, format: file.book.format, sha256: file.sha256, outcome: outcome.trim(), agents: readers, objectives, addedAt: new Date().toISOString() }
+    : null;
+  const problem = resource ? resourceProblem(resource) : null;
+  const studying = progress !== null && result === null;
+
+  const choose = async (list: FileList | null | undefined) => {
+    const f = list?.[0];
+    if (!f) return;
+    setError(null);
+    setNote(null);
+    setResult(null);
+    setSent(false);
+    setReading(true);
+    const r = await readBookFile(f);
+    setReading(false);
+    if (!r.ok) return setError(r.error);
+    setFile({ book: r.book, sha256: r.sha256, name: r.name });
+    setTitle((t) => t || r.title);
+  };
+  const toggleReader = (id: string) => setReaders((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
+  const study = async () => {
+    if (!resource || !plan) return;
+    setConfirming(false);
+    setNote(null);
+    setProgress({ done: 0, total: plan.chunks.length, cards: 0, spentUsd: 0 });
+    const roster = (readers.length ? readers : nameableAgents()).slice(0, 30).map((id) => ({ id, role: identityFor(id, catalog.agents).role }));
+    const r = await studyBook(resource, plan, roster, setProgress);
+    setResult(r);
+  };
+  const send = async () => {
+    if (!resource || !result) return;
+    setBusy(true);
+    const r = await sendCards(result.cards, resource);
+    setBusy(false);
+    setNote({ ok: r.ok, message: r.message });
+    onSent(r.ids.length ? { id: `b-${Date.now()}`, at: new Date().toISOString(), ids: r.ids, agents: readers, link: null } : null);
+    if (r.ok) setSent(true);
+  };
+
+  return (
+    <section className="kr-import" aria-label="Add knowledge">
+      <div className="kr-import-head">
+        <b>Add knowledge</b>
+        <HowItWorks tool="add-knowledge" compact />
+        <button type="button" className="lib-link" onClick={onClose}>Close</button>
+      </div>
+      {pills}
+      <label className="kr-drop">
+        <input type="file" accept=".epub,.pdf,.md,.markdown,.txt" onChange={(e) => { void choose(e.target.files); e.target.value = ""; }} disabled={reading || studying || busy} />
+        <b>{reading ? "Reading…" : file ? file.name : "Choose an EPUB or PDF"}</b>
+        <span>Read on this device. The file stays here; only the parts you choose to study are sent, one at a time.</span>
+      </label>
+      {error && <p className="kr-note bad" role="alert">{error}</p>}
+      {file && plan && (
+        <>
+          <div className="kr-fields">
+            <label className="kr-field">Title<input type="text" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} disabled={studying} /></label>
+            <label className="kr-field">Author<input type="text" value={author} maxLength={120} onChange={(e) => setAuthor(e.target.value)} disabled={studying} /></label>
+            <label className="kr-field">Category
+              <select value={category} onChange={(e) => setCategory(e.target.value as LearningCategory)} disabled={studying}>
+                {LEARNING_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+              </select>
+            </label>
+            {objectiveOptions.length > 0 && (
+              <label className="kr-field">Objectives (optional)
+                <select value="" onChange={(e) => e.target.value && setObjectives((o) => (o.includes(e.target.value) ? o : [...o, e.target.value].slice(0, 20)))} disabled={studying}>
+                  <option value="">{objectives.length ? objectives.join(", ") : "+ Add objective"}</option>
+                  {objectiveOptions.filter((o) => !objectives.includes(o.link.code)).map((o) => <option key={o.value} value={o.link.code}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+          <label className="kr-field kr-outcome">What should Atlas learn?
+            <textarea value={outcome} maxLength={500} onChange={(e) => setOutcome(e.target.value)} placeholder="For example: daily routines and accountability for missions and my objectives" disabled={studying} />
+          </label>
+          <Readers picked={readers} toggle={toggleReader} suggested={["agent-operations-lead"]} disabled={studying} legend="Who may read the cards (optional)" holdNote />
+          <p className="kr-sum kr-plan">{plan.summary}</p>
+          {file.book.skipped.length > 0 && <p className="kr-fmt">Left out: {file.book.skipped.slice(0, 3).join("; ")}{file.book.skipped.length > 3 ? ` and ${file.book.skipped.length - 3} more` : ""}.</p>}
+          {!result && !studying && (
+            <div className="kr-actions">
+              {confirming ? (
+                <>
+                  <button type="button" className="kr-ok" onClick={study}>Yes, spend up to {money(plan.capUsd)}</button>
+                  <button type="button" onClick={() => setConfirming(false)}>Not now</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="kr-ok" disabled={!app || !!problem || !plan.withinCap} onClick={() => setConfirming(true)}>Study with Yusuf</button>
+                  <button type="button" onClick={onClose}>Plan only, no model</button>
+                </>
+              )}
+            </div>
+          )}
+          {confirming && <p className="kr-hint kr-confirm">Yusuf studies {plan.chunks.length} part{plan.chunks.length === 1 ? "" : "s"} on his Claude share, about {money(plan.costUsd)}. Atlas stops before any part that could pass {money(plan.capUsd)} for this book.</p>}
+          {!app && <p className="kr-hint">Studying runs in the Mac app. This page shows the plan only.</p>}
+          {app && problem && !result && <p className="kr-hint">{problem}</p>}
+          {studying && progress && <p className="kr-sum" role="status">Studying part {Math.min(progress.done + 1, progress.total)} of {progress.total} · {progress.cards} card{progress.cards === 1 ? "" : "s"} so far · {money(progress.spentUsd)} spent</p>}
+          {result && <StudyOutcome r={result} total={plan.chunks.length} busy={busy} sent={sent} onSend={send} onClose={onClose} />}
+        </>
+      )}
+      {note && <p className={`kr-note ${note.ok ? "" : "bad"}`} role={note.ok ? "status" : "alert"}>{note.message}</p>}
+    </section>
+  );
+}
+
+function StudyOutcome({ r, total, busy, sent, onSend, onClose }: { r: StudyResult; total: number; busy: boolean; sent: boolean; onSend: () => void; onClose: () => void }) {
+  const [more, setMore] = useState(false);
+  return (
+    <div className="kr-study">
+      <p className="kr-sum" role="status">
+        Studied {r.studied} of {total} part{total === 1 ? "" : "s"} for {money(r.spentUsd)}. {r.cards.length} card{r.cards.length === 1 ? "" : "s"} kept
+        {r.setAside.length ? `, ${r.setAside.length} set aside by the checks` : ""}{r.dropped ? `, ${r.dropped} duplicates left out` : ""}.
+      </p>
+      {r.stopped && <p className="kr-note bad" role="alert">{r.stopped}</p>}
+      {r.cards.length > 0 && (
+        <ul className="kr-cards">
+          {(more ? r.cards : r.cards.slice(0, 5)).map((c: PrincipleCard, i) => (
+            <li key={`${c.chunk}-${i}`}><b>{c.title}</b><span>{c.principle}</span><em>Use: {c.application}</em></li>
+          ))}
+        </ul>
+      )}
+      {r.cards.length > 5 && !more && <button type="button" className="lib-link" onClick={() => setMore(true)}>Show all {r.cards.length} cards</button>}
+      {r.setAside.length > 0 && (
+        <details className="kr-aside"><summary>Why {r.setAside.length} were set aside</summary><ul>{r.setAside.slice(0, 20).map((x, i) => <li key={i}>{x}</li>)}</ul></details>
+      )}
+      <div className="kr-actions">
+        {r.cards.length > 0 && !sent && <button type="button" className="kr-ok" disabled={busy} onClick={onSend}>{busy ? "Sending…" : `Send ${r.cards.length} for review`}</button>}
+        <button type="button" disabled={busy} onClick={onClose}>Close</button>
+      </div>
+      {r.cards.length > 0 && !sent && <p className="kr-hint">Each card waits in Waiting as theory. No agent reads one until you approve it.</p>}
+    </div>
   );
 }
 

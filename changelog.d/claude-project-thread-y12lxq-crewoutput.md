@@ -1,0 +1,1 @@
+- 2026-12-31 · Crew answers from Claude are no longer cut off: Claude now gets the same answer length as Gemini for each crew step (#887)

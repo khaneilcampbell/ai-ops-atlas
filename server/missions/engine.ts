@@ -33,6 +33,7 @@ import { assignAgents } from "../../src/missions/assign";
 import { decideScheduledStart, deferralKey, dueOrder, validateSchedule, type MissionSchedule } from "../../src/missions/schedule";
 import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
+import { budgetAdmission, budgetAsk, budgetBinding, budgetReason, budgetWarning } from "../../src/missions/budgetAdmission";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
 import { injectionIn, secretIn } from "../../src/intelligence/guard";
 import {
@@ -79,6 +80,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { checkOnArrival } from "../accountability/engine";
 import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } from "../../src/missions/itOpsIncident";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
@@ -355,6 +357,12 @@ export interface MissionAdapter {
    * ATLAS-022's log named n8n for a step the cloud worker ran, which read as a second actor doing the work.
    */
   channel?: (work: string) => "n8n" | "cloud-worker";
+  /**
+   * Why this work must not be sent right now although the adapter supports it, or null. The cloud queue's
+   * automatic run brake (src/missions/runBrake.ts, RND-02) answers here; asked only for a step about to be sent,
+   * with the engine's own database handle (inside its transaction).
+   */
+  refusal?: (work: string, db: Db) => Promise<string | null>;
 }
 
 /**
@@ -1210,7 +1218,7 @@ async function approvalState(
   db: Db,
   approvalId: string | null,
   binding: Parameters<typeof bindingHash>[0],
-  key: "mission" | "gate",
+  key: "mission" | "gate" | "budget",
 ): Promise<ApprovalState> {
   if (!approvalId)
     return { ok: false, state: "invalid", reason: "No approval was filed." };
@@ -1426,6 +1434,26 @@ async function step(
   // Approvals Khaneil decided in the Task Center.
   for (const t of tasks) {
     if (t.state !== "awaiting_approval") continue;
+    // RND-01: a budget raise Khaneil decided (one approval per over-budget step).
+    const raise = t.kind === "approval_gate" ? null : await budgetRaiseOf(db, t.approval_id);
+    if (raise) {
+      const check = await approvalState(d, db, t.approval_id, budgetBinding(m.id, t.plan_key, { ...raise, agent: t.agent_id, work: t.work, maxCostUsd: t.max_cost_usd }), "budget");
+      if (check.ok) {
+        // Raised only from the amount Khaneil saw; if the budget changed meanwhile the step is checked again.
+        const now = await db.query<{ n: number }>("UPDATE atlas.missions SET budget_usd = $3, updated_at = now() WHERE id = $1 AND budget_usd = $2 RETURNING 1 AS n", [m.id, raise.fromUsd, raise.toUsd]);
+        if (now.length) {
+          m.budget_usd = raise.toUsd;
+          await logEvent(db, { missionId: m.id, taskId: t.id, kind: "budget.raised", actor: EXECUTIVE_OWNER, detail: `Khaneil raised the budget from $${raise.fromUsd.toFixed(2)} to $${raise.toUsd.toFixed(2)} for "${t.title}".`, key: `budget-raised-${t.approval_id}` });
+        }
+        await moveTask(db, m, t, "ready", EXECUTIVE_OWNER, {}, now.length ? `Khaneil raised the budget to $${raise.toUsd.toFixed(2)}` : "The budget changed since the ask; checked again");
+        moved = true;
+      } else if (check.state !== "pending") {
+        const reason = `Khaneil kept the budget at $${raise.fromUsd.toFixed(2)} (${check.reason}), so this step didn't run. Press Retry to ask again.`;
+        await moveTask(db, m, t, "blocked", EXECUTIVE_OWNER, { blocked_reason: short(reason, 1000) }, reason);
+        moved = true;
+      }
+      continue;
+    }
     const binding =
       t.kind === "approval_gate"
         ? gateBinding(m.id, t.plan_key, authorizedBy(tasks, t))
@@ -1553,6 +1581,13 @@ async function step(
       moved = true;
       continue;
     }
+    // RND-02: a kind of cloud work that keeps failing is held for a while instead of being sent again.
+    const held = m.mode === "live" && d.adapter?.refusal ? await d.adapter.refusal(t.work, db).catch(() => null) : null;
+    if (held) {
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(held, 1000) }, held);
+      moved = true;
+      continue;
+    }
     if (m.mode === "live") {
       const measured = await measuredCalls(db, m.id);
       const limit = missionLimitRefusal({
@@ -1575,6 +1610,27 @@ async function step(
     const reserved = fresh
       .filter((x) => x.state === "dispatching" || x.state === "running")
       .reduce((s, x) => s + x.max_cost_usd, 0);
+    // RND-01: a live paid step past the budget asks Khaneil to raise it instead of stopping the mission;
+    // 80% used is noted once per budget amount. A raise past the autonomy ceiling isn't offered: the step
+    // is refused below as before.
+    if (m.mode === "live" && t.max_cost_usd > 0 && t.max_cost_usd <= MISSION_LIMITS.maxTaskCostUsd) {
+      const adm = budgetAdmission({ budgetUsd: m.budget_usd, spentUsd: spent, reservedUsd: reserved, costUsd: t.max_cost_usd });
+      if (adm.kind === "raise") {
+        const over = d.ceiling
+          ? await d.ceiling().then((c) => (typeof c === "string" ? [c] : ceilingRefusals(c, { mode: m.mode, autonomy: m.autonomy, budgetUsd: adm.toUsd, deadline: null, now: nowOf(d) }))).catch(() => ["The autonomy ceiling couldn't be read."])
+          : [];
+        if (!over.length) {
+          const reason = budgetReason(t.max_cost_usd, adm, m.budget_usd);
+          const raise = { fromUsd: m.budget_usd, toUsd: adm.toUsd };
+          await fileApprovalRow(d, db, m, t, budgetAsk(m.code, t.title, t.agent_id, adm, m.budget_usd), reason, "budget", budgetBinding(m.id, t.plan_key, { ...raise, agent: t.agent_id, work: t.work, maxCostUsd: t.max_cost_usd }), raise);
+          await moveTask(db, m, t, "awaiting_approval", MISSION_COORDINATOR, {}, reason);
+          moved = true;
+          continue;
+        }
+      } else if (adm.kind === "warn") {
+        await logEvent(db, { missionId: m.id, taskId: t.id, kind: "budget.warning", actor: MISSION_COORDINATOR, detail: budgetWarning(adm, m.budget_usd), key: `budget-warn-${m.id}-${m.budget_usd.toFixed(2)}` });
+      }
+    }
     const a = authorizeMissionTask({
       missionAutonomy: m.autonomy,
       mode: m.mode,
@@ -1653,6 +1709,14 @@ function taskBinding(m: MissionRow, t: TaskRow) {
   };
 }
 
+/** The raise a budget approval asks for (RND-01), or null for any other approval. */
+async function budgetRaiseOf(db: Db, approvalId: string | null): Promise<{ fromUsd: number; toUsd: number } | null> {
+  if (!approvalId) return null;
+  const [a] = await db.query<{ payload: unknown }>("SELECT payload FROM atlas.approvals WHERE id = $1", [approvalId]);
+  const b = json<Record<string, { fromUsd?: unknown; toUsd?: unknown }>>(a?.payload, {}).budget;
+  return b && typeof b.fromUsd === "number" && typeof b.toUsd === "number" ? { fromUsd: b.fromUsd, toUsd: b.toUsd } : null;
+}
+
 async function fileApprovalRow(
   d: Deps,
   db: Db,
@@ -1660,8 +1724,9 @@ async function fileApprovalRow(
   t: TaskRow,
   action: string,
   context: string,
-  key: "gate" | "mission",
+  key: "gate" | "mission" | "budget",
   binding: Parameters<typeof bindingHash>[0],
+  extra: Record<string, unknown> = {},
 ): Promise<void> {
   const hash = await bindingHash(binding);
   const [a] = await db.query<{ id: string }>(
@@ -1671,7 +1736,7 @@ async function fileApprovalRow(
       short(action, 500),
       short(context, 4000),
       JSON.stringify({
-        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash },
+        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash, ...extra },
       }),
       MISSION_COORDINATOR,
       new Date(
@@ -1839,7 +1904,7 @@ async function runLocal(
   };
   if (steps.length) lines.push("What each step found:", ...steps.map((st) => `- ${st.x.title}: ${clipTo(st.summary, share)}`));
   if (fileLine) lines.push(fileLine);
-  await addDeliverable(
+  const reportId = await addDeliverable(
     db,
     m,
     t,
@@ -1848,6 +1913,7 @@ async function runLocal(
     [{ kind: "task", ref: `mission:${m.id}` }, ...files.map((f) => ({ kind: "file", ref: f.ref!, ...(f.title ? { title: f.title } : {}) }))],
     false,
   );
+  await checkFiled(db, m, [reportId]);
   await moveTask(
     db,
     m,
@@ -1877,7 +1943,7 @@ async function runIncidentVerify(db: Db, m: MissionRow, t: TaskRow): Promise<voi
   });
   const live = m.mode === "live";
   const summary = live ? verificationSummary(result) : "Dry run: there are no real findings to check, so nothing was verified.";
-  await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed);
+  await checkFiled(db, m, [await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed)]);
   await moveTask(db, m, t, "completed", MISSION_COORDINATOR, {}, live ? (result.passed ? "Findings verified against the answer key" : "Findings failed the answer-key check") : "Dry run: nothing to verify");
 }
 
@@ -1890,11 +1956,12 @@ async function addDeliverable(
   evidence: unknown[],
   verified: boolean,
   check?: { reason: string; factCheck: FactCheck | null },
-): Promise<void> {
+): Promise<string | null> {
   const d = DELIVERABLES[key];
-  await db.query(
+  const [row] = await db.query<{ id: string }>(
     `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by)
-     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)`,
+     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)
+     RETURNING id`,
     [
       m.id,
       t.id,
@@ -1913,6 +1980,27 @@ async function addDeliverable(
       t.agent_id,
     ],
   );
+  return row?.id ?? null;
+}
+
+/**
+ * Runs the free rules check on live deliverables once a step has filed them all, so the "each deliverable
+ * has its own content" check sees every sibling (Khaneil's pick, 2026-12-31). It only records a failure for
+ * the receipt and outcome card: it never assigns reviewers, opens Task Center items, spends or blocks
+ * acceptance, and a problem in it never fails the mission step.
+ */
+async function checkFiled(db: Db, m: MissionRow, ids: ReadonlyArray<string | null>): Promise<void> {
+  const filed = ids.filter((x): x is string => !!x);
+  if (m.mode !== "live" || !filed.length) return;
+  const [r] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
+  if (!r?.t) return;
+  for (const id of filed) {
+    try {
+      await checkOnArrival(db, id);
+    } catch (e) {
+      console.warn(`Atlas's rules check on deliverable ${id} didn't run: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 
 const UNCLEAR_SEND =
@@ -2404,15 +2492,18 @@ async function receiveIn(
       }
       // A refusal from the orchestrator that a retry can't fix (no grant, no adapter, wrong agent, budget too small)
       // fails now with "needs a fix first", instead of being re-sent until the tries run out (#8, 2026-12-17).
-      await failAttempt(
-        d,
-        db,
-        m,
-        t,
-        msg.summary || msg.findings[0] || "The task failed.",
-        false,
-        unfixableByRetry(msg.summary || msg.findings[0] || ""),
-      );
+      {
+        const text = msg.summary || msg.findings[0] || "The task failed.";
+        // VELOCITY-001: a crew whose answer failed its own checks is sent the same input and the same checks
+        // on a retry, so it fails the same way (0 of 2 such tasks ever recovered, 34 jobs; ATLAS-021 spent 3 crew
+        // runs in 9 minutes on 2027-01-02). Stop after this attempt and keep the named checks, not just the count.
+        if (failedOwnChecks(text)) {
+          const checks = checkList(text, msg.findings);
+          await failAttempt(d, db, m, t, checks ? `${text} ${checks}` : text, false, "checks");
+          break;
+        }
+        await failAttempt(d, db, m, t, text, false, unfixableByRetry(text));
+      }
       break;
     case "revision_request":
       // A review's send-back can arrive while Atlas still shows it as "dispatching" (n8n answers in one call),
@@ -2564,17 +2655,21 @@ async function complete(
     ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
     : msg.summary;
   const check = verification(msg, suspicious, recheck);
+  const filed: Array<string | null> = [];
   for (const key of json<string[]>(t.deliverables, []))
-    await addDeliverable(
-      db,
-      m,
-      t,
-      key,
-      summary,
-      msg.evidence_refs,
-      check.verified,
-      check,
+    filed.push(
+      await addDeliverable(
+        db,
+        m,
+        t,
+        key,
+        summary,
+        msg.evidence_refs,
+        check.verified,
+        check,
+      ),
     );
+  await checkFiled(db, m, filed);
   await moveTask(
     db,
     m,
@@ -2666,6 +2761,35 @@ export function unfixableByRetry(text: string): boolean {
   return /\bso nothing ran\b|\bnothing ran for\b|\badapter is built\b|does not do "|is not granted|too small for one model call/i.test(text);
 }
 
+/**
+ * The crew ran, and its answer failed its own quality checks (or used all its steps without an answer that
+ * passed them). The worker sends the same input and the same checks on a retry, so it fails the same way.
+ */
+export function failedOwnChecks(text: string): boolean {
+  return /\b\d+ check\(s\) failed\b|without an answer that passed its checks/i.test(text);
+}
+
+/**
+ * The checks behind a quality failure, in plain words: repeats of one check on numbered items
+ * ("security_review.F1.evidence", "...F2.evidence") read as one line with a count. Empty when the worker sent none.
+ */
+export function checkList(summary: string, findings: readonly string[], max = 5): string {
+  const counts = new Map<string, number>();
+  for (const f of findings) {
+    if (!f || f === summary) continue;
+    const line = f
+      .trim()
+      .replace(/^(\w+): \1\.[A-Za-z]*\d+(?:\.(\w+))?: /, (_m, step: string, field?: string) => `${step}${field ? ` ${field}` : ""}: `)
+      .replace(/[.\s]+$/, "");
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  if (!counts.size) return "";
+  const lines = [...counts].sort((a, b) => b[1] - a[1]).map(([line, n]) => (n > 1 ? `${line} (${n} times)` : line));
+  const shown = lines.slice(0, max).join("; ");
+  const more = lines.length > max ? `; and ${lines.length - max} more` : "";
+  return `Failed checks: ${shown}${more}.`;
+}
+
 /** Deferrals one task may take before it fails like any other attempt, so a limit that never frees can't loop. */
 export const MAX_DEFERRALS = 3;
 /** The soonest a deferred task is sent again, whatever the limit's own reset time says. */
@@ -2722,11 +2846,16 @@ async function failAttempt(
   t: TaskRow,
   error: string,
   transient: boolean,
-  /** A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts. */
-  permanent = false,
+  /**
+   * A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts.
+   * "checks": the crew's answer failed its own checks, which a retry with the same input repeats.
+   */
+  permanent: boolean | "checks" = false,
 ): Promise<void> {
   const limit = MISSION_LIMITS.maxAttempts;
-  if (permanent)
+  if (permanent === "checks")
+    error = `${error} Atlas didn't retry: the same work meets the same checks, so it would fail the same way and spend another run. Change the crew's instructions or the checks (Fix with Claude), then press Retry.`;
+  else if (permanent)
     error = `${error} Atlas didn't retry: this needs a fix first (a key, a published workflow or the plan), then press Retry.`;
   if (!permanent && t.attempts < limit) {
     await moveTask(
@@ -2747,7 +2876,11 @@ async function failAttempt(
     "failed",
     MISSION_COORDINATOR,
     { error: short(error, 1000), lease_until: null },
-    permanent ? `Refused on attempt ${t.attempts}; not retried` : `Failed after ${t.attempts} attempts`,
+    permanent === "checks"
+      ? `Failed its own checks on attempt ${t.attempts}; not retried`
+      : permanent
+        ? `Refused on attempt ${t.attempts}; not retried`
+        : `Failed after ${t.attempts} attempts`,
   );
   if (m.mode === "live") {
     await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "failed");
@@ -3675,13 +3808,19 @@ export async function missionDeliverables(
 export async function missionReviews(db: Db, id: string): Promise<ReceiptReview[]> {
   const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
   if (!t?.t) return [];
-  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; created_at: unknown }>(
-    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.created_at
+  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; findings: unknown; created_at: unknown }>(
+    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.findings, r.created_at
        FROM atlas.deliverable_reviews r JOIN atlas.mission_deliverables d ON d.id = r.deliverable_id
       WHERE r.mission_id = $1 AND NOT r.test ORDER BY r.created_at LIMIT 500`,
     [id],
   );
-  return rows.map((r) => ({ deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)! }));
+  return rows.map((r) => {
+    const findings = json<Array<{ finding?: unknown }>>(r.findings, [])
+      .map((f) => (typeof f?.finding === "string" ? f.finding.slice(0, 300) : ""))
+      .filter(Boolean)
+      .slice(0, 12);
+    return { deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)!, ...(findings.length ? { findings } : {}) };
+  });
 }
 
 /** GET /api/missions/<id>/receipt: the Mission Receipt, derived from the records above (src/missions/receipt.ts). */

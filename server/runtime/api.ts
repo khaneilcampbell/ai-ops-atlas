@@ -40,6 +40,7 @@ import { n8nSnapshot, type N8nEnv } from "../n8n";
 import { engineeringEnabled, type ExecutiveEnv } from "../executive/api";
 import { playbooksFor, runCleanups } from "../executive/cleanups";
 import { keepServedContext, recheckReport } from "./recheck";
+import { fileOracleFindings } from "../memory/oracleFindings";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, noteDeferral, runtimeConfigured, runtimeStatus, siteDeferral, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
 import { executionTool, toolEnabled } from "../../src/realWorld/tools";
@@ -48,6 +49,8 @@ import type { MissionPlan } from "../../src/missions/types";
 
 export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & Partial<RepoHealthEnv> & FirecrawlEnv & {
   ATLAS_CREW_RUNTIME?: string;
+  // ATLAS-AGENT-DEV-001 step 4: "on" lets crew jobs of agents holding tool.run_sandboxed use the Oracle tool sandbox.
+  ATLAS_TOOL_SANDBOX?: string;
   SERPER_API_KEY?: string;
   /** Emergency switch for browser jobs on the worker: "on" or none are handed out. */
   EXECUTION_BROWSER?: string;
@@ -173,7 +176,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations, tool_results: b.tool_results }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
           // A free limit that resets: the site remembers it said so, so the crew's failure report waits instead.
           const body = r.body as { state?: string; reason?: string; retry_at?: string };
           if (body.state === "deferred" && typeof body.retry_at === "string") await noteDeferral(d.db, job.id, workerId, { reason: body.reason ?? "A free limit was used up.", retryAt: body.retry_at });
@@ -200,7 +203,7 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     const job = await heldJob(d.db, jobId, workerId, now);
     if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
     if (job.work === "research.public_extract" || job.work === "qa.browser_verify") return reply(200, await executionContext(env, seams, d.db, job, now));
-    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env as unknown as ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, now));
+    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env as unknown as ClaudeEnv & { ATLAS_CREW_RUNTIME?: string; ATLAS_TOOL_SANDBOX?: string }, job, now));
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
     // Yusuf: Claude Haiku, then Gemini's free tier if Claude can't answer (EXEC_ROUTE; Khaneil, 2026-12-30).
     if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: EXEC_ROUTE.length, provider: EXEC_ROUTE[0], route: EXEC_ROUTE } });
@@ -351,6 +354,9 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       { role: "agent", recheck, ...(deferral ? { deferral } : {}) },
     );
     const accepted = out.status === 200 && out.body.accepted !== false;
+    // Oracle results into memory (Khaneil, 2026-12-31): trusted when they pass the 6 free accuracy rules,
+    // otherwise Knowledge review. Never blocks the report.
+    if (completed && accepted) await fileOracleFindings(d.db, job, findings, recheck).catch((err) => console.warn("oracle findings not filed to memory", err));
     const state = completed && accepted ? "reported" : deferral && accepted ? "cancelled" : "failed";
     const error = !accepted ? String(out.body.message ?? "Refused by the mission engine.") : completed ? undefined : deferral ? `Deferred: ${deferral.reason} Atlas sends the task again after ${deferral.retryAt}.` : summary;
     await finish(d.db, job.id, state, { executionId, error, resources }, now);

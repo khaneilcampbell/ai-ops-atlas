@@ -1,0 +1,63 @@
+cases:
+- id: classified
+  expect: pass
+  because: Valid values, reasons, tidy tags.
+  output:
+    items:
+    - id: n1
+      title: Cloudflare Workers pricing
+      domain: cloud-infrastructure
+      layer: wiki
+      sensitivity: internal
+      tags:
+      - cloudflare
+      - pricing
+      reason: Reviewed hosting fact
+    - id: n2
+      title: Salary notes
+      domain: business-strategy
+      layer: raw
+      sensitivity: private
+      tags:
+      - career
+      reason: Personal finances
+- id: unreadable
+  expect: pass
+  because: Unreadable goes restricted.
+  output:
+    items:
+    - id: n3
+      title: scan.pdf
+      domain: research-intelligence
+      layer: raw
+      sensitivity: restricted
+      tags: []
+      reason: Could not read the file
+- id: bad-values
+  expect: fail
+  because: Domain, layer and sensitivity must be valid.
+  output:
+    items:
+    - id: n1
+      title: t
+      domain: cooking
+      layer: drafts
+      sensitivity: secret
+      tags: []
+      reason: r
+- id: messy-tags
+  expect: fail
+  because: Tags are lowercase-with-dashes and every item needs a reason.
+  output:
+    items:
+    - id: n1
+      title: t
+      domain: cybersecurity
+      layer: wiki
+      sensitivity: internal
+      tags:
+      - Big Tag
+      - x y
+      reason: ''
+rubric:
+- Tags are ones a search would use.

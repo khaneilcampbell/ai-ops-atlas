@@ -43,6 +43,8 @@ export interface ReceiptReview {
   verdict: "assigned" | "passed" | "changes_required" | "rejected" | "verification_failed" | "escalated";
   method: string;
   at: string;
+  /** What the reviewer found, in words (send-backs only). */
+  findings?: string[];
 }
 
 export interface ReceiptAction {
@@ -236,7 +238,11 @@ export function missionReceipt(d: MissionDetail, reviews: readonly ReceiptReview
     const someStepsShort = steps.some((t) => t.state !== "completed" && t.state !== "skipped");
     if (m.mode === "dry_run") reasons.push("Dry run: nothing real happened, so nothing is verified.");
     for (const c of failedChecks) reasons.push(`${c.label}: ${c.detail}`);
-    if (reviewCounts.failed) reasons.push(`${reviewCounts.failed} independent review${reviewCounts.failed === 1 ? "" : "s"} sent work back.`);
+    // The rules check (atlas-rules) runs on every live deliverable as it is filed; people and agents review on top.
+    const ruleFails = latest.filter((r) => r.reviewer === "atlas-rules" && FAILED_VERDICTS.has(r.verdict)).length;
+    const reviewFails = reviewCounts.failed - ruleFails;
+    if (ruleFails) reasons.push(`${ruleFails} deliverable${ruleFails === 1 ? "" : "s"} failed Atlas's rules check.`);
+    if (reviewFails) reasons.push(`${reviewFails} independent review${reviewFails === 1 ? "" : "s"} sent work back.`);
     if (m.state === "REVIEW") reasons.push("Waiting for Khaneil to accept the result.");
     if (m.state === "CANCELLED") reasons.push(`Cancelled after ${done} of ${steps.length} steps finished.`);
     if (m.partial) reasons.push("Closed as a partial completion.");

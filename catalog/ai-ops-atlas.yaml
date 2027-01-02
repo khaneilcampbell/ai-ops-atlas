@@ -123,6 +123,12 @@ agents:
       - "Cloud worker (ENG-REPO-001): GitHub reads by the site's read-only key, public repositories of khaneilcampbell only; one Claude call a run through the intelligence gateway (grant intelligence.reason)"
       - Reads and writes JSON files in the app data folder
     registry:
+      # Skills by role (ATLAS-KNOW-001, Khaneil 2026-12-31): assigned, not yet proven. A skill runs only when
+      # this agent's grants already hold its tools; planned ones (executive, incident) never run yet.
+      skills:
+        foundational: [evidence-validation, report-generation, risk-security-awareness, self-evaluation, knowledge-synthesis, root-cause-analysis]
+        departmental: [code-review, software-architecture]
+        specialized: []
       identity:
         display_name: Samuel Asante
         accent: "#C026D3"
@@ -301,6 +307,12 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Senior Engineering Reviewer became Engineering Quality Reviewer, in the Engineering & Release team. Its id, desk and building are unchanged"
     permissions: [GitHub read-only (GET through the app's allowlist), Anthropic API key from Keychain]
     registry:
+      # Skills by role (ATLAS-KNOW-001, Khaneil 2026-12-31): assigned, not yet proven. A skill runs only when
+      # this agent's grants already hold its tools; planned ones (executive, incident) never run yet.
+      skills:
+        foundational: [evidence-validation, report-generation, risk-security-awareness, self-evaluation, root-cause-analysis]
+        departmental: [code-review, security-configuration-review, automated-testing]
+        specialized: []
       identity:
         display_name: Margaret Lindqvist
         accent: "#475569"
@@ -1849,6 +1861,12 @@ agents:
       - at: 2026-12-11
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11, \"Marcus reviews read-only\"): Marcus independently reviews Andre's money assumptions and financial exposure. Read-only review, no order or trading tool in mission work, trading role unchanged. Dry run only: he has no tool grants in Atlas"
     registry:
+      # Skills by role (ATLAS-KNOW-001, Khaneil 2026-12-31): assigned, not yet proven. A skill runs only when
+      # this agent's grants already hold its tools; planned ones (executive, incident) never run yet.
+      skills:
+        foundational: [evidence-validation, report-generation, risk-security-awareness, self-evaluation, strategic-decision-analysis]
+        departmental: [risk-opportunity-analysis]
+        specialized: [portfolio-risk-review]
       identity:
         display_name: Marcus Reid
         accent: "#92400E"
@@ -2971,6 +2989,12 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
+      # Skills by role (ATLAS-KNOW-001, Khaneil 2026-12-31): assigned, not yet proven. A skill runs only when
+      # this agent's grants already hold its tools; planned ones (executive, incident) never run yet.
+      skills:
+        foundational: [evidence-validation, report-generation, risk-security-awareness, self-evaluation, root-cause-analysis]
+        departmental: [workflow-reliability-monitoring, cloud-runtime-operations, infrastructure-analysis, debugging-rca]
+        specialized: [incident-investigation]
       identity:
         display_name: Priya Raman
         accent: "#0D9488"

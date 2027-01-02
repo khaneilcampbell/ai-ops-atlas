@@ -1,0 +1,90 @@
+cases:
+- id: analyzed
+  expect: pass
+  because: Located findings, a limitation, peer-reviewed medium confidence.
+  output:
+    paper:
+      title: Agents that verify their own work
+      url: https://arxiv.org/abs/2601.00001
+      year: 2026
+      venue: NeurIPS
+      peer_reviewed: true
+    question: Do self-checks improve agent accuracy?
+    method: Benchmark of 4 agent designs
+    sample: 1,200 tasks
+    findings:
+    - text: Rule-based checks beat self-rating
+      location: Section 5.2
+    limitations:
+    - Only coding tasks
+    applicability:
+      to_atlas: true
+      why: Supports deterministic checks over self-evaluation
+    confidence: medium
+- id: preprint
+  expect: pass
+  because: A preprint with low confidence.
+  output:
+    paper:
+      title: t
+      url: https://arxiv.org/abs/2601.00002
+      year: 2026
+      venue: arXiv
+      peer_reviewed: false
+    question: q
+    method: m
+    sample: s
+    findings:
+    - text: f
+      location: Table 2
+    limitations:
+    - Small sample
+    applicability:
+      to_atlas: false
+      why: Different domain
+    confidence: low
+- id: unlocated
+  expect: fail
+  because: Findings need a location and at least one limitation.
+  output:
+    paper:
+      title: t
+      url: https://example.com/p
+      year: 2026
+      venue: v
+      peer_reviewed: true
+    question: q
+    method: m
+    sample: s
+    findings:
+    - text: f
+      location: ''
+    limitations: []
+    applicability:
+      to_atlas: true
+      why: w
+    confidence: medium
+- id: overconfident
+  expect: fail
+  because: Not peer reviewed means not high confidence.
+  output:
+    paper:
+      title: t
+      url: https://example.com/p
+      year: 2026
+      venue: blog
+      peer_reviewed: false
+    question: q
+    method: m
+    sample: s
+    findings:
+    - text: f
+      location: Section 1
+    limitations:
+    - l
+    applicability:
+      to_atlas: true
+      why: w
+    confidence: high
+rubric:
+- Applicability names the Atlas decision it affects.

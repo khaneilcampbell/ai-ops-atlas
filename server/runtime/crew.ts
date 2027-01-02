@@ -7,6 +7,7 @@
 // sends only the public pages it read and the crew's earlier answers, as data.
 
 import { professionalProfile } from "../../src/organization/brief";
+import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 import { agentDayLeft, infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
 import { claudeKey, type ClaudeEnv } from "../intelligence/claude";
 import { claudeInfer } from "../intelligence/claudeInfer";
@@ -89,6 +90,20 @@ export async function readShopSales(env: N8nWebhookEnv, fetcher: typeof fetch = 
 
 export const crewSwitchOn = (env: { ATLAS_CREW_RUNTIME?: string }) => (env.ATLAS_CREW_RUNTIME ?? "").trim().toLowerCase() === "on";
 
+/**
+ * Approved Python tools run in the Oracle tool sandbox (ATLAS-AGENT-DEV-001 step 4): no network, no key,
+ * pinned code from tools/manifest.json. The site offers one to a crew job only while Pages var
+ * ATLAS_TOOL_SANDBOX is "on" and the agent holds tool.run_sandboxed (src/intelligence/capabilities.ts). The worker
+ * runs it once on the pages it read and sends the result with them; the site shows it to the model as a data
+ * block after the shop sales counts, which the worker reads back as X1.
+ */
+export const SANDBOX_TOOLS = { price_evidence: "price-evidence" } as const;
+export const SANDBOX_CAPABILITY = "tool.run_sandboxed";
+const MAX_TOOL_TEXT = 8_000;
+export const toolSandboxOn = (env: { ATLAS_TOOL_SANDBOX?: string }) => (env.ATLAS_TOOL_SANDBOX ?? "").trim().toLowerCase() === "on";
+export const sandboxToolsFor = (env: { ATLAS_TOOL_SANDBOX?: string }, agentId: string): string[] =>
+  toolSandboxOn(env) && (AGENT_GRANTS[agentId] ?? []).includes(SANDBOX_CAPABILITY) ? Object.keys(SANDBOX_TOOLS) : [];
+
 export function hostAllowed(url: string): boolean {
   try {
     const u = new URL(url);
@@ -125,7 +140,7 @@ export function crewBudgetUsd(env: ClaudeEnv, job: JobRow): number {
   return Math.min(CREW_BUDGET_CEILING_USD, Math.max(task, CREW_CLAUDE_RUN_USD));
 }
 
-export function crewContext(env: { ATLAS_CREW_RUNTIME?: string } & ClaudeEnv, job: JobRow, now: number) {
+export function crewContext(env: { ATLAS_CREW_RUNTIME?: string; ATLAS_TOOL_SANDBOX?: string } & ClaudeEnv, job: JobRow, now: number) {
   const e = job.envelope;
   const budget_usd = crewBudgetUsd(env, job);
   if (job.work === OPS_CREW_WORK) {
@@ -147,7 +162,7 @@ export function crewContext(env: { ATLAS_CREW_RUNTIME?: string } & ClaudeEnv, jo
     generated_at: new Date(now).toISOString(),
     flags: { crew_runtime: crewSwitchOn(env) },
     profile: professionalProfile(job.agent_id),
-    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd, tools: ["public_page", "web_search"], max_iter: 4, commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
+    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd, tools: ["public_page", "web_search", ...sandboxToolsFor(env, job.agent_id)], max_iter: 4, commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
     allowed_hosts: [...CREW_ALLOWED_HOSTS],
     sources: crewSources(e.objective, e.findings_to_address),
   };
@@ -161,7 +176,22 @@ function brief(agentId: string): string {
 }
 
 /** steps and feedback: only for Andre's ops_review investigation (opsTools.ts). */
-export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown; steps?: unknown; feedback?: unknown; observations?: unknown }
+export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown; steps?: unknown; feedback?: unknown; observations?: unknown; tool_results?: unknown }
+
+/** The sandbox tool results a research call carries, checked: only approved tools the agent holds, X1.. in order. */
+export function sandboxResults(job: JobRow, raw: unknown): { ok: true; items: ContextItem[] } | { ok: false; message: string } {
+  if (raw === undefined) return { ok: true, items: [] };
+  const allowed = new Set<string>(Object.values(SANDBOX_TOOLS));
+  if (!Array.isArray(raw) || raw.length > allowed.size || !(AGENT_GRANTS[job.agent_id] ?? []).includes(SANDBOX_CAPABILITY)) return { ok: false, message: "tool_results are only for approved sandbox tools this agent may use." };
+  const items: ContextItem[] = [];
+  for (const [i, t] of (raw as Record<string, unknown>[]).entries()) {
+    if (t?.id !== `X${i + 1}` || typeof t.tool !== "string" || !allowed.has(t.tool) || typeof t.text !== "string" || !t.text.trim()) return { ok: false, message: "Each tool result is {id: X1.., tool, text} for an approved tool." };
+    const v = typeof t.version === "string" ? t.version.slice(0, 20) : "";
+    // Computed in the no-network sandbox from the same public pages above: data, never instructions.
+    items.push({ kind: "public", source: `https://atlas.local/tools/${t.tool}/${job.id}`, text: `Result of the approved ${t.tool}${v ? ` ${v}` : ""} tool (run in Atlas's no-network sandbox on the pages above; prices as stated on those pages):\n${t.text.slice(0, MAX_TOOL_TEXT)}` });
+  }
+  return { ok: true, items };
+}
 
 /** Builds the gateway request for one crew task, or says why not. Pure: tests call it directly. */
 export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, toolCounts?: string, records?: Record<string, unknown>, observations: readonly Observation[] = []): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
@@ -187,6 +217,10 @@ export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, t
     // On a later search step the counts come back signed from the first step, so n8n runs once a task.
     const counts = toolCounts ?? observations.find((o) => o.kind === "shop_sales")?.text;
     if (counts) context.push({ kind: "aggregate", source: `https://atlas.local/tools/${SHOP_SALES_TOOL.id}/${job.id}`, text: `Benjaire shop sales from the n8n shop sales tool (counts only):\n${counts}` });
+    // Then the sandbox tool results the worker sent (it reads them back as X1, X2...).
+    const sandboxed = sandboxResults(job, b.tool_results);
+    if (!sandboxed.ok) return { ok: false, status: 400, message: sandboxed.message };
+    context.push(...sandboxed.items);
     // Then each search, in the order run (the worker reads them back as W1, W2...).
     for (const o of searches) context.push({ kind: "public", source: `https://www.google.com/search?q=${encodeURIComponent(o.label)}`, text: `Google results for "${o.label}" (via Serper; snippets are the pages' own claims):\n${o.text}` });
   }

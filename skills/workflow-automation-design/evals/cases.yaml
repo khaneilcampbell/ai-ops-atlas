@@ -1,0 +1,71 @@
+cases:
+- id: drafted
+  expect: pass
+  because: Nodes, error path, within limit, draft.
+  output:
+    name: Daily sales digest
+    trigger: Schedule 7am
+    nodes:
+    - name: Read sales
+      type: n8n-nodes-base.httpRequest
+      credential: Atlas bridge (callback)
+    - name: Post to Atlas
+      type: n8n-nodes-base.httpRequest
+      credential: Atlas bridge (callback)
+    error_path: true
+    executions_per_day: 1
+    limit_per_day: 80
+    status: draft
+- id: webhook
+  expect: pass
+  because: A webhook draft within its limit.
+  output:
+    name: Inquiry intake
+    trigger: Webhook
+    nodes:
+    - name: Receive
+      type: n8n-nodes-base.webhook
+      credential: ''
+    - name: Forward
+      type: n8n-nodes-base.httpRequest
+      credential: Atlas bridge (webhook)
+    error_path: true
+    executions_per_day: 10
+    limit_per_day: 80
+    status: draft
+- id: published
+  expect: fail
+  because: Workflows stay drafts.
+  output:
+    name: n
+    trigger: t
+    nodes:
+    - name: a
+      type: x
+      credential: ''
+    - name: b
+      type: y
+      credential: ''
+    error_path: true
+    executions_per_day: 1
+    limit_per_day: 80
+    status: published
+- id: over-limit
+  expect: fail
+  because: An error path is required and executions must fit the limit.
+  output:
+    name: n
+    trigger: Every minute
+    nodes:
+    - name: a
+      type: x
+      credential: ''
+    - name: b
+      type: y
+      credential: ''
+    error_path: false
+    executions_per_day: 1440
+    limit_per_day: 80
+    status: draft
+rubric:
+- The fewest nodes that do the job.

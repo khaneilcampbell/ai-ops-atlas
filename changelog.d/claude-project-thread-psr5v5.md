@@ -1,0 +1,1 @@
+- 2027-01-01 · Updated a Mac app library (zbus 5.19.3) to close a new security advisory that turned the Dependency audit check red on every pull request (#906)

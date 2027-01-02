@@ -1,0 +1,1 @@
+- 2027-01-02 · Atlas tools now have a How it works button beside their title: Knowledge review, Add knowledge, the Intelligence Library, Compass, Intelligence Explorer, Workflow Intelligence and the Task Center. It runs a short tour that lights up each part of the screen and says how to get the most from it, only when you press it (#910)

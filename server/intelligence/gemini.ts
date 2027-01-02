@@ -44,7 +44,8 @@ const CALL_TIMEOUT_MS = 60_000;
 const HEALTH_TIMEOUT_MS = 10_000;
 const MAX_BODY = 120_000;
 const MAX_CONTEXT_ITEMS = 12;
-const MAX_OUTPUT = { light: 2_000, advanced: 4_000 } as const;
+/** Output room per slot; Claude crew calls use the same (claudeInfer.ts), so either provider can finish the same answer. */
+export const MAX_OUTPUT = { light: 2_000, advanced: 4_000 } as const;
 /** Low priority work leaves this share of the day's requests for normal and high priority work. */
 const LOW_PRIORITY_HEADROOM = 0.2;
 

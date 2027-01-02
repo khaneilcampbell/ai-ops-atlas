@@ -33,11 +33,12 @@ export const EXPECTED_PRODUCT: Record<MissionKind, { title: string; expect: stri
  * The distinct states a product can be in. "produced" is real, filed, but not checked by Atlas, so it needs
  * Khaneil's review; "simulated" came from a dry run; "missing" was expected and never filed.
  */
-export type ProductStatus = "verified" | "produced" | "simulated" | "missing";
+export type ProductStatus = "verified" | "produced" | "failed" | "simulated" | "missing";
 
 export const PRODUCT_STATUS_LABEL: Record<ProductStatus, string> = {
   verified: "Verified by Atlas",
   produced: "Your review needed",
+  failed: "Failed Atlas checks",
   simulated: "Simulated (dry run)",
   missing: "Missing",
 };
@@ -175,11 +176,17 @@ export function missionOutcome(
   const dry = r.mode === "dry_run";
 
   const filed = new Set(deliverables.map((d) => d.key));
+  // Atlas's free rules check runs on every live deliverable as it is filed; a failure is its atlas-rules verdict.
+  const failedChecks = new Map(
+    r.verification.reviews.latest
+      .filter((x) => x.reviewer === "atlas-rules" && x.verdict === "verification_failed")
+      .map((x) => [`${x.deliverableKey}|${x.version}`, x.findings ?? []] as const),
+  );
   const workOfTask = new Map(r.actions.map((a) => [a.task, a.work]));
   const products: OutcomeProduct[] = deliverables.map((d) => {
     // A deliverable names its step by task id; the receipt's actions by plan key. Match through the deliverable key.
     const work = r.actions.find((a) => a.deliverables.includes(d.key))?.work ?? (d.taskId ? workOfTask.get(d.taskId) : undefined);
-    const status: ProductStatus = d.dryRun ? "simulated" : d.verified ? "verified" : "produced";
+    const status: ProductStatus = d.dryRun ? "simulated" : failedChecks.has(`${d.key}|${d.version}`) ? "failed" : d.verified ? "verified" : "produced";
     const links: ProductLink[] = [];
     const records: string[] = [];
     for (const e of d.evidence) {
@@ -188,7 +195,9 @@ export function missionOutcome(
         if (!records.includes(l)) records.push(l);
       } else if (!links.some((x) => JSON.stringify(x) === JSON.stringify(l))) links.push(l);
     }
-    return { key: d.key, title: d.title, version: d.version, status, note: firstLine(d.summary), summary: d.summary, links, records };
+    const why = failedChecks.get(`${d.key}|${d.version}`);
+    const note = status === "failed" ? `Failed Atlas's rules check: ${why?.length ? why.join("; ") : "see the receipt"}.` : firstLine(d.summary);
+    return { key: d.key, title: d.title, version: d.version, status, note, summary: d.summary, links, records };
   });
   // Planned deliverables that no step ever filed.
   for (const a of steps)
@@ -206,7 +215,7 @@ export function missionOutcome(
         });
   // When nothing real was filed, the product the mission was for does not exist: say so first, never pass a
   // placeholder off as it.
-  const real = products.filter((p) => p.status === "verified" || p.status === "produced");
+  const real = products.filter((p) => p.status === "verified" || p.status === "produced" || p.status === "failed");
   if (!real.length && r.outcome !== "in_progress" && r.outcome !== "blocked")
     products.unshift({
       key: "expected-product",
@@ -224,13 +233,16 @@ export function missionOutcome(
     });
 
   const verified = products.filter((p) => p.status === "verified");
-  const produced = products.filter((p) => p.status === "produced");
+  const produced = products.filter((p) => p.status === "produced" || p.status === "failed");
+  const unchecked = produced.filter((p) => p.status === "produced");
+  const failed = produced.filter((p) => p.status === "failed");
   const done = steps.filter((a) => a.state === "completed" || a.state === "skipped").length;
   const noPath = steps.filter((a) => a.tool === "unavailable");
 
   const outstanding: string[] = [];
   for (const p of r.problems) outstanding.push(`${p.title}: ${p.blockedReason ?? p.error ?? p.state.replace(/_/g, " ")}.`);
   for (const p of products) if (p.status === "missing" && p.key !== "expected-product") outstanding.push(`${p.title} is missing. ${p.note}`);
+  for (const p of products) if (p.status === "failed") outstanding.push(`${p.title} failed Atlas's rules check.`);
   if (r.verification.reviews.waiting) outstanding.push(`${plural(r.verification.reviews.waiting, "independent review")} still open.`);
   if (r.state === "REVIEW") outstanding.push("Waiting for you to accept or send back the result.");
 
@@ -247,8 +259,9 @@ export function missionOutcome(
   } else if (r.outcome === "cancelled") next.push("Nothing to collect. Start a new mission if you still want the result.");
   else {
     if (r.outcome === "failed") next.push(r.reasons[0] ?? "The mission failed.");
-    if (produced.length) next.push(`Review ${produced.map((p) => p.title).join(", ")}: Atlas could not check ${produced.length === 1 ? "it" : "them"}, so ${produced.length === 1 ? "it counts" : "they count"} only once you've read ${produced.length === 1 ? "it" : "them"}.`);
-    if (r.verification.reviews.failed) next.push("Fix what the independent reviews sent back, then accept again.");
+    if (failed.length) next.push(`Read why ${failed.map((p) => p.title).join(", ")} failed Atlas's rules check before you rely on ${failed.length === 1 ? "it" : "them"}.`);
+    if (unchecked.length) next.push(`Review ${unchecked.map((p) => p.title).join(", ")}: Atlas could not check ${unchecked.length === 1 ? "it" : "them"}, so ${unchecked.length === 1 ? "it counts" : "they count"} only once you've read ${unchecked.length === 1 ? "it" : "them"}.`);
+    if (r.verification.reviews.failed > failedChecks.size) next.push("Fix what the independent reviews sent back, then accept again.");
     if (r.state === "REVIEW") next.push("Accept or send back the result in Mission Control.");
     if (!real.length) next.push("No real result was filed. Start a new mission once its work can run live.");
     if (!next.length) next.push(verified.length ? `Open ${verified[0]!.title}: it is verified and ready to use.` : "Nothing more is needed.");
