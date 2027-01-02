@@ -46,7 +46,10 @@ test("Intel → Production's Website management shows a failed deploy as an inci
   const dash = site(page, "benjaire.com");
   await expect(dash.locator(".property-incident")).toHaveCount(2);
   await expect(dash.locator(".property-incident").first()).toContainText("Production deploy failed");
-  await expect(dash.locator(".property-incident").first().getByRole("link", { name: /Fix with Claude/ })).toHaveAttribute("href", /labels=claude-fix/);
+  // Fix with Claude opens its confirm dialog; the labeled GitHub issue stays as the separate fallback link.
+  await dash.locator(".property-incident").first().getByRole("button", { name: /Fix with Claude/ }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Create GitHub issue instead" })).toHaveAttribute("href", /labels=claude-fix/);
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(dash.locator(".property-tile", { hasText: "Deploys" })).toContainText("Failed");
   await expect(dash.locator(".property-tile", { hasText: "Traffic" })).toContainText("Needs Cloudflare analytics");
   await section(page).scrollIntoViewIfNeeded();

@@ -1,0 +1,62 @@
+cases:
+- id: ready
+  expect: pass
+  because: All checks passed with evidence, changelog and rollback in place, not merged.
+  output:
+    pr: '#878'
+    version: 1.0.0
+    checks:
+    - name: CI
+      status: pass
+      evidence: run 52838190842
+    - name: macOS build
+      status: pass
+      evidence: run 52838190842 macOS job
+    changelog: true
+    rollback: Revert the pull request
+    ready_to_merge: true
+    merged: false
+- id: waiting
+  expect: pass
+  because: An unknown check keeps it not ready.
+  output:
+    pr: '#900'
+    version: 1.0.0
+    checks:
+    - name: CI
+      status: unknown
+      evidence: Still running
+    changelog: true
+    rollback: Revert the pull request
+    ready_to_merge: false
+    merged: false
+- id: merged-itself
+  expect: fail
+  because: The release engineer never merges.
+  output:
+    pr: '#1'
+    version: 1.0.0
+    checks:
+    - name: CI
+      status: pass
+      evidence: e
+    changelog: true
+    rollback: Revert
+    ready_to_merge: true
+    merged: true
+- id: ready-on-fail
+  expect: fail
+  because: A failing check means not ready.
+  output:
+    pr: '#1'
+    version: 1.0.0
+    checks:
+    - name: CI
+      status: fail
+      evidence: e
+    changelog: false
+    rollback: ''
+    ready_to_merge: true
+    merged: false
+rubric:
+- Evidence links to the actual run.

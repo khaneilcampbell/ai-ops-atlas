@@ -1,0 +1,87 @@
+cases:
+- id: compared
+  expect: pass
+  because: Two options with docs, versions, licenses, and a reasoned pick.
+  output:
+    question: Which PDF library for the Mac app?
+    options:
+    - name: pdf-lib
+      docs_url: https://pdf-lib.js.org
+      version: 1.17.1
+      license: MIT
+      fits:
+      - Runs in the web view
+      concerns:
+      - Slow on big files
+    - name: printpdf
+      docs_url: https://docs.rs/printpdf
+      version: 0.7.0
+      license: MIT
+      fits:
+      - Rust side
+      concerns:
+      - More code
+    recommendation:
+      option: pdf-lib
+      why: No Rust change
+      so no macOS build risk: null
+- id: unknown-version
+  expect: pass
+  because: An unknown version is stated and noted.
+  output:
+    question: q
+    options:
+    - name: a
+      docs_url: https://a.example.com
+      version: unknown
+      license: MIT
+      fits: []
+      concerns:
+      - Version not confirmed
+    - name: b
+      docs_url: https://b.example.com
+      version: '2.0'
+      license: Apache-2.0
+      fits: []
+      concerns: []
+    recommendation:
+      option: b
+      why: Confirmed version
+- id: one-option
+  expect: fail
+  because: Compare at least two.
+  output:
+    question: q
+    options:
+    - name: a
+      docs_url: https://a.example.com
+      version: '1'
+      license: MIT
+      fits: []
+      concerns: []
+    recommendation:
+      option: a
+      why: w
+- id: unlicensed
+  expect: fail
+  because: Each option needs a license and https docs, and the pick must be listed.
+  output:
+    question: q
+    options:
+    - name: a
+      docs_url: http://a.example.com
+      version: '1'
+      license: ''
+      fits: []
+      concerns: []
+    - name: b
+      docs_url: https://b.example.com
+      version: '1'
+      license: MIT
+      fits: []
+      concerns: []
+    recommendation:
+      option: c
+      why: ''
+rubric:
+- Concerns include cost and maintenance.

@@ -154,4 +154,22 @@ describe("Oracle runtime stack", () => {
   it("starts at two jobs at a time at most", () => {
     expect(vars).toMatch(/var\.worker_concurrency <= 2/);
   });
+
+  // ATLAS-AGENT-DEV-001 step 4: agent-built tools run only here, never in the worker that holds the runtime key.
+  it("runs the tool sandbox with no network, no env file and small limits, only with the crew image", () => {
+    const sb = compose.slice(compose.indexOf("\n  tool-sandbox:"), compose.indexOf("\n  # Browser checks"));
+    expect(sb).toMatch(/profiles: \["tools"\]/);
+    expect(sb).toMatch(/network_mode: none/);
+    expect(sb).not.toMatch(/env_file|environment:|worker\.env|\/run\/atlas:/);
+    expect(sb).toMatch(/read_only: true/);
+    expect(sb).toMatch(/cap_drop: \[ALL\]/);
+    expect(sb).toMatch(/no-new-privileges:true/);
+    expect(sb).toMatch(/pids_limit: 32/);
+    expect(sb).toMatch(/mem_limit: 192m/);
+    expect(sb).toMatch(/\.\.\/\.\.\/tools:\/srv\/atlas\/tools:ro/);
+    expect(sb).toMatch(/\.\.\/tool-sandbox:\/srv\/atlas\/ops\/tool-sandbox:ro/);
+    expect(sb).not.toMatch(/build:/);
+    expect(main).toMatch(/compose_profiles\s+= var\.crew_runtime \? "tools" : ""/);
+    expect(init).toMatch(/COMPOSE_PROFILES=\$\{compose_profiles\}/);
+  });
 });

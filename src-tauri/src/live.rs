@@ -396,6 +396,8 @@ pub fn app_read_path(kind: &str) -> Option<String> {
             "memory/search" => &["q", "limit"],
             // One agent's AI settings (ATLAS-CTRL-001): the agent id only.
             "agents/config" => &["agent"],
+            // Fix with Claude's direct starts for one item (ATLAS-CLAUDE-001): its 8-hex marker only.
+            "engineering/requests" => &["marker"],
             "revenue" => &["since", "until"],
             _ => return None,
         };
@@ -528,6 +530,9 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         // An agent's AI setting (ATLAS-CTRL-001): checking a change saves nothing; saving or rolling back is confirmed.
         ["agents", "config", "validate"] => false,
         ["agents", "config"] => true,
+        // Fix with Claude "Approve and start" (ATLAS-CLAUDE-001): starting a Claude Code session, or cancelling
+        // the request, is Khaneil's decision. The site checks the repository list, the daily cap and duplicates again.
+        ["engineering", "requests"] => true,
         ["library", id, "category" | "archive"] if is_output_id(id) => true,
         ["library", id, "versions", n, "retry" | "restore"]
             if is_output_id(id) && is_version(n) =>
@@ -1007,11 +1012,14 @@ mod tests {
             "library/out_0123456789abcdef0123/versions/2/retry".to_string(),
             "library/out_0123456789abcdef0123/versions/12/restore".to_string(),
             "agents/config".to_string(),
+            "engineering/requests".to_string(),
         ] {
             assert_eq!(ok(&p), Some(true), "{p}");
         }
         assert_eq!(ok("agents/config/validate"), Some(false));
         assert_eq!(ok("agents/config/save"), None);
+        assert_eq!(ok("engineering/requests/start"), None);
+        assert_eq!(ok("engineering"), None);
         assert_eq!(ok("agents"), None);
         assert_eq!(ok(&format!("missions/decisions/{ID}/decide")), Some(true));
         assert_eq!(
@@ -1139,6 +1147,7 @@ mod tests {
             "revenue?since=2026-11-18&until=2026-12-19",
             "memory/search?q=pricing&limit=15",
             "agents/config?agent=benjaire-ops-monitor",
+            "engineering/requests?marker=1a2b3c4d",
             "memory/intake",
             "ops/control",
             "ops/autonomy",
@@ -1181,6 +1190,9 @@ mod tests {
             "agents/config",
             "agents/config?agent=a&x=1",
             "agents/config?agent=../x",
+            "engineering/requests",
+            "engineering/requests?marker=1a2b&x=1",
+            "engineering/requests?id=1",
         ] {
             assert_eq!(app_read_path(bad), None, "{bad}");
         }

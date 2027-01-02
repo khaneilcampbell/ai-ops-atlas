@@ -1,0 +1,95 @@
+cases:
+- id: chosen
+  expect: pass
+  because: Best authorized pass rate within budget.
+  output:
+    task: inquiry-triage
+    budget_per_run_usd: 0.02
+    candidates:
+    - model: claude-haiku
+      provider: anthropic
+      authorized: true
+      cost_per_run_usd: 0.01
+      quality:
+        passed: 5
+        total: 5
+        source: evals run Dec 31
+    - model: claude-sonnet
+      provider: anthropic
+      authorized: false
+      cost_per_run_usd: 0.05
+      quality:
+        passed: 5
+        total: 5
+        source: evals run Dec 31
+    chosen: claude-haiku
+    why: 5 of 5 at $0.01
+- id: none-fits
+  expect: pass
+  because: No authorized model in budget, so none is chosen.
+  output:
+    task: t
+    budget_per_run_usd: 0.001
+    candidates:
+    - model: claude-haiku
+      provider: anthropic
+      authorized: true
+      cost_per_run_usd: 0.01
+      quality:
+        passed: 4
+        total: 5
+        source: s
+    chosen: ''
+    why: Raise the budget to $0.01
+- id: unauthorized
+  expect: fail
+  because: The choice must be authorized.
+  output:
+    task: t
+    budget_per_run_usd: 0.1
+    candidates:
+    - model: claude-haiku
+      provider: anthropic
+      authorized: true
+      cost_per_run_usd: 0.01
+      quality:
+        passed: 4
+        total: 5
+        source: s
+    - model: claude-opus
+      provider: anthropic
+      authorized: false
+      cost_per_run_usd: 0.08
+      quality:
+        passed: 5
+        total: 5
+        source: s
+    chosen: claude-opus
+    why: Best
+- id: not-best
+  expect: fail
+  because: The best authorized pass rate wins, and results need a record.
+  output:
+    task: t
+    budget_per_run_usd: 0.1
+    candidates:
+    - model: a
+      provider: anthropic
+      authorized: true
+      cost_per_run_usd: 0.01
+      quality:
+        passed: 2
+        total: 5
+        source: ''
+    - model: b
+      provider: anthropic
+      authorized: true
+      cost_per_run_usd: 0.02
+      quality:
+        passed: 5
+        total: 5
+        source: s
+    chosen: a
+    why: Cheaper
+rubric:
+- The reason states the pass rate and cost of the choice.

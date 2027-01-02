@@ -1,0 +1,1 @@
+- 2027-01-02 · Andre's operations crew is told exactly which evidence its security review may cite and which plan steps need your approval, the two checks every recent ATLAS-021 run failed (#918)

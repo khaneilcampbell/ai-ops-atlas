@@ -1,3 +1,26 @@
+# Atlas handoff — 2027-01-02 (ATLAS-CLAUDE-001 Claude engineering bridge)
+
+## Where it stands
+- Phase 1a (this branch, `claude/project-thread-ixejwf`): logic only. `src/engineering/requests.ts` (request
+  record, 11 statuses, 7 templates with only Fix with Claude switched on, `mayDispatch`, `statusOf`) and
+  `src/engineering/claudeDispatch.ts` (`fireRoutine`, the documented API trigger call). Nothing calls them yet.
+- Builds on #908 (`src/lib/claudeHandoff.ts`) and the approval binding (`src/realWorld/approval.ts`).
+- Khaneil chose (2027-01-02): start token as a Cloudflare Pages secret, not the Mac Keychain; 3 starts a day.
+- Plan PDF: project files `ai-ops-atlas/claude-001/Atlas-Claude-Engineering-Bridge-2027-01-02.pdf`.
+
+## Next, in order (each waits on Khaneil)
+1. Khaneil creates the task "Atlas: Engineering request (direct)" with `ops/fix-with-claude/routine-direct.md`
+   and an API trigger, then adds `ATLAS_CLAUDE_ROUTINE_TOKEN` and `ATLAS_CLAUDE_ROUTINE_ID` as Pages secrets.
+2. Phase 1b: site start route + stored record + Fix with Claude "Start in Claude Code" button (mockups first),
+   one approved live pilot start.
+3. Phases 2-4 per `docs/engineering/claude-bridge.md`.
+
+## Known
+- No API reports a Claude Code session's progress; `running` only means a session was created.
+- No idempotency key: timeouts, dropped connections and 500s show `unknown` and are never retried.
+
+---
+
 # Atlas handoff — 2026-12-26 (ATLAS-RUNTIME-001 runtime reliability)
 
 ## Where it stands

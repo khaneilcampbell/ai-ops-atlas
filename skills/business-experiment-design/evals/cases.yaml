@@ -1,0 +1,87 @@
+cases:
+- id: designed
+  expect: pass
+  because: Baseline sourced, target differs, stop rule, spend needs approval.
+  output:
+    hypothesis: A $8 price sells at least twice as many seating charts as $12
+    metric: weekly_sales
+    baseline:
+      value: 3
+      basis: verified
+      source: Stripe sales feed Dec 22-28
+    target: 6
+    duration_days: 14
+    budget_usd: 0
+    stop_rules:
+    - Stop if a refund request mentions the price
+    success_rule: Six or more sales in either week
+    needs_approval: true
+- id: paid-test
+  expect: pass
+  because: A paid test with approval and an unknown baseline with no value.
+  output:
+    hypothesis: A $20 Pinterest test brings 30 shop visits
+    metric: shop_visits_from_pinterest
+    baseline:
+      value: null
+      basis: unknown
+      source: ''
+    target: 30
+    duration_days: 7
+    budget_usd: 20
+    stop_rules:
+    - Stop when $20 is spent
+    success_rule: 30 visits or more
+    needs_approval: true
+- id: no-stop-rule
+  expect: fail
+  because: Every experiment needs a stop rule.
+  output:
+    hypothesis: h
+    metric: m
+    baseline:
+      value: 3
+      basis: verified
+      source: s
+    target: 6
+    duration_days: 14
+    budget_usd: 0
+    stop_rules: []
+    success_rule: r
+    needs_approval: true
+- id: spend-unapproved
+  expect: fail
+  because: Spending needs the owner's approval.
+  output:
+    hypothesis: h
+    metric: m
+    baseline:
+      value: null
+      basis: unknown
+      source: ''
+    target: 30
+    duration_days: 7
+    budget_usd: 20
+    stop_rules:
+    - Stop at $20
+    success_rule: r
+    needs_approval: false
+- id: endless
+  expect: fail
+  because: Length must be 1 to 60 days and the target must differ from the baseline.
+  output:
+    hypothesis: h
+    metric: m
+    baseline:
+      value: 3
+      basis: verified
+      source: s
+    target: 3
+    duration_days: 120
+    budget_usd: 0
+    stop_rules:
+    - s
+    success_rule: r
+    needs_approval: true
+rubric:
+- The success rule is decided before any results are seen.

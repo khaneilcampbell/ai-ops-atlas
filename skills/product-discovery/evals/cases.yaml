@@ -1,0 +1,104 @@
+cases:
+- id: scored
+  expect: pass
+  because: Each opportunity has evidence, totals follow the formula, the top total is recommended.
+  output:
+    opportunities:
+    - name: City map print bundle
+      problem: Movers want a print of their new city
+      audience: Recent movers
+      evidence:
+      - text: 2
+        400 monthly searches: null
+        source: market research Dec 30
+      score:
+        demand: 4
+        fit: 5
+        effort: 2
+      total: 13
+    - name: Wedding seating chart template
+      problem: Couples need an editable chart
+      audience: Engaged couples
+      evidence:
+      - text: Top sellers have 10k reviews
+        source: competitive intelligence Dec 29
+      score:
+        demand: 4
+        fit: 2
+        effort: 3
+      total: 9
+    recommended: City map print bundle
+    gaps: []
+- id: no-evidence
+  expect: pass
+  because: Without evidence, no opportunities and a gap.
+  output:
+    opportunities: []
+    recommended: ''
+    gaps:
+    - Run market research on printable planners first
+- id: wrong-total
+  expect: fail
+  because: Totals must follow demand + fit + (6 - effort).
+  output:
+    opportunities:
+    - name: A
+      problem: p
+      audience: a
+      evidence:
+      - text: t
+        source: s
+      score:
+        demand: 4
+        fit: 5
+        effort: 2
+      total: 11
+    recommended: A
+    gaps: []
+- id: not-the-best
+  expect: fail
+  because: The recommendation must be the highest total.
+  output:
+    opportunities:
+    - name: A
+      problem: p
+      audience: a
+      evidence:
+      - text: t
+        source: s
+      score:
+        demand: 4
+        fit: 5
+        effort: 2
+      total: 13
+    - name: B
+      problem: p
+      audience: a
+      evidence:
+      - text: t
+        source: s
+      score:
+        demand: 2
+        fit: 2
+        effort: 3
+      total: 7
+    recommended: B
+    gaps: []
+- id: unsourced
+  expect: fail
+  because: Every opportunity needs sourced evidence.
+  output:
+    opportunities:
+    - name: A
+      problem: p
+      audience: a
+      evidence: []
+      score:
+        demand: 4
+        fit: 5
+        effort: 2
+      total: 13
+    recommended: A
+    gaps: []
+rubric:
+- Opportunities are specific enough to start this week.

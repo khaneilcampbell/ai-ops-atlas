@@ -1,0 +1,71 @@
+cases:
+- id: changes
+  expect: pass
+  because: A major finding with file, line and fix means request_changes.
+  output:
+    pr: '#878'
+    findings:
+    - file: src/skills/quality.ts
+      line: 42
+      severity: major
+      rule: unknown is not zero
+      problem: A missing count is read as 0
+      fix: Keep it null and mark unknown
+    verdict: request_changes
+    checks_run:
+    - name: npm test
+      result: pass
+- id: clean
+  expect: pass
+  because: Only a nit, so approve.
+  output:
+    pr: '#879'
+    findings:
+    - file: docs/skills/README.md
+      line: 12
+      severity: nit
+      rule: American spelling
+      problem: British spelling in a heading
+      fix: Write color
+    verdict: approve
+    checks_run:
+    - name: npm test
+      result: pass
+- id: approve-with-blocker
+  expect: fail
+  because: A blocker means request_changes.
+  output:
+    pr: '#1'
+    findings:
+    - file: a.ts
+      line: 3
+      severity: blocker
+      rule: r
+      problem: p
+      fix: f
+    verdict: approve
+    checks_run: []
+- id: merged
+  expect: fail
+  because: The reviewer never merges.
+  output:
+    pr: '#1'
+    findings: []
+    verdict: merge
+    checks_run: []
+- id: no-location
+  expect: fail
+  because: A finding needs a file, a line and a fix.
+  output:
+    pr: '#1'
+    findings:
+    - file: ''
+      line: 0
+      severity: minor
+      rule: r
+      problem: p
+      fix: ''
+    verdict: comment
+    checks_run: []
+rubric:
+- Findings explain the user-visible effect, not just the code smell.

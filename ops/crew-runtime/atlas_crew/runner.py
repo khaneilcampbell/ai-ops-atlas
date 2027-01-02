@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 from . import CREWAI_VERSION, RUNTIME_VERSION
 from .evidence import EvidenceError, Ledger
+from .sandbox_tools import run_sandbox_tools
 from .guard import Guard, GuardStop
 from .policy import PolicyError, from_envelope
 from .profiles import ProfileError, build as build_spec
@@ -91,6 +92,14 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
         return out
 
     sources = [{"url": s.url, "text": s.text} for s in ledger.sources]
+    # Approved sandbox tools (ATLAS-AGENT-DEV-001): run once on the pages just read, in the no-network tool
+    # sandbox, never here. Each result is a block the research specialists may cite as X1, X2...
+    sandboxed = run_sandbox_tools(policy.tools, [{"id": s.id, "text": s.text} for s in ledger.sources], policy.commerce, events)
+    if hasattr(transport, "tool_results"):
+        transport.tool_results = sandboxed
+    else:
+        sandboxed = []
+    x_ids = [t["id"] for t in sandboxed]
     # The agentic standard for research (Khaneil 2026-12-22): the scout and the analyst search Google
     # through the site, read the results and decide what to search next before answering.
     from .llm import Investigation
@@ -101,10 +110,11 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
 
         def blocks(key: str) -> list[str]:
             """Evidence ids in the order the site numbered this task's data blocks C1..: the pages, then the
-            shop sales counts when the site read them, then this task's searches (W ids run across the job)."""
+            shop sales counts when the site read them, then the sandbox tool results (X ids), then this task's
+            searches (W ids run across the job)."""
             shop = any(t.get("tool") == "n8n.shop_sales" and t.get("state") == "read" for ev in events if ev.get("event") == "model.call" and ev.get("task") == key for t in ev.get("tools") or [])
             before = sum(len(web(k)) for k in pi.ORDER[: pi.ORDER.index(key)])
-            return [s.id for s in ledger.sources] + (["T1"] if shop else []) + [f"W{before + j}" for j in range(1, len(web(key)) + 1)]
+            return [s.id for s in ledger.sources] + (["T1"] if shop else []) + x_ids + [f"W{before + j}" for j in range(1, len(web(key)) + 1)]
 
         def map_ids(value: Any, ids: list[str]) -> Any:
             if isinstance(value, dict):
@@ -143,7 +153,7 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
     # T1 is citable only when the site attached the shop sales tool's answer to a call that made it; W ids
     # only for searches the site ran and signed.
     web = [o for k in pi.ORDER if k in invs for o in invs[k].signed if o.get("kind") == "web_search"]
-    ids = ledger.ids() | ({"T1"} if any(t.get("tool") != "serper.web_search" and t.get("state") == "read" for t in tool_uses) else set()) | {f"W{i}" for i in range(1, len(web) + 1)}
+    ids = ledger.ids() | ({"T1"} if any(t.get("tool") != "serper.web_search" and t.get("state") == "read" for t in tool_uses) else set()) | {f"W{i}" for i in range(1, len(web) + 1)} | set(x_ids)
     checks: dict[str, list[str]] = {}
     niche, market = outputs.get("niche_scout"), outputs.get("market_analysis")
     no_go = (market or {}).get("decision") == "no_go"
@@ -197,7 +207,7 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
         "status": status,
         "summary": summary,
         "findings": (failed or learned)[:20],
-        "report_markdown": _markdown(job, outputs, ledger, checks, simulated, no_go, [t for t in tool_uses if t.get("tool") != "serper.web_search"], web) if niche else "",
+        "report_markdown": _markdown(job, outputs, ledger, checks, simulated, no_go, [t for t in tool_uses if t.get("tool") != "serper.web_search"], web, sandboxed) if niche else "",
         "execution": {
             "runtime": RUNTIME_VERSION, "crewai": CREWAI_VERSION, "work": WORK, "job_id": job["job_id"], "mission_id": job["mission_id"],
             "agent_id": job["agent_id"], "correlation_id": job["correlation_id"], "idempotency_key": key, "n8n_execution_id": job.get("n8n_execution_id"),
@@ -208,6 +218,7 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
             "policy": policy.to_dict(), "policy_notes": notes, "stop": stop, "duration_s": guard.elapsed_s(),
             "usage": vars(guard.usage), "events": events, "sources": [s.record() for s in ledger.sources], "refused_sources": ledger.refused,
             "checks": checks, "simulated": simulated, "launch_skipped": no_go, "web_searches": [o.get("label") for o in web],
+            "sandbox_tools": [{k: t[k] for k in ("id", "tool", "version", "sha256")} | {"prices": (t["output"].get("summary") or {}).get("count")} for t in sandboxed],
         },
     }
     _done[key] = result
@@ -358,7 +369,7 @@ def _md_value(v: Any, depth: int = 0) -> list[str]:
     return [f"{pad}{v}"]
 
 
-def _markdown(job: dict, outputs: dict, ledger: Ledger, checks: dict, simulated: bool, no_go: bool, tools: list[dict] | None = None, web: list[dict] | None = None) -> str:
+def _markdown(job: dict, outputs: dict, ledger: Ledger, checks: dict, simulated: bool, no_go: bool, tools: list[dict] | None = None, web: list[dict] | None = None, sandboxed: list[dict] | None = None) -> str:
     """The brand guide (the original crew's brand_guide.md), assembled by code from the six answers."""
     from .crews import product_intelligence as pi
 
@@ -386,6 +397,9 @@ def _markdown(job: dict, outputs: dict, ledger: Ledger, checks: dict, simulated:
     if tools:
         lines += ["", "## n8n tools", "", "| Task | Tool | n8n workflow | State |", "|---|---|---|---|"]
         lines += [f"| {t.get('task')} | {t.get('tool')} (T1) | {t.get('workflow')} | {t.get('state')}{': ' + str(t.get('reason')) if t.get('reason') else ''} |" for t in tools]
+    if sandboxed:
+        lines += ["", "## Sandbox tools (approved code, no network)", "", "| Id | Tool | Version | SHA-256 | Prices found |", "|---|---|---|---|---|"]
+        lines += [f"| {t['id']} | {t['tool']} | {t['version']} | `{t['sha256'][:12]}` | {(t['output'].get('summary') or {}).get('count', '?')} |" for t in sandboxed]
     lines += ["", "## Checks", ""]
     lines += [f"- {k}: {'passed' if not ps else '; '.join(ps)}" for k, ps in checks.items()]
     return "\n".join(lines)

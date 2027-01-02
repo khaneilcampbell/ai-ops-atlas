@@ -1,0 +1,63 @@
+cases:
+- id: written
+  expect: pass
+  because: Sections, real paths and a commit id.
+  output:
+    doc: Vault sync refresh
+    audience: Owner
+    sections:
+    - heading: What it does
+      body: Runs the daily vault sync now.
+    - heading: Where
+      body: Library header
+      Refresh vault.: null
+    code_refs:
+    - path: src-tauri/src/vault_sync.rs
+    - path: src/lib/obsidianSync.ts
+    verified_against: 743aadc
+    todos: []
+- id: with-conflict
+  expect: pass
+  because: A conflict goes in todos.
+  output:
+    doc: Skill library
+    audience: Engineer
+    sections:
+    - heading: Registry
+      body: catalog/skills/skills.yaml holds governance.
+    - heading: Checks
+      body: quality.ts grades every deliverable.
+    code_refs:
+    - path: src/skills/quality.ts
+    verified_against: f35e1e7a
+    todos:
+    - README still says 14 approved skills
+- id: no-commit
+  expect: fail
+  because: The doc must name the commit it was checked against.
+  output:
+    doc: d
+    audience: a
+    sections:
+    - heading: h1
+      body: b
+    - heading: h2
+      body: b
+    code_refs: []
+    verified_against: latest
+    todos: []
+- id: thin
+  expect: fail
+  because: Two sections with bodies, and paths inside the repository.
+  output:
+    doc: d
+    audience: a
+    sections:
+    - heading: h1
+      body: ''
+    code_refs:
+    - path: ../secrets/key.txt
+    verified_against: 743aadc
+    todos: []
+rubric:
+- A new reader can follow it without asking.

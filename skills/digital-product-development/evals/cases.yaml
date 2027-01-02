@@ -1,0 +1,99 @@
+cases:
+- id: ready
+  expect: pass
+  because: All deliverables ready, all checks met with evidence, license stated, not published.
+  output:
+    name: City map print bundle
+    audience: Recent movers
+    problem: Want a print of their new city
+    deliverables:
+    - file: city-bundle-a4.pdf
+      format: PDF
+      status: ready
+    - file: city-bundle-8x10.pdf
+      format: PDF
+      status: ready
+    acceptance:
+    - criterion: Prints sharp at 300 dpi
+      met: true
+      evidence: Test print Dec 30
+    - criterion: City names spelled right
+      met: true
+      evidence: Checked against the city list
+    license: Personal use only
+    launch_ready: true
+    publish: false
+- id: in-progress
+  expect: pass
+  because: A draft file keeps it not launch-ready.
+  output:
+    name: Seating chart template
+    audience: Engaged couples
+    problem: Need an editable chart
+    deliverables:
+    - file: seating-chart.canva
+      format: Canva link
+      status: draft
+    acceptance:
+    - criterion: Editable without Canva Pro
+      met: false
+      evidence: Not tested yet
+    license: Personal use only
+    launch_ready: false
+    publish: false
+- id: ready-too-soon
+  expect: fail
+  because: A draft file means it is not launch-ready.
+  output:
+    name: n
+    audience: a
+    problem: p
+    deliverables:
+    - file: f.pdf
+      format: PDF
+      status: draft
+    acceptance:
+    - criterion: c
+      met: true
+      evidence: e
+    license: Personal use only
+    launch_ready: true
+    publish: false
+- id: published
+  expect: fail
+  because: The skill never publishes.
+  output:
+    name: n
+    audience: a
+    problem: p
+    deliverables:
+    - file: f.pdf
+      format: PDF
+      status: ready
+    acceptance:
+    - criterion: c
+      met: true
+      evidence: e
+    license: Personal use only
+    launch_ready: true
+    publish: true
+- id: no-evidence
+  expect: fail
+  because: A met check needs its evidence.
+  output:
+    name: n
+    audience: a
+    problem: p
+    deliverables:
+    - file: f.pdf
+      format: PDF
+      status: ready
+    acceptance:
+    - criterion: c
+      met: true
+      evidence: ''
+    license: ''
+    launch_ready: true
+    publish: false
+rubric:
+- Acceptance checks are ones a buyer would notice.

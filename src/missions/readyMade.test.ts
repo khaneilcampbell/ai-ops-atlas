@@ -5,8 +5,8 @@ import { planMission, validateMissionRequest } from "./planner";
 describe("ready-made missions in the New mission form", () => {
   const all = readyMade();
   it("lists Path to First Revenue (Passion Product) first, then the other ready-made missions", () => {
-    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001", "PRODUCT-INTEL-001", "OPS-CREW-001", "ENG-REPO-001", "EXEC-ASSESS-001"]);
-    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence", "Operation Product Intelligence", "Operation Crew Health", "Repository health report", "Executive assessment"]);
+    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001", "PRODUCT-INTEL-001", "OPS-CREW-001", "ENG-REPO-001", "EXEC-ASSESS-001", "CLOUD-CHECK-001", "CLOUD-CHECK-002"]);
+    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence", "Operation Product Intelligence", "Operation Crew Health", "Repository health report", "Executive assessment", "Oracle check: Atlas team", "Oracle check: Benjaire and career team"]);
   });
   it("shows the plan's shape and where it stops for Khaneil", () => {
     const p = all[0];

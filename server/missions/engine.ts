@@ -1672,7 +1672,9 @@ async function step(
       continue;
     }
     const dep = department(t.department);
-    if (!dep || !mayWorkIn(dep, t.agent_id, projects)) {
+    // Work any registry agent may run (the Oracle infrastructure check) only needs the agent still on the roster.
+    const staffed = workKind(t.work)?.anyAgent ? projects.has(t.agent_id) : !!dep && mayWorkIn(dep, t.agent_id, projects);
+    if (!dep || !staffed) {
       await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, {
         blocked_reason: `${t.agent_id} no longer works in ${dep?.name ?? t.department}.`,
       });
@@ -2067,6 +2069,7 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
     acceptance: envelope.acceptance,
     allowedTools: envelope.allowed_tools,
     maxCostUsd: t.max_cost_usd,
+    toolFree: !!workKind(t.work)?.anyAgent && workKind(t.work)?.tools.length === 0,
   };
   const upstream = await upstreamResults(db, t);
   if (upstream.length) envelope.upstream_results = upstream;
@@ -2501,15 +2504,18 @@ async function receiveIn(
       }
       // A refusal from the orchestrator that a retry can't fix (no grant, no adapter, wrong agent, budget too small)
       // fails now with "needs a fix first", instead of being re-sent until the tries run out (#8, 2026-12-17).
-      await failAttempt(
-        d,
-        db,
-        m,
-        t,
-        msg.summary || msg.findings[0] || "The task failed.",
-        false,
-        unfixableByRetry(msg.summary || msg.findings[0] || ""),
-      );
+      {
+        const text = msg.summary || msg.findings[0] || "The task failed.";
+        // VELOCITY-001: a crew whose answer failed its own checks is sent the same input and the same checks
+        // on a retry, so it fails the same way (0 of 2 such tasks ever recovered, 34 jobs; ATLAS-021 spent 3 crew
+        // runs in 9 minutes on 2027-01-02). Stop after this attempt and keep the named checks, not just the count.
+        if (failedOwnChecks(text)) {
+          const checks = checkList(text, msg.findings);
+          await failAttempt(d, db, m, t, checks ? `${text} ${checks}` : text, false, "checks");
+          break;
+        }
+        await failAttempt(d, db, m, t, text, false, unfixableByRetry(text));
+      }
       break;
     case "revision_request":
       // A review's send-back can arrive while Atlas still shows it as "dispatching" (n8n answers in one call),
@@ -2772,6 +2778,35 @@ export function unfixableByRetry(text: string): boolean {
   return /\bso nothing ran\b|\bnothing ran for\b|\badapter is built\b|does not do "|is not granted|too small for one model call/i.test(text);
 }
 
+/**
+ * The crew ran, and its answer failed its own quality checks (or used all its steps without an answer that
+ * passed them). The worker sends the same input and the same checks on a retry, so it fails the same way.
+ */
+export function failedOwnChecks(text: string): boolean {
+  return /\b\d+ check\(s\) failed\b|without an answer that passed its checks/i.test(text);
+}
+
+/**
+ * The checks behind a quality failure, in plain words: repeats of one check on numbered items
+ * ("security_review.F1.evidence", "...F2.evidence") read as one line with a count. Empty when the worker sent none.
+ */
+export function checkList(summary: string, findings: readonly string[], max = 5): string {
+  const counts = new Map<string, number>();
+  for (const f of findings) {
+    if (!f || f === summary) continue;
+    const line = f
+      .trim()
+      .replace(/^(\w+): \1\.[A-Za-z]*\d+(?:\.(\w+))?: /, (_m, step: string, field?: string) => `${step}${field ? ` ${field}` : ""}: `)
+      .replace(/[.\s]+$/, "");
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  if (!counts.size) return "";
+  const lines = [...counts].sort((a, b) => b[1] - a[1]).map(([line, n]) => (n > 1 ? `${line} (${n} times)` : line));
+  const shown = lines.slice(0, max).join("; ");
+  const more = lines.length > max ? `; and ${lines.length - max} more` : "";
+  return `Failed checks: ${shown}${more}.`;
+}
+
 /** Deferrals one task may take before it fails like any other attempt, so a limit that never frees can't loop. */
 export const MAX_DEFERRALS = 3;
 /** The soonest a deferred task is sent again, whatever the limit's own reset time says. */
@@ -2828,11 +2863,16 @@ async function failAttempt(
   t: TaskRow,
   error: string,
   transient: boolean,
-  /** A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts. */
-  permanent = false,
+  /**
+   * A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts.
+   * "checks": the crew's answer failed its own checks, which a retry with the same input repeats.
+   */
+  permanent: boolean | "checks" = false,
 ): Promise<void> {
   const limit = MISSION_LIMITS.maxAttempts;
-  if (permanent)
+  if (permanent === "checks")
+    error = `${error} Atlas didn't retry: the same work meets the same checks, so it would fail the same way and spend another run. Change the crew's instructions or the checks (Fix with Claude), then press Retry.`;
+  else if (permanent)
     error = `${error} Atlas didn't retry: this needs a fix first (a key, a published workflow or the plan), then press Retry.`;
   if (!permanent && t.attempts < limit) {
     await moveTask(
@@ -2853,7 +2893,11 @@ async function failAttempt(
     "failed",
     MISSION_COORDINATOR,
     { error: short(error, 1000), lease_until: null },
-    permanent ? `Refused on attempt ${t.attempts}; not retried` : `Failed after ${t.attempts} attempts`,
+    permanent === "checks"
+      ? `Failed its own checks on attempt ${t.attempts}; not retried`
+      : permanent
+        ? `Refused on attempt ${t.attempts}; not retried`
+        : `Failed after ${t.attempts} attempts`,
   );
   if (m.mode === "live") {
     await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "failed");

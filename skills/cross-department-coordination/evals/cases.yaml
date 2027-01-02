@@ -1,0 +1,58 @@
+cases:
+- id: coordinated
+  expect: pass
+  because: Handoffs dated and owned, conflict resolved by rank.
+  output:
+    handoffs:
+    - from: Business
+      to: Engineering
+      item: Checkout fix spec
+      due: '2027-01-05'
+      owner: commerce-operations-manager
+    conflicts:
+    - between:
+      - Business
+      - Engineering
+      issue: Both need Daniel this week
+      resolution: Reliability ranks first
+      needs_owner: false
+    blocked: []
+- id: to-owner
+  expect: pass
+  because: A budget conflict goes to the owner.
+  output:
+    handoffs: []
+    conflicts:
+    - between:
+      - Career
+      - Business
+      issue: Same Claude share
+      resolution: ''
+      needs_owner: true
+    blocked: []
+- id: self-handoff
+  expect: fail
+  because: A handoff is between two departments with an owner and date.
+  output:
+    handoffs:
+    - from: Business
+      to: Business
+      item: i
+      due: soon
+      owner: ''
+    conflicts: []
+    blocked: []
+- id: dangling
+  expect: fail
+  because: A conflict is resolved or goes to the owner.
+  output:
+    handoffs: []
+    conflicts:
+    - between:
+      - Business
+      issue: i
+      resolution: ''
+      needs_owner: false
+    blocked: []
+rubric:
+- Due dates fit the receiving department's queue.

@@ -1,0 +1,75 @@
+cases:
+- id: brief
+  expect: pass
+  because: Claims cite listed sources and the disagreement cites two.
+  output:
+    question: Which Claude model should crews use first?
+    sources:
+    - id: s1
+      title: Thread 58 model plan
+      url: ''
+    - id: s2
+      title: Crew run records
+      url: ''
+    claims:
+    - text: Haiku handled crew steps at $0.0003 a call
+      sources:
+      - s2
+    disagreements:
+    - text: Plan prefers Sonnet for reviews; records show Haiku enough
+      sources:
+      - s1
+      - s2
+    summary: Haiku first for crew steps; Sonnet only for reviews where records show Haiku falls short.
+    gaps: []
+- id: nothing
+  expect: pass
+  because: No claims, with a gap.
+  output:
+    question: q
+    sources:
+    - id: s1
+      title: t
+      url: ''
+    claims: []
+    disagreements: []
+    summary: The sources don't answer this.
+    gaps:
+    - No source covers costs
+- id: phantom-source
+  expect: fail
+  because: Claims must cite listed sources.
+  output:
+    question: q
+    sources:
+    - id: s1
+      title: t
+      url: ''
+    claims:
+    - text: c
+      sources:
+      - s9
+    disagreements: []
+    summary: s
+    gaps: []
+- id: one-sided
+  expect: fail
+  because: A disagreement cites at least two sources.
+  output:
+    question: q
+    sources:
+    - id: s1
+      title: t
+      url: ''
+    claims:
+    - text: c
+      sources:
+      - s1
+    disagreements:
+    - text: d
+      sources:
+      - s1
+    summary: s
+    gaps: []
+rubric:
+- The summary answers the question in its first sentence.

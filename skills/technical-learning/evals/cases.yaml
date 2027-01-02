@@ -1,0 +1,75 @@
+cases:
+- id: fits
+  expect: pass
+  because: Hours add up and fit the time.
+  output:
+    topic: Kubernetes
+    goal: Deploy one Atlas service
+    resources:
+    - title: Kubernetes basics
+      url: https://kubernetes.io/docs/tutorials/kubernetes-basics/
+      kind: tutorial
+      hours: 6
+    - title: Managed cluster quickstart
+      url: https://cloud.example.com/k8s/quickstart
+      kind: guide
+      hours: 4
+    weekly_hours: 5
+    weeks: 3
+    total_hours: 10
+    practice:
+    - task: Run the vault sync check as a CronJob
+      done_when: Job runs twice on schedule
+- id: single
+  expect: pass
+  because: One resource, one task.
+  output:
+    topic: Rust basics
+    goal: Read the Tauri commands
+    resources:
+    - title: The Rust Book ch 1-6
+      url: https://doc.rust-lang.org/book/
+      kind: book
+      hours: 8
+    weekly_hours: 4
+    weeks: 2
+    total_hours: 8
+    practice:
+    - task: Add a test to vault_sync.rs
+      done_when: cargo test passes
+- id: overbooked
+  expect: fail
+  because: The total passes the time available.
+  output:
+    topic: t
+    goal: g
+    resources:
+    - title: r
+      url: https://example.com
+      kind: course
+      hours: 40
+    weekly_hours: 2
+    weeks: 2
+    total_hours: 40
+    practice:
+    - task: t
+      done_when: d
+- id: open-ended
+  expect: fail
+  because: Totals must add up and tasks need a finish line.
+  output:
+    topic: t
+    goal: g
+    resources:
+    - title: r
+      url: https://example.com
+      kind: course
+      hours: 3
+    weekly_hours: 5
+    weeks: 2
+    total_hours: 5
+    practice:
+    - task: Practice a lot
+      done_when: ''
+rubric:
+- The first practice task is doable in the first week.

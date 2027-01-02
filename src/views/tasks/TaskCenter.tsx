@@ -36,6 +36,7 @@ import "../../styles/tasks.css";
 import { AgentIdentityLine } from "../../components/AgentIdentity";
 import { identityFor } from "../../registry/identity";
 import { statusFromTask } from "../../registry/agentStatus";
+import { HowItWorks } from "../../components/HowItWorks";
 
 const GITHUB_ACTOR: Actor = { kind: "github", id: "github-actions", name: "GitHub Actions" };
 const N8N_ACTOR: Actor = { kind: "n8n", id: "n8n", name: "n8n" };
@@ -184,7 +185,7 @@ export function TaskCenterView() {
       <div className="page-head">
         <div className="grow">
           <div className="eyebrow">Task Center</div>
-          <h1>Work, owners and runs in one place.</h1>
+          <div className="tool-title"><h1>Work, owners and runs in one place.</h1><HowItWorks tool="tasks" /></div>
           <p className="lede">Create tasks, give them to Atlas agents and buildings, and follow each run, approval and result. Status changes follow fixed rules; no model is called to manage them.</p>
         </div>
         <button className="btn primary" onClick={() => setForm({ preset: { buildingId: filter.building || undefined, agentId: filter.agent || undefined } })} disabled={!storageOk}>

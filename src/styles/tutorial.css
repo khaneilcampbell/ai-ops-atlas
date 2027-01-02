@@ -36,3 +36,18 @@
 @media (prefers-reduced-motion: reduce) {
   .tutorial-spot { transition: none; }
 }
+
+/* "How it works" beside a tool's title (2027-01-02): opens the tool's short tour. */
+.how-it-works {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; vertical-align: middle;
+  border: 1px solid var(--gold); border-radius: var(--radius-pill); background: var(--sage-50);
+  color: var(--gold-deep); padding: 3px 10px; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+}
+.how-it-works.compact { padding: 4px; }
+.how-it-works:hover { background: var(--gold); color: var(--forest-800); }
+.how-it-works:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tool-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.tool-title > h1, .tool-title > h2 { margin-top: 0; }
+.kr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kr-import-head .how-it-works { margin-left: auto; margin-right: 10px; }
+.kr-title { margin: 0; font-family: var(--serif); font-size: var(--text-2xl); font-weight: 500; color: var(--forest-800); }
