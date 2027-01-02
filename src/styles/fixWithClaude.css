@@ -15,10 +15,12 @@
 .fix-details pre { margin: var(--space-4) 0 0; padding: var(--space-5); max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sage-50); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); font-size: var(--text-sm); color: var(--ink-2); }
 .fix-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .fix-go { text-decoration: none; min-height: 40px; }
-.fix-alt { font-size: var(--text-md); }
+.fix-alt { display: flex; flex-wrap: wrap; gap: var(--space-8); font-size: var(--text-md); }
 .fix-alt .linklike { color: var(--gold-deep); text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 640px) {
   .fix-answers { grid-template-columns: minmax(0, 1fr); }
   .fix-go { flex: 1 1 100%; justify-content: center; }
 }
+.fix-folder { display: grid; gap: var(--space-4); font-size: var(--text-md); }
+.fix-folder input { font: inherit; font-family: var(--mono); font-size: var(--text-sm); padding: var(--space-6) var(--space-8); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); min-width: 0; }

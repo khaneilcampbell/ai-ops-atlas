@@ -3,17 +3,24 @@ import { createPortal } from "react-dom";
 import { githubGet } from "../github/transport";
 import {
   DEFAULT_CHECKS,
+  claudeAppLink,
   claudeCodeLink,
   findRepairPr,
   handoffKey,
   handoffPrompt,
+  handoffTarget,
   isDuplicate,
   repairStatus,
   type HandoffContext,
+  type HandoffTarget,
   type RepairFacts,
 } from "../lib/claudeHandoff";
 import { fixIssueUrl } from "../lib/fixWithClaude";
-import { handoffOpenedAt, recordHandoff } from "../lib/handoffStore";
+import { fixFolder, handoffOpenedAt, recordHandoff, setFixFolder } from "../lib/handoffStore";
+import { isTauri } from "../lib/env";
+
+/** Khaneil's Atlas clone on his Mac (checked 2027-01-02); he can change it in the dialog, kept per device. */
+const DEFAULT_ATLAS_FOLDER = "/Users/khaneil/Documents/GitHub/ai-ops-atlas";
 import { formatDateTime } from "../lib/timezone";
 import { CopyButton, openExternal } from "./bits";
 import { Icon } from "./Icon";
@@ -94,15 +101,19 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const prompt = handoffPrompt(request) ?? "";
-  const link = claudeCodeLink(request);
+  const target: HandoffTarget = handoffTarget(typeof navigator === "undefined" ? undefined : navigator, isTauri());
+  const [folder, setFolder] = useState(() => fixFolder() ?? DEFAULT_ATLAS_FOLDER);
+  const link = claudeAppLink(request, target, undefined, target === "mac" ? folder : undefined);
+  const web = target === "web" ? null : claudeCodeLink(request);
+  const where = target === "mac" ? "the Claude app" : target === "ios" ? "the Claude app" : "Claude Code";
   const issue = fixIssueUrl(request);
   const dup = isDuplicate(facts);
   const checks = (request.checks?.length ? request.checks : DEFAULT_CHECKS).slice(0, 3).map((c) => c.replace(/ \(.*\)$/, ""));
   const title = `Fix with Claude · ${request.title}`;
   if (!link) return null;
-  const go = (e: React.MouseEvent) => {
+  const go = (url: string) => (e: React.MouseEvent) => {
     onOpened();
-    openExternal(e, link.url);
+    openExternal(e, url);
     onClose();
   };
   return createPortal(
@@ -132,7 +143,11 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
 
         <ol className="fix-steps">
           <li>Confirm here.</li>
-          <li>Claude Code opens with the request and repository filled in. Press send.</li>
+          <li>
+            {target === "mac"
+              ? "The Claude app opens a new Code session in your Atlas folder with the request filled in. Confirm the folder, then press send."
+              : `${where === "Claude Code" ? "Claude Code" : "The Claude app"} opens with the request and repository filled in. Press send.`}
+          </li>
           <li>Atlas shows the draft PR next to this item when it appears on GitHub.</li>
         </ol>
 
@@ -141,21 +156,40 @@ function FixDialog({ request, facts, onOpened, onClose }: { request: HandoffCont
           <pre className="selectable">{prompt}</pre>
         </details>
         {link.trimmed && <p className="muted small">The request is too long for a link, so the link leaves out the log. Use Copy prompt and paste the whole request instead.</p>}
+        {target === "mac" && (
+          <label className="fix-folder">
+            <span>Atlas folder on this Mac</span>
+            <input
+              type="text"
+              spellCheck={false}
+              value={folder}
+              onChange={(e) => setFolder(e.target.value)}
+              onBlur={() => setFolder(setFixFolder(folder) ?? DEFAULT_ATLAS_FOLDER)}
+              aria-describedby="fix-folder-note"
+            />
+            <small id="fix-folder-note" className="muted">Claude opens here and pulls the latest main first. If the Claude app isn't installed, nothing opens: use Open in browser below.</small>
+          </label>
+        )}
 
         <div className="fix-acts">
-          <a ref={first} className="run-btn fix-go" href={link.url} target="_blank" rel="noreferrer noopener" onClick={go}>
-            <Icon name="spark" size={13} /> {dup ? "Open again in Claude Code" : "Open in Claude Code"}
+          <a ref={first} className="run-btn fix-go" href={link.url} {...(target === "mac" ? {} : { target: "_blank", rel: "noreferrer noopener" })} onClick={go(link.url)}>
+            <Icon name="spark" size={13} /> {dup ? `Open again in ${where}` : `Open in ${where}`}
           </a>
           <CopyButton text={() => prompt} label="Copy prompt" title="Copies the whole repair request to paste into Claude Code" />
           <button type="button" className="btn small" onClick={onClose}>Cancel</button>
         </div>
-        {issue && (
-          <div className="fix-alt">
+        <div className="fix-alt">
+          {web && (
+            <a className="linklike" href={web.url} target="_blank" rel="noreferrer noopener" onClick={go(web.url)} title="Opens the same request in Claude Code on the web, claude.ai/code">
+              Open in browser
+            </a>
+          )}
+          {issue && (
             <a className="linklike" href={issue} target="_blank" rel="noreferrer noopener" onClick={(e) => openExternal(e, issue)} title="The older path: a pre-filled, labeled GitHub issue. Press Create there and the Fix with Claude task picks it up.">
               Create GitHub issue instead
             </a>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>,
     document.body,

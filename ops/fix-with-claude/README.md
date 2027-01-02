@@ -81,3 +81,15 @@ request.
   written OK on the issue; Claude posts a plan instead.
 - GitHub limits a new-issue link to a few thousand characters, so Atlas keeps the issue body short and
   links to the evidence instead of pasting logs.
+
+### Which app the primary button opens (2027-01-02)
+
+- Atlas Mac app, or a browser on a Mac: `claude://code/new?q=<prompt>&folder=<Atlas folder>` opens the
+  Claude desktop app on a new Code session in the Atlas clone, prompt filled in. Claude asks to confirm
+  the folder because it came from a link. The folder is editable in the dialog and kept on that device
+  (`atlas.fixFolder.v1`); default `/Users/khaneil/Documents/GitHub/ai-ops-atlas`. The prompt is kept
+  under 4,500 characters (the log is dropped first). The Mac app's opener allows only `claude://code/new*`
+  besides https and mailto (`src-tauri/capabilities/default.json`).
+- iPhone or iPad: `https://claude.ai/code/new?repo=<owner/name>&q=<prompt>` opens the Claude iOS app with
+  the repository picked, or the browser if the app isn't installed.
+- Anywhere else: the claude.ai/code pre-fill link. "Open in browser" is always offered as a backup.

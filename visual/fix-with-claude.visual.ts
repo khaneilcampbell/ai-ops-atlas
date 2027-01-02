@@ -100,3 +100,39 @@ test.describe("phone", () => {
     }
   });
 });
+
+test.describe("Mac", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/20.0 Safari/605.1.15" });
+
+  test("the primary button opens the Claude desktop app, with the browser as backup", async ({ page }) => {
+    await open(page);
+    await goTo(page, "Production");
+    await page.locator(".mc-failing .fix-claude").first().click();
+    const dialog = page.getByRole("dialog");
+    const go = (await dialog.locator(".fix-go").getAttribute("href"))!;
+    expect(go.startsWith("claude://code/new?q=")).toBe(true);
+    expect(decodeURIComponent(go.slice("claude://code/new?q=".length))).toContain("Repository: khaneilcampbell/benjaire.com");
+    expect(new URL(go.replace("claude://", "https://x/")).searchParams.get("folder")).toBe("/Users/khaneil/Documents/GitHub/ai-ops-atlas");
+    await expect(dialog.getByLabel("Atlas folder on this Mac")).toHaveValue("/Users/khaneil/Documents/GitHub/ai-ops-atlas");
+    await expect(dialog.locator(".fix-go")).toHaveText(/Open in the Claude app/);
+    const web = new URL((await dialog.getByRole("link", { name: "Open in browser" }).getAttribute("href"))!);
+    expect(web.origin + web.pathname).toBe("https://claude.ai/code");
+    await shot(page, "mac-dialog", ".fix-journey");
+  });
+});
+
+test.describe("iPhone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 20_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/20.0 Mobile/15E148 Safari/604.1" });
+
+  test("the primary button opens the Claude iOS app with the repository", async ({ page }) => {
+    await open(page);
+    await goTo(page, "Production");
+    await page.locator(".mc-failing .fix-claude").first().click();
+    const dialog = page.getByRole("dialog");
+    const go = new URL((await dialog.locator(".fix-go").getAttribute("href"))!);
+    expect(go.origin + go.pathname).toBe("https://claude.ai/code/new");
+    expect(go.searchParams.get("repo")).toBe("khaneilcampbell/benjaire.com");
+    await expect(dialog.locator(".fix-go")).toHaveText(/Open in the Claude app/);
+    await page.screenshot({ path: join(OUT, "iphone-dialog.png"), animations: "disabled", caret: "hide" });
+  });
+});

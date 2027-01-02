@@ -138,6 +138,7 @@ export function handoffPrompt(c: HandoffContext, now = new Date()): string | nul
     "",
     "How to work:",
     "- Read CLAUDE.md, AGENTS.md and ops/fix-with-claude/prompt.md in khaneilcampbell/ai-ops-atlas first, and follow them.",
+    `- In a local folder, run git fetch first and start a new branch from the latest origin/main; if the folder isn't a clone of ${c.repo}, work in a fresh clone of it instead.`,
     "- Reproduce the problem before changing anything. If you cannot reproduce it, stop and say so.",
     `- Make one small, bounded fix on a new branch and open it as a draft pull request in ${c.repo}. Never merge, deploy or enable auto-merge.`,
     "- Do not touch signing, the updater, secrets, CI workflows or write actions; if the fix needs them, stop and explain the plan instead.",
@@ -174,6 +175,54 @@ export function claudeCodeLink(c: HandoffContext, now = new Date()): { url: stri
   const shortUrl = make(short);
   if (shortUrl.length <= MAX_HANDOFF_URL) return { url: shortUrl, trimmed: true };
   return { url: make(`Fix one item in ${c.repo} from Atlas. Paste the full Fix with Claude prompt Atlas copied for you.`), trimmed: true };
+}
+
+/** Where the primary button sends the request. */
+export type HandoffTarget = "mac" | "ios" | "web";
+
+/** The Claude desktop app on a Mac (the Atlas Mac app, or a browser on a Mac); the iOS app on an iPhone or iPad. */
+export function handoffTarget(nav: { userAgent?: string; maxTouchPoints?: number } | undefined, tauri: boolean): HandoffTarget {
+  if (tauri) return "mac";
+  const ua = nav?.userAgent ?? "";
+  // iPadOS reports itself as a Mac; a touch screen gives it away.
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints ?? 0) > 1)) return "ios";
+  if (/Macintosh/.test(ua)) return "mac";
+  return "web";
+}
+
+/** Claude Desktop caps a link's prompt; stay well under it (claude-cli:// documents 5,000). */
+export const MAX_APP_PROMPT = 4500;
+
+/**
+ * The link for the Claude app itself. Mac: `claude://code/new?q=…` opens Claude Desktop's new-session
+ * page with the prompt filled in (code.claude.com/docs/en/desktop-ssh-admin); with `folder`, it opens in
+ * Khaneil's local Atlas clone (Claude asks him to confirm the folder). iPhone: `https://claude.ai/code/new?repo=…&q=…` opens the
+ * Claude iOS app with repository and prompt, or the browser if the app isn't installed
+ * (code.claude.com/docs/en/mobile). Anywhere else: the browser link. Nothing is ever sent by a link.
+ */
+export function claudeAppLink(
+  c: HandoffContext,
+  target: HandoffTarget,
+  now = new Date(),
+  folder?: string,
+): { url: string; trimmed: boolean } | null {
+  if (target === "web") return claudeCodeLink(c, now);
+  const full = handoffPrompt(c, now);
+  if (!full) return null;
+  const fit = (p: string) => (target === "mac" ? p.length <= MAX_APP_PROMPT : true);
+  let prompt = full;
+  let trimmed = false;
+  if (!fit(prompt)) {
+    prompt = handoffPrompt({ ...c, log: undefined, links: [] }, now)!;
+    trimmed = true;
+  }
+  // folder: Claude Desktop opens the session in that local folder after Khaneil confirms it.
+  const where = target === "mac" && folder ? `&folder=${encodeURIComponent(folder)}` : "";
+  if (target === "mac") return { url: `claude://code/new?q=${encodeURIComponent(prompt)}${where}`, trimmed };
+  const url = `${CLAUDE_CODE_NEW}/new?repo=${encodeURIComponent(c.repo)}&q=${encodeURIComponent(prompt)}`;
+  if (url.length <= MAX_HANDOFF_URL) return { url, trimmed };
+  const short = handoffPrompt({ ...c, log: undefined, links: [] }, now)!;
+  return { url: `${CLAUDE_CODE_NEW}/new?repo=${encodeURIComponent(c.repo)}&q=${encodeURIComponent(short)}`, trimmed: true };
 }
 
 // ---- Repair tracking ---------------------------------------------------------------------------

@@ -6,7 +6,10 @@ import {
   MAX_HANDOFF_URL,
   REPAIR_LABEL,
   UNVERIFIABLE_STATES,
+  claudeAppLink,
   claudeCodeLink,
+  handoffTarget,
+  MAX_APP_PROMPT,
   findRepairPr,
   handoffKey,
   handoffPrompt,
@@ -215,5 +218,57 @@ describe("handoffKey and findRepairPr", () => {
     expect(findRepairPr([{ ...pulls[0], merged_at: "2027-01-01T01:00:00Z" }], "0a1b2c3d")?.state).toBe("merged");
     expect(findRepairPr(pulls, "ffffffff")).toBeNull();
     expect(findRepairPr(null, "0a1b2c3d")).toBeNull();
+  });
+});
+
+describe("claudeAppLink", () => {
+  it("opens Claude Desktop on a Mac with the prompt filled in", () => {
+    const link = claudeAppLink(advisory, "mac", now)!;
+    expect(link.url.startsWith("claude://code/new?q=")).toBe(true);
+    expect(decodeURIComponent(link.url.slice("claude://code/new?q=".length))).toBe(handoffPrompt(advisory, now));
+    expect(link.trimmed).toBe(false);
+  });
+
+  it("opens the Mac session in the Atlas folder when one is saved", () => {
+    const url = new URL(claudeAppLink(advisory, "mac", now, "/Users/khaneil/Documents/GitHub/ai-ops-atlas")!.url.replace("claude://", "https://x/"));
+    expect(url.searchParams.get("folder")).toBe("/Users/khaneil/Documents/GitHub/ai-ops-atlas");
+    expect(url.searchParams.get("q")).toBe(handoffPrompt(advisory, now));
+    expect(claudeAppLink(advisory, "ios", now, "/tmp/x")!.url).not.toContain("folder=");
+  });
+
+  it("tells Claude to start from the latest main in a local folder", () => {
+    expect(handoffPrompt(advisory, now)).toContain("start a new branch from the latest origin/main");
+  });
+
+  it("keeps the Mac prompt under the app's limit by dropping the log, and says so", () => {
+    const long = Array.from({ length: 40 }, (_, i) => `error: failure number ${i} ${"z".repeat(200)}`).join("\n");
+    const link = claudeAppLink({ ...advisory, log: long }, "mac", now)!;
+    const q = decodeURIComponent(link.url.slice("claude://code/new?q=".length));
+    expect(link.trimmed).toBe(true);
+    expect(q.length).toBeLessThanOrEqual(MAX_APP_PROMPT);
+    expect(q).not.toContain("failure number");
+  });
+
+  it("opens the Claude iOS app on an iPhone with repository and prompt", () => {
+    const url = new URL(claudeAppLink(advisory, "ios", now)!.url);
+    expect(url.origin + url.pathname).toBe("https://claude.ai/code/new");
+    expect(url.searchParams.get("repo")).toBe("khaneilcampbell/ai-ops-atlas");
+    expect(url.searchParams.get("q")).toBe(handoffPrompt(advisory, now));
+  });
+
+  it("falls back to the browser link anywhere else", () => {
+    expect(claudeAppLink(advisory, "web", now)).toEqual(claudeCodeLink(advisory, now));
+  });
+});
+
+describe("handoffTarget", () => {
+  it.each([
+    [{ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 20_0 like Mac OS X)" }, false, "ios"],
+    [{ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", maxTouchPoints: 5 }, false, "ios"],
+    [{ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", maxTouchPoints: 0 }, false, "mac"],
+    [{ userAgent: "Mozilla/5.0 (Windows NT 10.0)" }, false, "web"],
+    [undefined, true, "mac"],
+  ] as const)("%o in the Mac app %s is %s", (nav, tauri, want) => {
+    expect(handoffTarget(nav, tauri)).toBe(want);
   });
 });
