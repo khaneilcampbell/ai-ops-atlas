@@ -30,6 +30,7 @@ import { receiveMessage, type Deps } from "../missions/engine";
 import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api";
 import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
 import { MISSION_COORDINATOR } from "../../src/missions/types";
+import { RUNTIME_CHECK_WORK } from "../../src/missions/adapters";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { ClaudeEnv } from "../intelligence/claude";
 import type { GeminiEnv } from "../intelligence/gemini";
@@ -49,6 +50,8 @@ import type { MissionPlan } from "../../src/missions/types";
 
 export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & Partial<RepoHealthEnv> & FirecrawlEnv & {
   ATLAS_CREW_RUNTIME?: string;
+  // ATLAS-AGENT-DEV-001 step 4: "on" lets crew jobs of agents holding tool.run_sandboxed use the Oracle tool sandbox.
+  ATLAS_TOOL_SANDBOX?: string;
   SERPER_API_KEY?: string;
   /** Emergency switch for browser jobs on the worker: "on" or none are handed out. */
   EXECUTION_BROWSER?: string;
@@ -174,7 +177,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           // Andre's recent_failures tool (opsTools.ts) reads two more counts on top of the shared records.
           const records = job.work === OPS_CREW_WORK ? async () => ({ ...(await opsRecords(env, seams, d.db, now())), recent: await recentFailures(d.db).catch(() => "unreadable") }) : undefined;
           const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
+          const r = await crewInfer(env as unknown as GeminiEnv & ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live, steps: b.steps, feedback: b.feedback, observations: b.observations, tool_results: b.tool_results }, { loadMemory: async () => [], signal: AbortSignal.timeout(CREW_MODEL_BUDGET_MS) }, now(), records, shopSales);
           // A free limit that resets: the site remembers it said so, so the crew's failure report waits instead.
           const body = r.body as { state?: string; reason?: string; retry_at?: string };
           if (body.state === "deferred" && typeof body.retry_at === "string") await noteDeferral(d.db, job.id, workerId, { reason: body.reason ?? "A free limit was used up.", retryAt: body.retry_at });
@@ -201,10 +204,13 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     const job = await heldJob(d.db, jobId, workerId, now);
     if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
     if (job.work === "research.public_extract" || job.work === "qa.browser_verify") return reply(200, await executionContext(env, seams, d.db, job, now));
-    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env as unknown as ClaudeEnv & { ATLAS_CREW_RUNTIME?: string }, job, now));
+    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env as unknown as ClaudeEnv & { ATLAS_CREW_RUNTIME?: string; ATLAS_TOOL_SANDBOX?: string }, job, now));
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
     // Yusuf: Claude Haiku, then Gemini's free tier if Claude can't answer (EXEC_ROUTE; Khaneil, 2026-12-30).
     if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: EXEC_ROUTE.length, provider: EXEC_ROUTE[0], route: EXEC_ROUTE } });
+    // Oracle infrastructure check: this answer itself is the proof that the site, its key and the database
+    // answered for this agent's job. Nothing else is read or handed over.
+    if (job.work === RUNTIME_CHECK_WORK) return reply(200, { work: job.work, agent_id: job.agent_id, task_key: job.envelope.task_key, mission_code: job.envelope.mission_code, generated_at: new Date(now).toISOString(), database: "reachable" });
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
     const served = { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) };
     // Kept on the job so Atlas can rerun the same rules on these exact records when the report comes back (recheck.ts).

@@ -607,6 +607,37 @@ skills:
       - { version: 1.0.0, sha256: c13f4272fed8d21a08b68d80058eda3a63b4dc66fc5fed4d960d936d64294216, date: "2026-12-31", note: Skills by role (ATLAS-KNOW-001) }
     standard: 2
     review: { last: "2026-12-31", every_days: 90 }
+  # The first tool skill (ATLAS-AGENT-DEV-001 step 4, Khaneil 2027-01-02): Python in the Oracle tool sandbox.
+  - id: price-evidence
+    name: Price evidence
+    domain: research-intelligence
+    kind: tool
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: low
+    tools: [tool.run_sandboxed]
+    providers: []
+    model_tier: 0
+    budget: { per_run_usd: 0, max_runs_day: 20 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: fe3ba9ccb07eb7bffaab1a4f101fe7f95f62d86e2b24d58983dc1d56c0ffac29, date: "2027-01-02", note: First sandbox tool (ATLAS-AGENT-DEV-001) }
+    standard: 2
+    review: { last: "2027-01-02", every_days: 90 }
+    tool:
+      entry: tools/price-evidence/tool.py
+      sha256: da2fac4c00c469b233d5aa69381f4488f88eff06cf7e4dc4068f51ffece90066
+      schema: tools/price-evidence/schema.json
+      supports: [research.product_intelligence:niche_scout, research.product_intelligence:market_analysis]
+      dependencies: []
+      data_class: public
+      sandbox: { timeout_ms: 5000, memory_mb: 64, max_output_kb: 256 }
   - id: digital-product-development
     name: Digital product development
     domain: marketing-commerce

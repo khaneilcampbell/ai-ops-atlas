@@ -296,6 +296,26 @@ describe("Atlas's free rules check on live deliverables (Khaneil's pick, 2026-12
     const receipt = await missionReceiptOf(db, m.id);
     expect(receipt.outcome).toBe("unverified");
     expect(receipt.reasons.join(" ")).toMatch(/failed Atlas's rules check/);
+    // Research reads outside sources: an n8n run is no substitute for an https source (records-only rule, 2027-01-02).
+    const [f] = await db.query<{ findings: unknown }>("SELECT findings FROM atlas.deliverable_reviews WHERE mission_id = $1 LIMIT 1", [m.id]);
+    expect(JSON.stringify(f.findings)).toMatch(/https source/);
+    expect(JSON.stringify(f.findings)).not.toMatch(/Reads only Atlas's records/);
+  });
+});
+
+describe("Executive report written to the standard (RELIABILITY-001 Phase 3)", () => {
+  it("passes Atlas's rules check when its steps cited sources, and says its confidence and next step", async () => {
+    for (const f of ["0007_life_strategy.sql", "0010_decision_journal.sql", "0012_outcome_evaluations.sql", "0016_strategic_foundation.sql", "0017_decisions_actions.sql", "0022_accountability.sql"]) await pg.exec(MIG(f));
+    const { m, d, sent } = await sendFromConversation();
+    await finish(m, d, sent);
+    const [report] = await db.query<{ id: string; summary: string; evidence: Array<{ kind: string; ref: string }> }>(
+      "SELECT id, summary, evidence FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'executive-report'",
+      [m.id],
+    );
+    expect(report.summary).toMatch(/Confidence: low \(not every step stated its confidence\)/);
+    expect(report.summary).toMatch(/Next step: /);
+    expect(report.evidence.some((e) => e.kind === "url" && e.ref.startsWith("https://"))).toBe(true);
+    expect(await db.query("SELECT id FROM atlas.deliverable_reviews WHERE deliverable_id = $1", [report.id])).toEqual([]);
   });
 });
 

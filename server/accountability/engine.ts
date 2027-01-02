@@ -70,13 +70,20 @@ interface DeliverableRow {
   acceptance: string[] | null;
   work: string | null;
   work_class: string | null;
+  /** The mission reads only Atlas's own records (see recordsOnly in loadDeliverable). */
+  records_only?: boolean | null;
 }
 
 async function loadDeliverable(db: Db, id: string): Promise<DeliverableRow> {
   const [d] = await db.query<DeliverableRow>(
     `SELECT d.id, d.mission_id, d.task_id, d.deliverable_key, d.version, d.title, d.format, d.summary, d.evidence, d.verification,
             d.dry_run, d.created_by, d.kind, d.content_sha256, m.correlation_id, m.goal_id,
-            t.deliverables AS promised, t.acceptance, t.work, t.work_class
+            t.deliverables AS promised, t.acceptance, t.work, t.work_class,
+            -- Records-only work (Khaneil, 2027-01-02): an operations step, or the executive report of a
+            -- mission whose every working step (not its own plan or report) is an operations step.
+            (t.work LIKE 'operations.%' OR (t.work = 'mission.report' AND EXISTS (
+               SELECT 1 FROM atlas.mission_tasks s WHERE s.mission_id = d.mission_id AND s.work LIKE 'operations.%') AND NOT EXISTS (
+               SELECT 1 FROM atlas.mission_tasks s WHERE s.mission_id = d.mission_id AND s.work NOT LIKE 'mission.%' AND s.work NOT LIKE 'operations.%'))) AS records_only
        FROM atlas.mission_deliverables d
        JOIN atlas.missions m ON m.id = d.mission_id
        LEFT JOIN atlas.mission_tasks t ON t.id = d.task_id
@@ -98,7 +105,45 @@ async function twinsOf(db: Db, d: DeliverableRow): Promise<string[]> {
   return (rows as Array<{ deliverable_key: string; summary?: string | null }>).filter((r) => (r.summary ?? null) === d.summary).map((r) => r.deliverable_key);
 }
 
-export function checksOf(d: DeliverableRow, identicalTo: string[] = []) {
+/**
+ * How many of a records-only deliverable's cited Atlas records resolve, with provenance (Khaneil,
+ * 2027-01-02, "Records count as a source"). A label or an unknown id never counts:
+ *   run  oracle:<worker>:<execution>  a cloud job for this same task, held or reported by that worker
+ *                                     (execution ids are written when the job finishes, so a held job counts)
+ *   task mission:<id>                 this deliverable's own mission, and only once one of its operations
+ *                                     steps has a reported cloud job behind it
+ * Library files (out_...) live outside this database and aren't counted. Without migration 0023 nothing resolves.
+ */
+export async function resolvedRecords(db: Db, d: Pick<DeliverableRow, "mission_id" | "task_id" | "evidence" | "records_only">): Promise<number> {
+  if (!d.records_only || !d.task_id) return 0;
+  const [ready] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok");
+  if (!ready?.ok) return 0;
+  const [r] = await db.query<{ n: unknown }>(
+    `SELECT count(*) AS n FROM jsonb_array_elements($3::jsonb) e
+      WHERE (e->>'kind' = 'run' AND e->>'ref' ~ '^oracle:[a-z0-9][a-z0-9-]{0,79}:.+$' AND EXISTS (
+               SELECT 1 FROM atlas.runtime_jobs j
+                WHERE j.task_id = $2::uuid AND j.worker_id = split_part(e->>'ref', ':', 2)
+                  AND (j.execution_id = substr(e->>'ref', char_length(split_part(e->>'ref', ':', 2)) + 9)
+                       OR (j.execution_id IS NULL AND j.state = 'claimed'))))
+         OR (e->>'kind' = 'task' AND e->>'ref' = 'mission:' || $1::text AND EXISTS (
+               SELECT 1 FROM atlas.runtime_jobs j JOIN atlas.mission_tasks s ON s.id = j.task_id
+                WHERE s.mission_id = $1::uuid AND s.work LIKE 'operations.%' AND j.state = 'reported'))`,
+    [d.mission_id, d.task_id, JSON.stringify(Array.isArray(d.evidence) ? d.evidence : [])],
+  );
+  return Number(r?.n ?? 0);
+}
+
+/** The deterministic gate for a deliverable by id, read-only (what checkOnArrival and reviews apply). */
+export async function gateFor(db: Db, deliverableId: string) {
+  return gateOf(db, await loadDeliverable(db, deliverableId));
+}
+
+/** The deterministic gate for a loaded deliverable: its twins and resolved records read first. */
+async function gateOf(db: Db, d: DeliverableRow) {
+  return checksOf(d, await twinsOf(db, d), await resolvedRecords(db, d));
+}
+
+export function checksOf(d: DeliverableRow, identicalTo: string[] = [], recordsResolved = 0) {
   const workClass = (d.work_class as "strategic" | "maintenance" | null) ?? workClassOf(d.work ?? "");
   return verify(
     {
@@ -113,7 +158,7 @@ export function checksOf(d: DeliverableRow, identicalTo: string[] = []) {
       verification: d.verification,
       contentSha256: d.content_sha256,
     },
-    { promised: d.promised ?? [], acceptance: d.acceptance ?? [], goalId: d.goal_id, workClass, identicalTo },
+    { promised: d.promised ?? [], acceptance: d.acceptance ?? [], goalId: d.goal_id, workClass, identicalTo, recordsOnly: d.records_only === true, recordsResolved },
   );
 }
 
@@ -121,7 +166,7 @@ export function checksOf(d: DeliverableRow, identicalTo: string[] = []) {
 const REMEDY: Record<string, string> = {
   "content-present": "Store the full deliverable, not a pointer or a one-liner.",
   "evidence-listed": "List the runs, records and sources the work rests on.",
-  sources: "Cite at least one https source for every external figure.",
+  sources: "Cite at least one https source for every external figure (work that reads only Atlas's records cites the runs or records it read).",
   calculations: "Let Atlas compute the figures from stated inputs (price, fee rates, costs, volumes) so they can be rechecked.",
   "labelled-figures": "Label every figure [S1], [assumption], [estimate] or [verified].",
   "confidence-stated": "State confidence and limits.",
@@ -162,7 +207,7 @@ export async function requestReview(db: Db, deliverableId: string, ctx: Reviewer
   return db.tx(async (t) => {
     const d = await loadDeliverable(t, deliverableId);
     if (d.dry_run) throw new AccountabilityError("A dry run is a simulation: it is never reviewed into verified work.");
-    const verdict = checksOf(d, await twinsOf(t, d));
+    const verdict = await gateOf(t, d);
     if (!verdict.readyForReview) {
       // The gate failed: back to the author with the exact failures, before any reviewer's time is spent.
       const findings = verdict.failures.map((f) => ({ finding: `${f.dimension}: ${f.detail}`, severity: "high" as const, remediation: REMEDY[f.id] ?? "Fix and submit a new version." }));
@@ -204,7 +249,7 @@ export async function requestReview(db: Db, deliverableId: string, ctx: Reviewer
 export async function checkOnArrival(db: Db, deliverableId: string, opts: { test?: boolean } = {}) {
   const d = await loadDeliverable(db, deliverableId);
   if (d.dry_run) return { checked: false as const, passed: false, failures: [] as string[] };
-  const verdict = checksOf(d, await twinsOf(db, d));
+  const verdict = await gateOf(db, d);
   if (verdict.readyForReview) return { checked: true as const, passed: true, failures: [] as string[] };
   const findings = verdict.failures.map((f) => ({ finding: `${f.dimension}: ${f.detail}`, severity: "high" as const, remediation: REMEDY[f.id] ?? "Fix and submit a new version." }));
   await db.query(
@@ -244,7 +289,7 @@ export async function recordVerdict(db: Db, v: VerdictInput) {
     const ok = mayReview(v.reviewer, d.created_by, v.verdict, v.evidence.length, assigned);
     if (!ok.ok) throw new AccountabilityError(ok.reason, 403);
     if (v.method === "owner" && v.reviewer !== OWNER) throw new AccountabilityError("Only Khaneil records an owner review.", 403);
-    const gate = checksOf(d, await twinsOf(t, d));
+    const gate = await gateOf(t, d);
     if (v.verdict === "passed" && !gate.readyForReview)
       throw new AccountabilityError(`Can't pass: ${gate.failures.map((f: Check) => `${f.dimension} ${f.id}`).join(", ")} failed.`, 409);
     if (v.verdict !== "passed" && v.verdict !== "escalated" && !v.findings.length) throw new AccountabilityError("A send-back needs specific findings.");

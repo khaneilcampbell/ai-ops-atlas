@@ -1,0 +1,1 @@
+- 2027-01-02 · When a crew's answer fails its own quality checks, Atlas stops after that run instead of sending the same work twice more, and the step now names the checks that failed (#912)

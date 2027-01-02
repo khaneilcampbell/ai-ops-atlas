@@ -38,15 +38,15 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills and 63 departmental skills, all approved (59 written for skills by role, KNOW-001, 2026-12-31), with none left planned", () => {
+  it("holds the 10 foundational skills and 64 departmental skills, all approved (59 written for skills by role, KNOW-001, 2026-12-31; price-evidence, the first tool, AGENT-DEV-001, 2027-01-02), with none left planned", () => {
     expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
     expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
     expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual([
       "business-experiment-design", "client-reply-drafting", "commercial-viability-assessment", "competitive-intelligence", "customer-demand-validation",
       "digital-product-development", "ecommerce-operations", "inquiry-triage", "market-research", "order-delivery-verification", "outcome-evaluation",
-      "portfolio-risk-review", "pricing-strategy", "product-discovery", "profitability-modeling", "revenue-performance-analysis",
+      "portfolio-risk-review", "price-evidence", "pricing-strategy", "product-discovery", "profitability-modeling", "revenue-performance-analysis",
     ]);
-    expect(approved).toHaveLength(73);
+    expect(approved).toHaveLength(74);
     expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toEqual([]);
   });
 
@@ -158,7 +158,7 @@ describe("pilot assignments in the catalog", () => {
   it("are valid and limited to the six pilot agents, Andre (Business Operations, Khaneil 2026-12-11) and the 11 agents given skills by role (Khaneil 2026-12-31)", () => {
     expect(assignmentProblems(catalog.agents)).toEqual([]);
     const byRole = ["atlas-engineering-review", "atlas-health-monitor", "benjaire-inquiry-manager", "benjaire-product-lab", "benjaire-shop-manager", "commerce-operations-manager", "github-profile-manager", "repo-intelligence", "site-builder", "soc-detection-lead", "trade-desk"];
-    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor", ...byRole].sort());
+    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor", "agent-operations-lead", ...byRole].sort());
   });
 
   it("lets Andre run only his rules skills without a provider, and his model skills only with one", () => {
@@ -170,6 +170,36 @@ describe("pilot assignments in the catalog", () => {
     }
     // He holds web search for live fees and prices (2026-12-17), but deep research isn't assigned to him, so he can't run it.
     expect(authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: "deep-research", assigned: ids, provider: "anthropic" }).ok).toBe(false);
+  });
+
+  it("lets Yusuf run only the skills his grants already cover (assigning a skill grants nothing)", () => {
+    const ids = assignedIds(catalog.agents.find((x) => x.id === "agent-operations-lead")!.registry?.skills);
+    expect(ids).toHaveLength(15);
+    const runnable = (provider?: "anthropic") => ids.filter((s) => authorizeSkill({ agentId: "agent-operations-lead", skillId: s, assigned: ids, ...(provider ? { provider } : {}) }).ok).sort();
+    expect({ rules: runnable(), withClaude: runnable("anthropic") }).toMatchInlineSnapshot(`
+      {
+        "rules": [
+          "cross-department-coordination",
+          "evidence-validation",
+          "knowledge-synthesis",
+          "mission-orchestration",
+          "model-evaluation-selection",
+          "objective-prioritization",
+          "organizational-performance-analysis",
+          "risk-security-awareness",
+        ],
+        "withClaude": [
+          "cross-department-coordination",
+          "evidence-validation",
+          "knowledge-synthesis",
+          "mission-orchestration",
+          "model-evaluation-selection",
+          "objective-prioritization",
+          "organizational-performance-analysis",
+          "risk-security-awareness",
+        ],
+      }
+    `);
   });
 
   it("give each pilot foundational and departmental skills, never every skill", () => {

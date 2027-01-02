@@ -1,0 +1,1 @@
+- 2027-01-02 · Every agent can now run a free Oracle check: two new Ready-made missions in Mission Control ("Oracle check: Atlas team" and "Oracle check: Benjaire and career team") have the Oracle worker run a no-AI, $0 test for each of your 18 agents and file a short report, and Intel → Cloud lists all of them (#920)

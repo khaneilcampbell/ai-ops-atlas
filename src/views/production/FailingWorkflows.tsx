@@ -49,8 +49,11 @@ export function FailingWorkflows() {
                     request={{
                       kind: "Failing workflow",
                       title: `${f.run.name} is failing`,
-                      detail: `Latest ${f.run.event} run on ${f.run.branch} ended ${f.run.conclusion ?? f.run.status} (${f.run.createdAt}).`,
+                      detail: `Latest ${f.run.event} run on ${f.run.branch} ended ${f.run.conclusion ?? f.run.status} (${formatDateTime(f.run.createdAt)}).`,
                       repo: f.repo,
+                      branch: f.run.branch,
+                      workflow: f.run.name,
+                      runUrl: f.run.url,
                       links: [{ label: "Failed run", url: f.run.url }],
                     }}
                   />

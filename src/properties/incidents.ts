@@ -1,4 +1,4 @@
-import { fixIssueUrl } from "../lib/fixWithClaude";
+import { fixIssueUrl, type FixRequest } from "../lib/fixWithClaude";
 import type { Deploy } from "./deploys";
 import type { WebProperty } from "./registry";
 import type { SiteSnapshot } from "./types";
@@ -14,6 +14,8 @@ export type Severity = "critical" | "warning";
 export interface IncidentAction {
   label: string;
   url: string;
+  /** Fix with Claude: the request its confirm dialog hands to Claude Code (url is the GitHub issue fallback). */
+  fix?: FixRequest;
 }
 
 export interface Incident {
@@ -57,8 +59,9 @@ const dateOnly = (iso: string) => iso.slice(0, 10);
 export type DeployTarget = Pick<WebProperty, "id" | "domain" | "repository" | "deployConsole">;
 
 function fixLink(p: Pick<WebProperty, "domain" | "repository">, title: string, detail: string, evidence: IncidentAction[]): IncidentAction[] {
-  const url = fixIssueUrl({ kind: "Website incident", title: `${p.domain}: ${title}`, detail, repo: p.repository, links: evidence });
-  return url ? [{ label: "Fix with Claude", url }] : [];
+  const fix: FixRequest = { kind: "Website incident", title: `${p.domain}: ${title}`, detail, repo: p.repository, links: evidence };
+  const url = fixIssueUrl(fix);
+  return url ? [{ label: "Fix with Claude", url, fix }] : [];
 }
 
 /** The newest finished deploy decides whether production is broken; an older failure followed by a success is history. */
