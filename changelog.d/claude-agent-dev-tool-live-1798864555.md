@@ -1,1 +1,1 @@
-- 2027-01-02 · Leila can now use her price evidence tool inside her product research. It runs in its own locked-down box on the cloud worker, with no internet and no keys. It stays off until the worker is rebuilt and you turn on ATLAS_TOOL_SANDBOX (#PR)
+- 2027-01-02 · Leila can now use her price evidence tool inside her product research. It runs in its own locked-down box on the cloud worker, with no internet and no keys. It stays off until the worker is rebuilt and you turn on ATLAS_TOOL_SANDBOX (#917)
