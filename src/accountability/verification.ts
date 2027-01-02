@@ -78,6 +78,8 @@ export interface Assignment {
    * them). Khaneil, 2027-01-02: "Records count as a source" there; research still needs https sources.
    */
   recordsOnly?: boolean;
+  /** How many of its cited records resolved to real Atlas records with provenance (server/accountability resolvedRecords). */
+  recordsResolved?: number;
 }
 
 export interface Verdict {
@@ -213,8 +215,12 @@ export function verify(d: SubmittedDeliverable, a: Assignment): Verdict {
 
   // Evidence credibility
   const httpsOnly = urls.every((u) => /^https:\/\//.test(u.ref));
-  const records = d.evidence.filter((e) => e.kind !== "url" && e.ref.trim());
-  if (a.recordsOnly && !urls.length) add("evidence", "sources", records.length ? "pass" : "fail", "deterministic", `Reads only Atlas's records: ${records.length} cited run(s) or record(s)`);
+  // Records-only work: a cited record counts only when the server resolved it (never a bare label).
+  const cited = d.evidence.filter((e) => e.kind !== "url" && e.ref.trim()).length;
+  const resolved = Math.min(cited, Math.max(0, a.recordsResolved ?? 0));
+  if (a.recordsOnly && !urls.length)
+    add("evidence", "sources", resolved ? "pass" : "fail", "deterministic",
+      !cited ? "Missing evidence: reads only Atlas's records but cites none" : resolved ? `Reads only Atlas's records: ${resolved} of ${cited} cited record(s) resolve` : `Unverifiable evidence: none of its ${cited} cited record(s) resolve to an Atlas record`);
   else add("evidence", "sources", urls.length >= 1 && httpsOnly ? "pass" : "fail", "deterministic", `${urls.length} cited https sources`);
   const fc = d.verification?.factCheck ?? null;
   if (!fc) add("evidence", "fact-check", "unclear", "ai_assisted", "No source fact check ran");

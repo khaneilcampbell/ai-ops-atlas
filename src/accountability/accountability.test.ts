@@ -111,14 +111,23 @@ describe("verification", () => {
     const v = verify(deliverable({ evidence: [] }), assignment);
     expect(v.failures.map((f) => f.id)).toEqual(expect.arrayContaining(["evidence-listed", "sources"]));
   });
-  it("records-only work may cite Atlas's runs or records instead of https sources; other work may not", () => {
+  it("records-only work may cite Atlas records only when they resolve; other work still needs https", () => {
     const records = [{ kind: "run", ref: "oracle:atlas-cloud-runtime-01:job-1" }];
-    const src = (v: ReturnType<typeof verify>) => v.checks.find((c) => c.id === "sources")?.status;
-    expect(src(verify(deliverable({ evidence: records }), { ...assignment, recordsOnly: true }))).toBe("pass");
-    expect(src(verify(deliverable({ evidence: records }), assignment))).toBe("fail");
-    expect(src(verify(deliverable({ evidence: [] }), { ...assignment, recordsOnly: true }))).toBe("fail");
-    // A link it does cite must still be https.
-    expect(src(verify(deliverable({ evidence: [...records, { kind: "url", ref: "http://example.com" }] }), { ...assignment, recordsOnly: true }))).toBe("fail");
+    const sources = (v: ReturnType<typeof verify>) => v.checks.find((c) => c.id === "sources")!;
+    const ops = { ...assignment, recordsOnly: true };
+    expect(sources(verify(deliverable({ evidence: records }), { ...ops, recordsResolved: 1 })).status).toBe("pass");
+    // A label or unknown id is not proof: the server resolved none.
+    const unresolved = sources(verify(deliverable({ evidence: [{ kind: "run", ref: "made-up-label" }] }), ops));
+    expect(unresolved.status).toBe("fail");
+    expect(unresolved.detail).toMatch(/^Unverifiable evidence/);
+    // Missing evidence reads differently from evidence that didn't check out.
+    const missing = sources(verify(deliverable({ evidence: [] }), { ...ops, recordsResolved: 3 }));
+    expect(missing.status).toBe("fail");
+    expect(missing.detail).toMatch(/^Missing evidence/);
+    // Research and business work: a resolved record is never a substitute for an https source.
+    expect(sources(verify(deliverable({ evidence: records }), { ...assignment, recordsResolved: 1 })).status).toBe("fail");
+    // A link it does cite must still be https, records or not.
+    expect(sources(verify(deliverable({ evidence: [...records, { kind: "url", ref: "http://example.com" }] }), { ...ops, recordsResolved: 1 })).status).toBe("fail");
   });
   it("an AI fact check alone is never proof, and an unsupported claim fails", () => {
     const v = verify(deliverable({ verification: { factCheck: { checked: 5, supported: 2, unclear: 1, unsupported: ["x", "y"] } } }), assignment);
