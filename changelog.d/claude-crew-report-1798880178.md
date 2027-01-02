@@ -1,0 +1,1 @@
+- 2027-01-02 · The operations crew (Andre and Connor) now says where its numbers come from, how confident it is, and which action to start with, so Atlas's rules check can read its result (#921)

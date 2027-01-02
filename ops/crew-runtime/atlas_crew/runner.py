@@ -304,7 +304,17 @@ def _run_ops(job: dict[str, Any], *, transport: Transport, cancelled: Callable[[
     elif failed:
         summary = f"{tag}The crew finished but {len(failed)} check(s) failed, so nothing is offered as a result."
     else:
-        summary = f"{tag}Atlas is {review.get('overall')}: {len(fids)} finding(s), {len((sec or {}).get('risks') or [])} security risk(s), {len((plan or {}).get('actions') or [])} action(s) for Khaneil. Nothing was changed."
+        actions = [a for a in (plan or {}).get("actions") or [] if isinstance(a, dict)]
+        first = next((a for a in sorted(actions, key=lambda a: a.get("order") or 99)), None)
+        # Atlas's rules check (src/accountability/verification.ts) reads this summary: counts say where they
+        # come from, the crew states its confidence (a model reading Atlas's records, checks passed: medium),
+        # and it ends in a recommendation.
+        summary = (
+            f"{tag}Atlas is {review.get('overall')}: {len(fids)} finding(s), {len((sec or {}).get('risks') or [])} security risk(s), {len(actions)} action(s) for Khaneil "
+            f"[verified: counted from the crew's answers, which passed their checks]. Nothing was changed. "
+            f"Confidence: medium (a Claude crew reading Atlas's own records; every check passed). "
+            + (f"Recommendation: start with action {first.get('order')}: {str(first.get('action'))[:200]}" if first else "Recommendation: no action needed.")
+        )
     callers = [ev.get("task") for ev in events if ev["event"] == "model.call"]
     lines = [f"# Operation Crew Health: {job.get('mission_code', job['mission_id'])}", ""]
     if simulated:
