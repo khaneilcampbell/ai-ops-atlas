@@ -358,6 +358,16 @@ export async function crewInfer(env: GeminiEnv & ClaudeEnv & SearchEnv & { ATLAS
 /** investigates: Andre's agentic investigation, calls 1 to OPS_MAX_STEPS, one tool he picks per step (opsTools.ts). */
 interface OpsTask { call: number; agent: string; schema: string; missionType: GeminiMissionType; slot: "light" | "advanced"; aggregate: boolean; investigates?: boolean; prior: readonly string[]; instructions: string }
 
+/**
+ * What the worker's checks accept (ops/crew-runtime/atlas_crew/validate.py, VELOCITY-001 Jan 2): Connor's
+ * evidence is only C1, the record counts; C2 is Andre's answer, and the S ids in it are his tool steps.
+ * Every ATLAS-021 run failed on Connor citing those instead, and on plan steps that say "change" or
+ * "enable" without needs_approval. Words listed here are the validator's CHANGE_WORDS (a test ties them).
+ */
+export const OPS_SECURITY_CITE = "In every risk, evidence must be exactly [\"C1\"], the record counts block. Never cite C2 (the analyst's answer) or the analyst's S1, S2 step ids: those are his evidence, not yours.";
+export const OPS_CHANGE_WORDS = ["deploy", "rotate", "revoke", "delete", "disable", "enable", "publish", "grant", "change", "modify", "restart", "merge", "apply", "upgrade", "switch"] as const;
+export const OPS_APPROVAL_RULE = `Any step whose action uses one of these words must have needs_approval true: ${OPS_CHANGE_WORDS.join(", ")}. If unsure, set it true.`;
+
 /** Fixed per task, including who answers: the worker can't pick the agent. */
 export const OPS_TASKS: Readonly<Record<string, OpsTask>> = {
   ops_review: {
@@ -367,11 +377,11 @@ export const OPS_TASKS: Readonly<Record<string, OpsTask>> = {
   },
   security_review: {
     call: OPS_MAX_STEPS + 1, agent: OPS_CREW.security, schema: "crew_security_review", missionType: "security_review", slot: "advanced", aggregate: true, prior: ["ops_review"],
-    instructions: "Act as Atlas's cybersecurity specialist. For each of the operations analyst's findings, say whether it carries a security risk (exposure, credentials, access, integrity, availability) and how to reduce it, with block ids. List findings with no risk under no_risk_found. Add a 'new' risk only if the counts show it. Never invent incidents or alerts.",
+    instructions: `Act as Atlas's cybersecurity specialist. For each of the operations analyst's findings, say whether it carries a security risk (exposure, credentials, access, integrity, availability) and how to reduce it. ${OPS_SECURITY_CITE} List findings with no risk under no_risk_found. Add a 'new' risk only if the counts show it. Never invent incidents or alerts.`,
   },
   action_plan: {
     call: OPS_MAX_STEPS + 2, agent: OPS_CREW.lead, schema: "crew_action_plan", missionType: "operations_review", slot: "light", aggregate: false, prior: ["ops_review", "security_review"],
-    instructions: "Consolidate both reviews into an ordered action plan for Khaneil: at most ten steps, each with an owner, the finding ids behind it, and needs_approval true for anything that changes production, permissions, spending or sends outside Atlas. This plan is advice; nothing is changed by it.",
+    instructions: `Consolidate both reviews into an ordered action plan for Khaneil: at most ten steps, each with an owner, the finding ids behind it, and needs_approval true for anything that changes production, permissions, spending or sends outside Atlas. ${OPS_APPROVAL_RULE} This plan is advice; nothing is changed by it.`,
   },
 };
 

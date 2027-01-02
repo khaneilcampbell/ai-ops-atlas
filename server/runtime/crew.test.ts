@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { GEMINI_PILOT } from "../../src/intelligence/providers";
 import { GEMINI_SCHEMAS } from "../intelligence/geminiSchemas";
 import type { MissionEnvelope } from "../missions/engine";
-import { SANDBOX_TOOLS, sandboxResults, sandboxToolsFor } from "./crew";
+import { OPS_APPROVAL_RULE, OPS_CHANGE_WORDS, OPS_SECURITY_CITE, SANDBOX_TOOLS, sandboxResults, sandboxToolsFor } from "./crew";
 import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewBudgetUsd, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
 import type { JobRow } from "./queue";
 import type { D1, D1Statement } from "../live";
@@ -180,6 +180,20 @@ describe("Operations crew (Andre + Connor)", () => {
     expect(r.value.context[0]).toMatchObject({ source: "https://atlas.local/records/job-1" });
     const plan = crewRequest(ops(), { task_key: "action_plan", call: 7, sources: [], prior: { ops_review: {}, security_review: {} }, live: false });
     expect(plan.ok && plan.value.agent).toBe(OPS_CREW.lead);
+  });
+
+  it("tells Connor and Andre exactly what the worker's checks accept (VELOCITY-001, ATLAS-021 failures)", () => {
+    const py = readFileSync("ops/crew-runtime/atlas_crew/validate.py", "utf8");
+    const words = /CHANGE_WORDS = re\.compile\(r"\\b\(([a-z|]+)\)\\b"/.exec(py)?.[1].split("|");
+    expect(words).toEqual([...OPS_CHANGE_WORDS]);
+    expect(readFileSync("ops/crew-runtime/atlas_crew/runner.py", "utf8")).toContain('ids = {"C1"}');
+    const sec = crewRequest(ops(), { task_key: "security_review", call: 6, sources: [], prior: { ops_review: { findings: [{ id: "F1", evidence: ["S1"] }] } }, live: false }, "health.overall = degraded");
+    expect(sec.ok && sec.value.instructions).toContain(OPS_SECURITY_CITE);
+    expect(sec.ok && sec.value.instructions.length).toBeLessThanOrEqual(2_000);
+    expect(sec.ok && sec.value.instructions.endsWith("Never invent incidents or alerts.")).toBe(true);
+    const plan = crewRequest(ops(), { task_key: "action_plan", call: 7, sources: [], prior: { ops_review: {}, security_review: {} }, live: false });
+    expect(plan.ok && plan.value.instructions).toContain(OPS_APPROVAL_RULE);
+    expect(plan.ok && plan.value.instructions.endsWith("nothing is changed by it.")).toBe(true);
   });
 
   it("refuses worker data, another lead, wrong calls and missing counts", () => {
