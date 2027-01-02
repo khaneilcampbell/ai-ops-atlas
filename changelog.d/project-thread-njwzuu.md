@@ -1,0 +1,1 @@
+- 2027-01-02 · A validated product idea now becomes one product test for you to approve: its sources, price and margin, how success is counted (verified orders only) and the goal it serves. Nothing is listed, sent or charged.
