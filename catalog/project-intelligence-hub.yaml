@@ -647,6 +647,12 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
+      # Skills by role (ATLAS-KNOW-001; executive skills from #904, Khaneil 2026-12-31). Assigned only: a skill
+      # runs when his grants already hold its tools (src/intelligence/capabilities.ts). Nothing here grants anything.
+      skills:
+        foundational: [evidence-validation, knowledge-synthesis, report-generation, risk-security-awareness, self-evaluation, root-cause-analysis]
+        departmental: [organizational-performance-analysis, cross-department-coordination, objective-prioritization, mission-orchestration]
+        specialized: [strategic-decision-making, resource-allocation, risk-opportunity-analysis, incident-investigation, model-evaluation-selection]
       identity:
         display_name: Yusuf Demir
         accent: "#9F1239"

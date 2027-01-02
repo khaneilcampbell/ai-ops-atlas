@@ -1,6 +1,6 @@
 import { EXEC_ASSESS_001, TEMPLATES } from "../../src/missions/templates";
 import { DEFAULT_TIME_ZONE } from "../../src/lib/timezone";
-import { advance, createMission, MissionRefusal, missionView, recordMissionEvent, startMission, type Deps } from "../missions/engine";
+import { advance, closeStandingReview, createMission, MissionRefusal, missionView, recordMissionEvent, startMission, type Deps } from "../missions/engine";
 
 // Yusuf's daily assessment (self-repair plan step 4). Khaneil picked "Draft PRs and record clean-ups" on
 // 2026-12-31 03:28Z, which lets Yusuf run EXEC-ASSESS-001 every day at 8 AM New York time without asking.
@@ -51,6 +51,15 @@ export async function runDailyAssessment(d: Deps, env: DailyEnv, now: number): P
   // A template that grew past the standing approval's budget needs Khaneil's own approval again.
   if (!(TEMPLATES[DAILY_ASSESSMENT.template].budgetUsd <= DAILY_ASSESSMENT.maxBudgetUsd))
     return { filed: false, reason: `EXEC-ASSESS-001's budget is over $${DAILY_ASSESSMENT.maxBudgetUsd}, past the standing approval; it needs Khaneil's own approval.` };
+  // Khaneil's card (2027-01-02): yesterday's report closes when today's run files, so an unread report
+  // never holds one of the open-mission slots and blocks the next morning. Only earlier daily runs of
+  // this template, and only while still in review; it stays in the Library and on its timeline.
+  const prior = await d.db.query<{ id: string; code: string }>(
+    "SELECT id, code FROM atlas.missions WHERE state = 'REVIEW' AND template = $1 AND correlation_id LIKE 'yusuf-daily:%' AND correlation_id < $2",
+    [DAILY_ASSESSMENT.template, key],
+  );
+  for (const p of prior)
+    await closeStandingReview(d, p.id, DAILY_ASSESSMENT.actor, `Closed by Yusuf when the ${day} assessment started (Khaneil's card 2027-01-02: close it when the next run starts). Not accepted by Khaneil.`);
   let id: string;
   try {
     const m = await createMission(

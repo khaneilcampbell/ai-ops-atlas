@@ -69,6 +69,21 @@ describe("Yusuf's daily assessment", () => {
     expect(await db.query("SELECT 1 FROM atlas.missions")).toHaveLength(1);
   });
 
+  it("closes yesterday's report, still in review, when today's run files, and counts it as not accepted", async () => {
+    const first = await runDailyAssessment(deps(AT_807), ON, AT_807);
+    expect(first.filed).toBe(true);
+    const [y] = await db.query<{ id: string }>("SELECT id FROM atlas.missions WHERE correlation_id = $1", [dailyKey("2026-12-31")]);
+    await db.query("UPDATE atlas.missions SET state = 'REVIEW' WHERE id = $1", [y.id]);
+    const next = AT_807 + 24 * 3_600_000;
+    const out = await runDailyAssessment(deps(next), ON, next);
+    expect(out, JSON.stringify(out)).toMatchObject({ filed: true });
+    const [m] = await db.query<{ state: string; state_reason: string }>("SELECT state, state_reason FROM atlas.missions WHERE id = $1", [y.id]);
+    expect(m.state).toBe("COMPLETED");
+    expect(m.state_reason).toContain("Not accepted by Khaneil");
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE mission_id = $1 AND kind LIKE '%owner.accepted'", [y.id])).toHaveLength(0);
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE mission_id = $1 AND kind LIKE '%standing.closed'", [y.id])).toHaveLength(1);
+  });
+
   it("never approves anything else, and the emergency stop still refuses it", async () => {
     await db.query("INSERT INTO atlas.approvals (kind, status, requested_by, summary, payload) VALUES ('mission', 'pending', 'khaneil@example.com', 'Other mission', '{}'::jsonb)").catch(() => undefined);
     stopReason = "Emergency stop is on.";
