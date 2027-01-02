@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMove, claimUpdate, parseRow, planQueue, promptRevision, resultUpdate, stateOf, type QueueRow } from "./queue";
+import { approvalCheck, approvalPersisted, canMove, claimUpdate, parseRow, planQueue, promptRevision, resultUpdate, stateOf, type QueueRow } from "./queue";
 
 const row = (over: Partial<QueueRow> = {}): QueueRow => ({
   initiative_id: "ATLAS-TEST-001",
@@ -126,5 +126,38 @@ describe("engineering queue contract", () => {
     expect(() => resultUpdate(t, { outcome: "draft_pr", summary: "no link" })).toThrow();
     expect(() => resultUpdate(t, { outcome: "failed", summary: "key sk-ant-abcdefghijklmnopqrstu" })).toThrow();
     expect(() => resultUpdate(parseRow(approved()), { outcome: "failed", summary: "x" })).toThrow(/not running/);
+  });
+});
+
+describe("/atlas-approve", () => {
+  const r1 = row({ status: "awaiting_review" });
+  const rev = promptRevision(r1);
+  it("approves the exact revision with a conditional update", () => {
+    const d = approvalCheck([r1], "ATLAS-TEST-001-P01", rev);
+    expect(d.kind).toBe("approve");
+    if (d.kind !== "approve") return;
+    expect(d.update).toEqual({ match: { prompt_id: "ATLAS-TEST-001-P01", status: "awaiting_review" }, set: { status: "approved", approved: true, approved_revision: rev } });
+    const stored = { ...r1, ...d.update.set };
+    expect(approvalPersisted([stored], "ATLAS-TEST-001-P01", rev)).toBe(true);
+    expect(approvalCheck([stored], "ATLAS-TEST-001-P01", rev).kind).toBe("already");
+    expect(planQueue([stored]).next?.promptId).toBe("ATLAS-TEST-001-P01");
+  });
+  it("rejects stale revisions, duplicates, unknown ids, broken dependencies and started tasks", () => {
+    const why = (rows: QueueRow[], id = "ATLAS-TEST-001-P01", r = rev) => { const d = approvalCheck(rows, id, r); return d.kind === "rejected" ? d.reasons.join(" ") : d.kind; };
+    expect(why([r1], "ATLAS-TEST-001-P01", "r0000000000000000")).toMatch(/stale/);
+    expect(why([r1], "ATLAS-TEST-001-P01", "latest")).toMatch(/isn't a revision/);
+    expect(why([r1, r1])).toMatch(/registered 2 times/);
+    expect(why([r1], "ATLAS-NOPE-P01")).toMatch(/isn't registered/);
+    const dep = row({ depends_on: "ATLAS-TEST-001-P07" });
+    expect(why([dep], "ATLAS-TEST-001-P01", promptRevision(dep))).toMatch(/P07 isn't registered/);
+    const running = row({ status: "running" });
+    expect(why([running], "ATLAS-TEST-001-P01", promptRevision(running))).toMatch(/only a task that hasn't started/);
+  });
+  it("approves with open dependencies but says what it waits on", () => {
+    const p1 = row({ status: "awaiting_review" });
+    const p2 = row({ prompt_id: "ATLAS-TEST-001-P02", phase: 2, depends_on: "ATLAS-TEST-001-P01", status: "blocked_by_dependency", prompt: "Second step that depends on the first one being finished." });
+    const d = approvalCheck([p1, p2], "ATLAS-TEST-001-P02", promptRevision(p2));
+    expect(d.kind).toBe("approve");
+    if (d.kind === "approve") { expect(d.waitsOn).toEqual(["ATLAS-TEST-001-P01"]); expect(d.update.set.status).toBe("blocked_by_dependency"); }
   });
 });

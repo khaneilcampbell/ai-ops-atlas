@@ -290,3 +290,42 @@ export function resultUpdate(t: QueueTask, r: QueueResult, now: number = Date.no
     set: { status, evidence_url: r.prUrl ?? t.evidenceUrl, source_reference: `${prev}${prev ? " | " : ""}${dayKey(now)} result: ${note}`.slice(0, 4000) },
   };
 }
+
+export type ApprovalDecision =
+  | { kind: "approve"; task: QueueTask; update: { match: { prompt_id: string; status: string | null }; set: Pick<QueueRow, "status" | "approved" | "approved_revision"> }; waitsOn: string[] }
+  | { kind: "already"; task: QueueTask; waitsOn: string[] }
+  | { kind: "rejected"; reasons: string[] };
+
+const APPROVABLE = new Set<QueueState>(["draft", "pending_approval", "approved", "ready", "blocked"]);
+
+/**
+ * Whether Khaneil's `/atlas-approve <prompt_id> <revision>` may be written, and the conditional update
+ * that writes it. Idempotent: the same revision already approved is "already", with nothing to write.
+ * Open dependencies don't stop an approval (the task still waits in `planQueue`); broken ones do.
+ */
+export function approvalCheck(rows: QueueRow[], promptId: string, revision: string): ApprovalDecision {
+  const id = promptId.trim();
+  const matches = rows.filter((r) => (r.prompt_id ?? "").trim() === id);
+  if (!matches.length) return { kind: "rejected", reasons: [`${id} isn't registered.`] };
+  if (matches.length > 1) return { kind: "rejected", reasons: [`${id} is registered ${matches.length} times; fix the duplicate first.`] };
+  const plan = planQueue(rows);
+  const task = plan.tasks.find((t) => t.row === matches[0]) as QueueTask;
+  const reasons: string[] = [];
+  if (!/^r[0-9a-f]{16}$/.test(revision.trim())) reasons.push(`"${revision}" isn't a revision (r + 16 hex).`);
+  else if (revision.trim() !== task.revision) reasons.push(`Revision ${revision.trim()} is stale; the prompt is now at ${task.revision}. Read it again before approving.`);
+  for (const p of task.problems) if (p.severity === "error") reasons.push(`${p.field}: ${p.message}`);
+  for (const p of plan.problems) if (p.severity === "error" && p.promptId === id) reasons.push(`${p.field}: ${p.message}`);
+  if (!APPROVABLE.has(task.state)) reasons.push(`It is ${task.state}; only a task that hasn't started can be approved.`);
+  if (reasons.length) return { kind: "rejected", reasons };
+  const done = (d: string) => plan.tasks.find((t) => t.promptId === d)?.state === "completed";
+  const waitsOn = [...task.dependsOn.filter((d) => !done(d)), ...task.externalDependencies];
+  if (task.approvalBound && task.row.approved) return { kind: "already", task, waitsOn };
+  const status = task.state === "pending_approval" || task.state === "draft" ? "approved" : (task.row.status as string);
+  return { kind: "approve", task, waitsOn, update: { match: { prompt_id: id, status: task.row.status }, set: { status, approved: true, approved_revision: task.revision } } };
+}
+
+/** Read-back check after the write: the stored row must carry this exact approval. */
+export function approvalPersisted(rows: QueueRow[], promptId: string, revision: string): boolean {
+  const d = approvalCheck(rows, promptId, revision);
+  return d.kind === "already";
+}

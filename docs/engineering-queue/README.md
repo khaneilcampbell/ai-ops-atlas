@@ -100,4 +100,7 @@ Phase 3 (lifecycle sync) is steps 1-3.
 
 ## Using it (Claude Code)
 
-See "Engineering queue tasks" in `CLAUDE.md`.
+See "Engineering queue tasks" in `CLAUDE.md`. Khaneil approves a task with
+`/atlas-approve <prompt_id> <revision>` (`.claude/skills/atlas-approve/SKILL.md`): it checks the
+revision, duplicates and dependencies (`approvalCheck`), writes through the status sync workflow,
+reads the row back (`--verify`) and replies with a receipt.
