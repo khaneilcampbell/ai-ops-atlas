@@ -21,6 +21,7 @@
 // dry run, costing nothing, and never filed as verified work or knowledge. Live dispatch to n8n
 // adapters is Phase 2.
 
+import { HOLDS_SLOT_SQL, isSetAside } from "../../src/missions/setAside";
 import { agentReadiness, mayTakeWork, type AgentReadinessResult } from "../../src/missions/agentReadiness";
 import { paidAiOf } from "../../src/missions/aiPreview";
 import type { Db } from "../data/db";
@@ -965,7 +966,7 @@ export async function createMission(
   const r = await rosterMaps(d);
   return d.db.tx(async (db) => {
     const [{ n }] = await db.query<{ n: number }>(
-      "SELECT count(*)::int AS n FROM atlas.missions WHERE state NOT IN ('DRAFT', 'COMPLETED', 'FAILED', 'CANCELLED')",
+      `SELECT count(*)::int AS n FROM atlas.missions WHERE ${HOLDS_SLOT_SQL}`,
     );
     if (n >= MISSION_LIMITS.maxActiveMissions)
       throw new MissionRefusal(
@@ -2993,6 +2994,19 @@ export async function pauseMission(
   });
 }
 
+/**
+ * Tier A set-aside (VELOCITY-001, src/missions/setAside.ts): BLOCKED -> PAUSED so the mission stops holding a
+ * slot. Only from BLOCKED; Resume returns it to BLOCKED exactly as it was. Returns false when it has moved since.
+ */
+export async function setAsideMission(d: Deps, id: string, actor: string, reason: string): Promise<boolean> {
+  return d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "BLOCKED") return false;
+    await moveMission(db, m, "PAUSED", "standing.set_aside", actor, reason, { resume: "BLOCKED" });
+    return true;
+  });
+}
+
 export async function resumeMission(
   d: Deps,
   id: string,
@@ -3006,6 +3020,12 @@ export async function resumeMission(
     const m = await missionRow(db, id, true);
     if (m.state !== "PAUSED" || !m.resume_state)
       throw new MissionRefusal(`The mission is ${m.state}, not paused.`);
+    // A set-aside mission gave up its slot; taking it back needs a free one.
+    if (isSetAside({ state: m.state, stateReason: m.state_reason })) {
+      const [{ n }] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM atlas.missions WHERE ${HOLDS_SLOT_SQL}`);
+      if (n >= MISSION_LIMITS.maxActiveMissions)
+        throw new MissionRefusal(`${n} missions are already open; the limit is ${MISSION_LIMITS.maxActiveMissions}. Finish or cancel one before resuming this one.`);
+    }
     const plan = json<MissionPlan | null>(m.plan, null);
     const over = await ceilingCheck(d, { mode: m.mode, autonomy: m.autonomy, budgetUsd: m.budget_usd, tasks: plan?.tasks.length, deadline: null });
     if (over.length) throw new MissionRefusal(`${over.join(" ")} Raise the ceiling in Mission Control before resuming.`);

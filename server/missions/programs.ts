@@ -1,3 +1,4 @@
+import { HOLDS_SLOT_SQL } from "../../src/missions/setAside";
 import type { Db } from "../data/db";
 import { MISSION_LIMITS, type MissionMode, type MissionState } from "../../src/missions/types";
 import {
@@ -56,7 +57,7 @@ export async function plannerInput(d: Deps, env: ProgramsEnv, now: number) {
     correlationId: r.correlation_id,
   }));
   const [{ n }] = await db.query<{ n: number }>(
-    "SELECT count(*)::int AS n FROM atlas.missions WHERE state NOT IN ('DRAFT', 'COMPLETED', 'FAILED', 'CANCELLED')",
+    `SELECT count(*)::int AS n FROM atlas.missions WHERE ${HOLDS_SLOT_SQL}`,
   );
   const capabilities = new Set<ProgramCapability>();
   const workers = await db

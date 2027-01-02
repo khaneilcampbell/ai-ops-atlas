@@ -158,14 +158,14 @@ function Ready({ o, busy, run }: { o: MissionsOverview; busy: boolean; run: Run 
           : "Live missions are off, so missions run as dry runs: simulated reports, no cost, nothing verified."}
       </p>
       <div className="exec-kpis exec-pad">
-        <Kpi label="Open missions" value={s.open.length} sub={`at most ${MISSION_LIMITS.maxActiveMissions}`} />
+        <Kpi label="Open missions" value={s.open.length} sub={s.slotsUsed === s.open.length ? `at most ${MISSION_LIMITS.maxActiveMissions}` : `${s.slotsUsed} of ${MISSION_LIMITS.maxActiveMissions} slots used, ${s.open.length - s.slotsUsed} set aside`} />
         <Kpi label="Running" value={s.running} />
         <Kpi label="Waiting for you" value={s.waiting} warn={s.waiting > 0} />
         <Kpi label="Blocked" value={s.blocked} warn={s.blocked > 0} />
         <Kpi label="Spent" value={usd(s.spentUsd)} sub="latest 20 missions" />
         <Kpi label="Mode" value={o.live && o.orchestrator ? "Live" : "Dry run"} />
       </div>
-      {editable && <NewMission busy={busy} run={run} canLive={o.live && o.orchestrator && !o.emergencyStop} openCount={s.open.length} />}
+      {editable && <NewMission busy={busy} run={run} canLive={o.live && o.orchestrator && !o.emergencyStop} openCount={s.slotsUsed} />}
       <div className="org-list exec-pad">
         {s.open.length === 0 && <p className="muted small">No open missions.</p>}
         {s.open.map((m) => (
