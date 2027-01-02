@@ -1,0 +1,2 @@
+- 2026-12-31 · Claude Code can now check the engineering task list ChatGPT fills in, see which approved task is next and why the others wait, and claim one without a second session starting it (#893)
+- 2027-01-02 · You can approve an engineering task for an exact version with /atlas-approve; Atlas checks it, saves it and reads it back before confirming (#893)
