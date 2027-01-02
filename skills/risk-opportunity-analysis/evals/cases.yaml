@@ -1,0 +1,73 @@
+cases:
+- id: analyzed
+  expect: pass
+  because: Evidence for each, response for high impact, top by rule.
+  output:
+    objective: Genesis revenue
+    items:
+    - kind: risk
+      text: Etsy fees rise
+      likelihood: medium
+      impact: high
+      evidence: Etsy notice Dec 20
+      response: Price at a 70% margin
+    - kind: opportunity
+      text: Holiday map demand
+      likelihood: high
+      impact: medium
+      evidence: Search trends
+      response: ''
+    top: Etsy fees rise
+- id: tie-risk-first
+  expect: pass
+  because: On a tie, the risk comes first.
+  output:
+    objective: o
+    items:
+    - kind: opportunity
+      text: O1
+      likelihood: high
+      impact: low
+      evidence: e
+      response: ''
+    - kind: risk
+      text: R1
+      likelihood: low
+      impact: high
+      evidence: e
+      response: r
+    top: R1
+- id: no-response
+  expect: fail
+  because: A high-impact item needs a response.
+  output:
+    objective: o
+    items:
+    - kind: risk
+      text: R1
+      likelihood: high
+      impact: high
+      evidence: e
+      response: ''
+    top: R1
+- id: wrong-top
+  expect: fail
+  because: The top item follows the rule and items need evidence.
+  output:
+    objective: o
+    items:
+    - kind: risk
+      text: R1
+      likelihood: high
+      impact: high
+      evidence: e
+      response: r
+    - kind: opportunity
+      text: O1
+      likelihood: low
+      impact: low
+      evidence: ''
+      response: ''
+    top: O1
+rubric:
+- Responses are concrete and owned.

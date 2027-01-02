@@ -12,6 +12,7 @@ import { browserVerify } from "./jobs/browser-verify.mjs";
 import { publicExtract } from "./jobs/public-extract.mjs";
 import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { repoHealth } from "./jobs/repo-health.mjs";
+import { executiveAssessment } from "./jobs/executive-assessment.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
@@ -56,6 +57,8 @@ export const JOBS = {
   },
   // ENG-REPO-001: Samuel's repository health report. The site reads GitHub and makes the one Claude call.
   "engineering.repo_health": repoHealth,
+  // ATLAS-EXEC-002: Yusuf's executive assessment. The site reads Atlas's records and makes the one Gemini free-tier call.
+  "operations.executive_assessment": executiveAssessment,
 };
 
 /** Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on). */
@@ -134,7 +137,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     }
     const after = await sample().catch(() => ({}));
     const body = result.error
-      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
+      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: Array.isArray(result.findings) && result.findings.length ? result.findings : [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
       : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0, ...(result.screenshot ? { screenshot_base64: result.screenshot.base64, screenshot_sha256: result.screenshot.sha256 } : {}) };
     const r = await api("report", body);
     if (result.error || !r.accepted) counts.failed_jobs++;

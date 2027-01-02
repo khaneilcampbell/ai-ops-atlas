@@ -52,11 +52,15 @@ describe("Oracle runtime stack", () => {
 
   it("builds every worker image with the commit and time it came from, so a heartbeat names the deployed build", () => {
     const service = read("host/atlas-runtime.service");
-    const build = service.split("\n").find((l) => l.startsWith("ExecStartPre=") && l.includes("compose.yaml build"));
-    // One shell line; $$ and %% are systemd's escapes for $ and %, so systemd hands sh the real command.
-    expect(build).toContain('export ATLAS_BUILD_COMMIT="$$(git -C /opt/atlas/src rev-parse HEAD)"');
-    expect(build).toContain('export ATLAS_BUILD_TIME="$$(date -u +%%Y%%m%%dT%%H%%MZ)"');
-    expect(build).toMatch(/exec \/usr\/bin\/docker compose -f compose\.yaml build --pull'$/);
+    expect(service).toMatch(/^ExecStartPre=\/bin\/sh \/opt\/atlas\/src\/ops\/oracle-runtime\/host\/prepare-image\.sh$/m);
+    const prep = read("host/prepare-image.sh");
+    expect(prep).toContain('export ATLAS_BUILD_COMMIT="$(git -C "$src" rev-parse HEAD)"');
+    expect(prep).toContain('export ATLAS_BUILD_TIME="$(date -u +%Y%m%dT%H%MZ)"');
+    // Always ends in the local build when no matching ready-made image is there.
+    expect(prep.trim().split("\n").pop()).toBe("exec /usr/bin/docker compose -f compose.yaml build --pull");
+    // The run-time identity is the VM's own clone, whichever image is used.
+    expect(prep).toMatch(/> \/run\/atlas\/build\.env/);
+    expect(compose).toMatch(/env_file: \[\/run\/atlas\/worker\.env, \/run\/atlas\/build\.env\]/);
     // The image is built from the same folder cloud-init cloned, which nothing pulls afterwards.
     expect(init).toMatch(/git clone --quiet \$ATLAS_REPO \/opt\/atlas\/src/);
     expect(init).not.toMatch(/git -C \/opt\/atlas\/src (pull|fetch)/);
@@ -101,6 +105,29 @@ describe("Oracle runtime stack", () => {
     expect(compose).not.toMatch(/docker\.sock/);
   });
 
+  // ATLAS-RUNTIME-002 (Khaneil, 2026-12-30): ready-made images make a rebuild faster without trusting them blindly.
+  it("uses a ready-made image only when its label matches this checkout's worker files, else builds locally", () => {
+    const prep = read("host/prepare-image.sh");
+    const wf = readFileSync(new URL("../../.github/workflows/worker-image.yml", import.meta.url), "utf8");
+    // Both sides compute the tag with the same script, so they can't disagree.
+    expect(prep).toContain('sh "$here/host/image-key.sh" "$src" "$dockerfile"');
+    expect(wf).toContain("sh ops/oracle-runtime/host/image-key.sh . '${{ matrix.dockerfile }}'");
+    expect(wf).toContain("--label org.atlas.worker-inputs='${{ steps.key.outputs.tag }}'");
+    expect(prep).toMatch(/if \[ "\$label" = "\$tag" \]; then\n\s+docker tag "\$image:\$tag" atlas-runtime-worker:local/);
+    // Every input of the two Dockerfiles is in the key and in the workflow's paths.
+    const key = read("host/image-key.sh");
+    for (const p of ["ops/oracle-runtime/worker", "ops/crew-runtime/requirements.txt", "ops/crew-runtime/atlas_crew"]) {
+      expect(key).toContain(p);
+      expect(wf).toContain(`- ${p}`);
+    }
+    for (const df of ["Dockerfile", "Dockerfile.crew"])
+      for (const m of read(`worker/${df}`).matchAll(/^COPY (\S+)/gm)) expect(key.includes(m[1].replace(/\/$/, "")) || m[1].startsWith("ops/oracle-runtime/worker"), m[1]).toBe(true);
+    // Main only, no Oracle key, only its own token with package write.
+    expect(wf).toMatch(/if: github\.ref == 'refs\/heads\/main'/);
+    expect(wf).not.toMatch(/OCI_|secrets\.(?!GITHUB_TOKEN)/);
+    expect(wf).toMatch(/packages: write/);
+  });
+
   it("keeps the backup bucket private and off atlas-key, so no service grant is needed", () => {
     const bucket = main.match(/resource "oci_objectstorage_bucket" "backups" \{([\s\S]*?)\n\}/)[1];
     expect(bucket).toMatch(/access_type\s+= "NoPublicAccess"/);
@@ -126,5 +153,23 @@ describe("Oracle runtime stack", () => {
 
   it("starts at two jobs at a time at most", () => {
     expect(vars).toMatch(/var\.worker_concurrency <= 2/);
+  });
+
+  // ATLAS-AGENT-DEV-001 step 4: agent-built tools run only here, never in the worker that holds the runtime key.
+  it("runs the tool sandbox with no network, no env file and small limits, only with the crew image", () => {
+    const sb = compose.slice(compose.indexOf("\n  tool-sandbox:"), compose.indexOf("\n  # Browser checks"));
+    expect(sb).toMatch(/profiles: \["tools"\]/);
+    expect(sb).toMatch(/network_mode: none/);
+    expect(sb).not.toMatch(/env_file|environment:|worker\.env|\/run\/atlas:/);
+    expect(sb).toMatch(/read_only: true/);
+    expect(sb).toMatch(/cap_drop: \[ALL\]/);
+    expect(sb).toMatch(/no-new-privileges:true/);
+    expect(sb).toMatch(/pids_limit: 32/);
+    expect(sb).toMatch(/mem_limit: 192m/);
+    expect(sb).toMatch(/\.\.\/\.\.\/tools:\/srv\/atlas\/tools:ro/);
+    expect(sb).toMatch(/\.\.\/tool-sandbox:\/srv\/atlas\/ops\/tool-sandbox:ro/);
+    expect(sb).not.toMatch(/build:/);
+    expect(main).toMatch(/compose_profiles\s+= var\.crew_runtime \? "tools" : ""/);
+    expect(init).toMatch(/COMPOSE_PROFILES=\$\{compose_profiles\}/);
   });
 });

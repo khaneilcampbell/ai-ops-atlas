@@ -1,0 +1,1 @@
+- 2026-12-30 · Leila's product research crew and Andre and Connor's operations crew now ask Claude Haiku first, about 1 to 2 cents a run from small Claude shares ($0.50, $0.40 and $0.10 a month). Free Gemini answers only if Claude can't, and a "Free only" setting still keeps them off Claude (#882)

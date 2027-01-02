@@ -59,7 +59,8 @@ describe("policy", () => {
     expect(GEMINI_FREE_MODELS).not.toContain("gemini-4-argon");
     // Leila (benjaire-product-lab) added by Khaneil's card 2026-12-19 for the CrewAI pilot (ATLAS-INTEL-001).
     // Connor (soc-detection-lead) added by Khaneil's card 2026-12-19 for the Andre + Connor crew, counts only.
-    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead", "soc-detection-lead"]);
+    // Yusuf (agent-operations-lead) added by Khaneil on 2026-12-30 ("grant gemini free too"), counts only.
+    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["agent-operations-lead", "benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead", "soc-detection-lead"]);
     for (const [agent, p] of Object.entries(GEMINI_PILOT)) {
       expect(authorize(agent, "intelligence.gemini_free").ok).toBe(true);
       expect(["public", "aggregate"]).toContain(p.maxClass);
@@ -169,7 +170,8 @@ describe("infer", () => {
     expect(parseInfer({ agent: "benjaire-ops-monitor", missionType: "operations_review", runId: "r", call: 1, objective: "o", schema: "crew_ops_review", live: false, context: [AGG] })).toMatchObject({ ok: false });
     // maxClass "aggregate" only for Andre and Connor (Khaneil's card 2026-12-19, "Counts and statuses only")
     // and Leila (Khaneil's card 2026-12-19, "New read-only shop sales tool": the tool's counts only).
-    expect(Object.entries(GEMINI_PILOT).filter(([, p]) => p.maxClass === "aggregate").map(([a]) => a).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "soc-detection-lead"]);
+    // and Yusuf's executive assessment (Khaneil, 2026-12-30: gap keys, severities and counts only).
+    expect(Object.entries(GEMINI_PILOT).filter(([, p]) => p.maxClass === "aggregate").map(([a]) => a).sort()).toEqual(["agent-operations-lead", "benjaire-ops-monitor", "benjaire-product-lab", "soc-detection-lead"]);
   });
 
   it("refuses agents outside the pilot, ungranted mission types and slots", async () => {

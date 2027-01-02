@@ -350,6 +350,8 @@
 .ilib-table { margin-top: var(--space-6); max-height: none; }
 .ilib-table tr.on td { background: var(--gold-soft); }
 .ilib-row-link { text-align: left; font-weight: 600; }
+.ilib-vault-line { margin-top: 2px; font-size: var(--text-sm); color: var(--ink-3); }
+.ilib-vault-refresh { flex: none; }
 .ilib.phone .ilib-head { flex-wrap: wrap; gap: var(--space-4); padding: var(--space-5) var(--space-6); }
 .ilib.phone .lib-close { margin-left: auto; }
 .ilib.phone .ilib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -623,3 +625,15 @@
 .kr-add { font: inherit; font-size: var(--text-sm); padding: var(--space-1) var(--space-4); border: 1px dashed var(--lib-line); border-radius: var(--radius-pill); background: var(--white); color: var(--ink-2); }
 .kr-card .kr-hint { margin: var(--space-3) 0 0; }
 .ilib.phone .kr-fields { grid-template-columns: 1fr; }
+/* Learning Library (ATLAS-LEARN-001 L-3): book mode inside Add knowledge. */
+.kr-modes { margin-top: var(--space-4); }
+.kr-field select, .kr-outcome textarea { font: inherit; font-size: var(--text-md); padding: var(--space-3) var(--space-5); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); }
+.kr-outcome { margin-top: var(--space-5); }
+.kr-outcome textarea { min-height: 64px; resize: vertical; }
+.kr-plan { font-weight: 600; color: var(--forest-800); }
+.kr-confirm { display: block; margin-top: var(--space-3); }
+.kr-cards { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.kr-cards li { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-5); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); font-size: var(--text-sm); color: var(--ink-2); }
+.kr-cards b { color: var(--ink); font-size: var(--text-md); }
+.kr-cards em { font-style: normal; color: var(--ink-3); }
+.kr-aside { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--ink-3); }

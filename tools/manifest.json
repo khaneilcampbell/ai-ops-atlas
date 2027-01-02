@@ -1,0 +1,11 @@
+{
+  "_about": "Approved tools the Oracle tool sandbox may run (ops/tool-sandbox/server.py). Mirrors the kind: tool entries in catalog/skills/skills.yaml; src/skills/toolManifest.test.ts fails when they drift or a file's sha256 changes.",
+  "tools": {
+    "price-evidence": {
+      "version": "1.0.0",
+      "entry": "tools/price-evidence/tool.py",
+      "sha256": "da2fac4c00c469b233d5aa69381f4488f88eff06cf7e4dc4068f51ffece90066",
+      "sandbox": { "timeout_ms": 5000, "memory_mb": 64, "max_output_kb": 256 }
+    }
+  }
+}

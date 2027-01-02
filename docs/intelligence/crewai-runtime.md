@@ -22,6 +22,19 @@ the site (else the `infer` route answers 503 and the context says `flags.crew_ru
 `fetch-secrets.sh`, default `off`), and the worker built from `Dockerfile.crew`
 (`ATLAS_WORKER_DOCKERFILE`). No n8n workflow changed.
 
+### Claude first, Gemini as backup (Khaneil's card 2026-12-30)
+
+Gemini's free daily quota (20 requests on gemini-3.8-flash) stopped ATLAS-019 on Dec 30, so Khaneil chose
+"Crews: Claude first, Gemini backup". Every crew call (`/api/hooks/runtime/infer`, `server/runtime/crew.ts`
+`CREW_ROUTE`) now asks Claude Haiku first through `server/intelligence/claudeInfer.ts`: the same request, the same
+data rules (public pages, search results, Atlas-computed counts; anything that looks personal or secret is
+refused) and the same answer checks (JSON shape, cited block ids). Claude goes through the gateway: grant
+`intelligence.reason`, provider switch, emergency stop, the agent's monthly Claude share (Leila $0.50, Andre $0.40,
+Connor $0.10; Atlas stop $3.50), and the $0.02 call cap. Each crew call is its own gateway run (`<run>.c<call>`).
+Only if Claude refuses or fails does Gemini's free tier answer, as before; the free-quota hold before call 1 applies
+only when the site has no Claude key. A saved "No AI" or "Free only" setting (Intel > Cloud > Configure) keeps
+Claude out. The worker reports the Claude cost in `usage.cost_usd`, counted by the guard's $1.50 run ceiling.
+
 ## 1. What existed before (Phase 0 findings)
 
 Checked in the repository on 2026-12-19, with the live facts from ATLAS-AUDIT-001 Stage 1 the same day.
@@ -134,7 +147,7 @@ Khaneil approves, and a comparison against its current n8n path on the same miss
 |---|---|
 | `policy.py` | Defaults and hard ceilings (5 calls, 9 min, $1.50 = Leila's session budget). Atlas can lower, never raise. Autonomy 0-4 tool table; publish, pay, send, delete, deploy, shell, file and grant tools are refused before start |
 | `guard.py` | Trusted limits outside the model: calls, spend (before and after each call), rate, wall time, cancellation |
-| `evidence.py` | Fetches the mission's https pages on allowed sites, refuses pages with personal data or keys (not masked), fences text as `<untrusted_source>`, flags instruction-like text, records id, time and SHA-256 |
+| `evidence.py` | Fetches the mission's https pages on allowed sites, refuses pages with personal data or keys (not masked; the one exception is an email address at the page's own site, such as contact@benjaire.com, which is blanked out, Khaneil 2026-12-30), fences text as `<untrusted_source>`, flags instruction-like text, records id, time and SHA-256 |
 | `validate.py` | Code checks per task: shape, every claim cites a source the job read, no unverified trademark/domain/volume/revenue claims, price band, Etsy limits (13 tags of 20 chars, 140-char title; Etsy Help checked 2026-12-19), approval on every publish/pay/send step, no invented backstory |
 | `profiles.py` | CrewAI role, goal and backstory from Atlas's professional profile. No profile or no profession = no agent |
 | `llm.py` | The only LLM CrewAI sees. Asks the guard, then the transport. No provider key, no LiteLLM |
@@ -364,3 +377,36 @@ calls 4-7. The other four specialists make one call each, 8-11. At most 5 search
   across the job and lists each search. Snippets are the pages' own claims, not verified facts.
 - **Checks and one retry** as in section 14. Leila's Gemini cap is 22 calls a day (two runs' worth).
 
+
+## 15. A free limit that resets is a wait, not a failure (ATLAS-AGENT-STD-001 Phase 2A, 2026-12-30)
+
+Before: when the site answered a crew call `deferred` (a free Gemini limit used up, nothing run), the crew
+runner raised, the worker reported the job failed, and the engine counted a failed attempt and sent the task
+again about a minute later, three times per Retry (ATLAS-021, Dec 30: 14 such jobs). Now, with no migration:
+
+- The site's infer route records its own `deferred` answer on the job row (`site_deferral` in the job's
+  envelope, `noteDeferral` in `server/runtime/queue.ts`), only while that worker holds the claim. The worker
+  can't set it; text in its report changes nothing.
+- When that job's failure report arrives, the engine (`deferAttempt` in `server/missions/engine.ts`) puts the
+  task back to `ready` with the attempt handed back and `lease_until` at the limit's reset (at least 5 minutes
+  away). The dispatcher sends nothing before then. The next send is a new job with a new idempotency key.
+- The job closes as `cancelled` with an error starting "Deferred:", which the Cloud tab shows as "Deferred",
+  not counted with failures.
+- After 3 deferrals of one task, or when the reset is after the mission's deadline, it fails the normal way
+  ("needs a fix first"), so it stays visible and can't loop. Real failures are unchanged.
+- No worker or crew change, so no Oracle rebuild. Tests: `server/runtime/runtime.e2e.test.ts`
+  ("a free limit that resets is a wait, not a failure").
+
+**Crew budget with Claude first (2026-12-31).** The crew context's `budget_usd` was still the free-tier $0, so
+the worker's guard stopped every crew after its first Claude answer (ATLAS-021, 02:26Z). With a Claude key on
+the site it is now the task's `max_cost_usd`, at least $0.05 and at most the worker's $1.50 ceiling
+(`crewBudgetUsd` in `server/runtime/crew.ts`); without a key it stays $0. It is a backstop only: the gateway's
+reservation still refuses any call past the agent's monthly share or Atlas's stop (tested). Crew reports now
+carry their Claude cost from the gateway log (all `<run>.c<call>` rows), so the mission's spend shows it.
+
+**Claude's answer length (2026-12-31).** Claude crew calls had a flat 2,000-token output limit, and the crews'
+`lightLimits` capped output at 2,000 too, so Andre's last investigation step (an "advanced" call, 4,000 on
+Gemini) was cut off three times on ATLAS-021 (03:05Z). Claude now gets Gemini's room for the call's slot
+(`claudeCrewMaxOutput`, `MAX_OUTPUT` in `server/intelligence/gemini.ts`), and the three crew agents'
+`lightLimits` allow 4,000 output. Worst case per Haiku call: 24k in + 4k out = $0.0044, under the $0.02 light
+call cap; the monthly shares are unchanged.

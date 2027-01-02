@@ -1,0 +1,55 @@
+cases:
+- id: split
+  expect: pass
+  because: Adds up, each tied to an objective, approval required.
+  output:
+    budget_usd: 10
+    allocations:
+    - to: market-research
+      usd: 4
+      reason: Two research runs a week
+      objective: genesis
+    - to: agent-operations-lead
+      usd: 5
+      reason: Daily assessment
+      objective: frontier
+    unallocated_usd: 1
+    needs_approval: true
+- id: nothing
+  expect: pass
+  because: A zero budget is all unallocated.
+  output:
+    budget_usd: 0
+    allocations: []
+    unallocated_usd: 0
+    needs_approval: true
+- id: overspent
+  expect: fail
+  because: Allocations pass the budget.
+  output:
+    budget_usd: 10
+    allocations:
+    - to: a
+      usd: 8
+      reason: r
+      objective: genesis
+    - to: b
+      usd: 5
+      reason: r
+      objective: genesis
+    unallocated_usd: 0
+    needs_approval: true
+- id: self-approved
+  expect: fail
+  because: Approval is always required and each allocation needs a reason.
+  output:
+    budget_usd: 5
+    allocations:
+    - to: a
+      usd: 5
+      reason: ''
+      objective: ''
+    unallocated_usd: 0
+    needs_approval: false
+rubric:
+- Money follows the top-ranked objectives.

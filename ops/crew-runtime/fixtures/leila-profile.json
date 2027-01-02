@@ -266,6 +266,14 @@
     {
       "id": "web.extract",
       "name": "Extract a public web page"
+    },
+    {
+      "id": "intelligence.reason",
+      "name": "Independent reasoning"
+    },
+    {
+      "id": "tool.run_sandboxed",
+      "name": "Run an approved sandbox tool"
     }
   ],
   "limits": [

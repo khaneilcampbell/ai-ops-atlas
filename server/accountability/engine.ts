@@ -194,6 +194,28 @@ export async function requestReview(db: Db, deliverableId: string, ctx: Reviewer
   });
 }
 
+/**
+ * The free rules check, run on every live deliverable as it is filed (Khaneil's pick, 2026-12-31: "Free
+ * check and labels only"). Only the deterministic gate runs: no reviewer is assigned, no Task Center item
+ * is opened, nothing is spent, and acceptance is not blocked. A failure is recorded as the atlas-rules
+ * verdict, so the mission's receipt and outcome card show it; a pass records nothing (the gate can never
+ * pass work). Same key as requestReview's gate verdict, so a later review by hand never repeats it.
+ */
+export async function checkOnArrival(db: Db, deliverableId: string, opts: { test?: boolean } = {}) {
+  const d = await loadDeliverable(db, deliverableId);
+  if (d.dry_run) return { checked: false as const, passed: false, failures: [] as string[] };
+  const verdict = checksOf(d, await twinsOf(db, d));
+  if (verdict.readyForReview) return { checked: true as const, passed: true, failures: [] as string[] };
+  const findings = verdict.failures.map((f) => ({ finding: `${f.dimension}: ${f.detail}`, severity: "high" as const, remediation: REMEDY[f.id] ?? "Fix and submit a new version." }));
+  await db.query(
+    `INSERT INTO atlas.deliverable_reviews (deliverable_id, mission_id, lens, reviewer, verdict, checks, checks_passed, findings, method, basis, idempotency_key, correlation_id, test)
+     VALUES ($1, $2, $3, $4, 'verification_failed', $5, false, $6, 'rules', 'deterministic gate on arrival', $7, $8, $9) ON CONFLICT DO NOTHING`,
+    [d.id, d.mission_id, (KIND_LENSES[kindOf(d.deliverable_key, d.kind)] ?? ["commercial"])[0], RULES, JSON.stringify(verdict.checks), JSON.stringify(findings), `gate:${d.id}`, d.correlation_id, opts.test ?? false],
+  );
+  await emit(db, "deliverable_submitted", `submitted:${d.id}`, d.correlation_id, { mission: d.mission_id, task: d.task_id, deliverable: d.id }, { key: d.deliverable_key, version: d.version });
+  return { checked: true as const, passed: false, failures: verdict.failures.map((f) => `${f.dimension}: ${f.detail}`) };
+}
+
 export interface VerdictInput {
   deliverableId: string;
   lens: Lens;

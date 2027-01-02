@@ -53,7 +53,6 @@ An agent is watched when its manifest has an `alerts` block (see
 |---|---|---|---|
 | benjaire-contact-worker | yes | none (runs per form post) | watched |
 | benjaire-flow-intake | yes | none (runs per inquiry) | watched |
-| dataset-census | yes | 7 hours (runs every 3 h) | watched |
 | order-delivery | yes | none (runs per order) | watched once n8n reports |
 | shopify-publisher | yes | none (runs per approval) | watched once n8n reports |
 | benjaire-flow-missed-runs | yes | 26 hours (posts a heartbeat daily at 11am ET) | watched |
@@ -64,11 +63,9 @@ An agent is watched when its manifest has an `alerts` block (see
 | benjaire-shop-delivery | yes | none (runs per order) | watched |
 | benjaire-flow-status | yes | none (runs per status click) | watched |
 
-The last three are the building operators (`ops/building-agents/agents.py`, run by
-`.github/workflows/building-agents.yml`, no model calls). Each operates one landmark through
-`agents:` in `catalog/workspace/workspace.yaml`, and its state is that building's health on the
-map and in its module card: green only while it reports successes in time. They need the
-`ATLAS_FEED_URL` and `ATLAS_FEED_TOKEN` repository secrets that the Opportunity Scout uses.
+The building operator (Dataset Census, `ops/building-agents/agents.py`) was retired on 2026-12-27 at
+Khaneil's ask, with its GitHub Action. A building whose `agents:` in `catalog/workspace/workspace.yaml`
+has no feed-reporting agent shows no live health instead of a stale one.
 
 The commerce pipeline runs on n8n. Its two agents that face customers or write to Stripe are
 watched: **Order Delivery** (buyer delivery emails and the "Shop · Flow follow ups" emails) and

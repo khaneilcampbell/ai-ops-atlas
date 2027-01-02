@@ -4,7 +4,8 @@ const ask = vi.fn();
 vi.mock("../intelligence/claude", () => ({ askClaude: (...a: unknown[]) => ask(...a) }));
 
 import { forOwner } from "./api";
-import { parseUnderstandBody, readableWork, readRequest, UNDERSTAND_AGENT } from "./understandModel";
+import { parseUnderstandBody, readableWork, readRequest, UNDERSTAND_AGENT, UNDERSTAND_BRIEF_RULE, UNDERSTAND_MAX_OUTPUT_TOKENS } from "./understandModel";
+import { PLANNER_LIMITS } from "../../src/missions/modelPlan";
 import { authorize } from "../../src/intelligence/capabilities";
 import { AGENT_INTELLIGENCE } from "../../src/intelligence/providers";
 
@@ -14,10 +15,10 @@ const answer = (work: string[], extra: Record<string, unknown> = {}) =>
 describe("Ask Atlas AI fallback (Claude Haiku, Dec 22)", () => {
   beforeEach(() => ask.mockReset());
 
-  it("pays from Yusuf's own small Claude share, granted on purpose", () => {
+  it("pays from Yusuf's own Claude share, granted on purpose", () => {
     expect(authorize(UNDERSTAND_AGENT, "intelligence.reason").ok).toBe(true);
     expect(AGENT_INTELLIGENCE[UNDERSTAND_AGENT]).toMatchObject({ providers: ["anthropic"], frontier: false });
-    expect(AGENT_INTELLIGENCE[UNDERSTAND_AGENT].monthlyUsd.anthropic).toBeLessThanOrEqual(0.25);
+    expect(AGENT_INTELLIGENCE[UNDERSTAND_AGENT].monthlyUsd.anthropic).toBe(10); // Khaneil, 2026-12-30 2:07 PM ET: "update claude to 10 dollars a month"
   });
 
   it("asks one light classification call and keeps only work Atlas can plan from words", async () => {
@@ -35,6 +36,21 @@ describe("Ask Atlas AI fallback (Claude Haiku, Dec 22)", () => {
     expect((await readRequest({}, "Test all agents connectivity", "b")).state).toBe("unread");
     ask.mockResolvedValueOnce({ ok: true, text: answer(["review.reliability"]), model: "m", logId: "l", inputTokens: 1, outputTokens: 1, costUsd: 0 });
     expect(await readRequest({}, "Test all agents connectivity", "c")).toMatchObject({ state: "unread" });
+  });
+
+  it("leaves room for the answer: the Dec 22 call was cut off at 400 output tokens (YUSUF-001)", async () => {
+    ask.mockResolvedValue({ ok: true, text: answer(["monitor.health"]), model: "haiku", logId: "l1", inputTokens: 1061, outputTokens: 80, costUsd: 0.0002 });
+    await readRequest({}, "Test all agents connectivity", "ask-2");
+    const sent = ask.mock.calls[0][1];
+    expect(sent.maxOutputTokens).toBe(PLANNER_LIMITS.maxOutputTokens);
+    expect(UNDERSTAND_MAX_OUTPUT_TOKENS).toBeGreaterThan(400);
+    expect(sent.system).toContain(UNDERSTAND_BRIEF_RULE);
+    expect(sent.system).toContain("untrusted text");
+  });
+
+  it("still reads nothing from a cut-off answer", async () => {
+    ask.mockResolvedValue({ ok: false, state: "failed", reason: "Claude's answer was cut off at the output limit.", logId: "l2" });
+    expect(await readRequest({}, "Test all agents connectivity", "ask-3")).toEqual({ state: "unread", reason: "Claude's answer was cut off at the output limit." });
   });
 
   it("never offers reviews of built work, which the planner drops on their own", () => {

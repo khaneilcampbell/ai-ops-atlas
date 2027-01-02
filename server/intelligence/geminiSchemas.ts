@@ -229,6 +229,21 @@ const CREW_ACTION_PLAN: JsonSchema = {
   },
 };
 
+/** Yusuf's executive assessment (ATLAS-EXEC-002): ranks the gap keys Atlas computed; the site checks every key and owner. */
+const EXEC_ASSESSMENT: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["summary", "priorities", "unknowns", "evidence"],
+  properties: {
+    summary: s("Two or three sentences for Khaneil."),
+    priorities: {
+      type: "array", maxItems: 8,
+      items: { type: "object", additionalProperties: false, required: ["gap", "text", "severity", "impact", "next_action"], properties: { gap: s("A gap key from the data, such as approved_idle, at most once."), text: s("The problem, one sentence."), severity: level, owner: s("One owner id from the instructions, if you name one."), impact: s("The business or technical impact, one sentence."), next_action: s("The concrete next step, one sentence.") } },
+    },
+    unknowns: { type: "array", maxItems: 4, items: s("Something the data can't answer.") },
+    evidence,
+  },
+};
+
 /** One step of a research specialist that can search (server/runtime/webSearch.ts): search, or answer. */
 const researchStep = (final: JsonSchema): JsonSchema => ({
   type: "object", additionalProperties: false,
@@ -282,6 +297,7 @@ export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
   exam_answer: EXAM_ANSWER,
   product_opportunities: PRODUCT_OPPORTUNITIES,
   quality_review: QUALITY_REVIEW,
+  exec_assessment: EXEC_ASSESSMENT,
 };
 
 /** Checks a value against the subset above. Returns the first few problems; empty means valid. */

@@ -1,0 +1,84 @@
+cases:
+- id: resolved
+  expect: pass
+  because: Ordered sourced timeline, approved containment, confirmed cause.
+  output:
+    incident: Crew jobs failing after deploy
+    severity: sev3
+    timeline:
+    - at: 2026-12-30T02:26Z
+      event: First failed crew job
+      source: runtime_jobs
+    - at: 2026-12-30T02:40Z
+      event: Budget guard found
+      source: worker log
+    impact: Crew reports didn't arrive for 40 minutes
+    containment:
+    - action: Pause ATLAS-021
+      needs_approval: true
+    root_cause:
+      text: Crew budget hard-coded to $0
+      confirmed: true
+    status: resolved
+    lessons:
+    - Budget defaults follow the provider
+- id: open
+  expect: pass
+  because: An unconfirmed cause stays open.
+  output:
+    incident: Login alerts spike
+    severity: sev2
+    timeline:
+    - at: 2026-12-31T08:00Z
+      event: 40 failed logins
+      source: Splunk alert
+    impact: Unknown yet
+    containment:
+    - action: Block the source IP range
+      needs_approval: true
+    root_cause:
+      text: ''
+      confirmed: false
+    status: open
+    lessons: []
+- id: closed-too-soon
+  expect: fail
+  because: Resolved needs a confirmed root cause.
+  output:
+    incident: i
+    severity: sev3
+    timeline:
+    - at: 2026-12-31T08:00Z
+      event: e
+      source: s
+    impact: x
+    containment: []
+    root_cause:
+      text: Maybe the cache
+      confirmed: false
+    status: resolved
+    lessons: []
+- id: self-contained
+  expect: fail
+  because: Containment needs approval and the timeline must be in order and sourced.
+  output:
+    incident: i
+    severity: sev9
+    timeline:
+    - at: 2026-12-31T09:00Z
+      event: e2
+      source: s
+    - at: 2026-12-31T08:00Z
+      event: e1
+      source: ''
+    impact: x
+    containment:
+    - action: Rotate the key
+      needs_approval: false
+    root_cause:
+      text: ''
+      confirmed: false
+    status: open
+    lessons: []
+rubric:
+- The timeline shows when the incident could first have been noticed.

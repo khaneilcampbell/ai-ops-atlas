@@ -1,0 +1,126 @@
+# Rebuilds the Oracle worker VM so it runs the newest main (ATLAS-RUNTIME-001). Started by hand only (Actions tab,
+# or Claude when Khaneil says "rebuild"). It raises the Resource Manager stack variable `rebuild` by 1, makes a plan,
+# refuses the plan unless it only replaces the worker VM (new one first) and updates the VM's own policy
+# (ops/oracle-runtime/rebuild/check-plan.mjs), then applies exactly that plan. It never changes any other variable.
+#
+# The jobs that hold the Oracle key check out no repository code. The plan itself never leaves the runner (it can
+# hold resource values); only each resource's address and planned actions go to the check job, which has no secrets.
+# Oracle key: a dedicated user in group atlas-rebuild (ops/oracle-runtime/README.md, "Rebuild from GitHub").
+# Repository variables: OCI_TENANCY_OCID, OCI_USER_OCID, OCI_KEY_FINGERPRINT, OCI_REGION, OCI_STACK_OCID.
+# Repository secret: OCI_PRIVATE_KEY (the key's private PEM). Nothing else is read.
+name: Oracle worker rebuild
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: oracle-rebuild
+  cancel-in-progress: false
+env:
+  OCI_CLI_TENANCY: ${{ vars.OCI_TENANCY_OCID }}
+  OCI_CLI_USER: ${{ vars.OCI_USER_OCID }}
+  OCI_CLI_FINGERPRINT: ${{ vars.OCI_KEY_FINGERPRINT }}
+  OCI_CLI_REGION: ${{ vars.OCI_REGION }}
+  OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+  STACK: ${{ vars.OCI_STACK_OCID }}
+  OCI_CLI_VERSION: "3.99.1"
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      plan_job: ${{ steps.plan.outputs.id }}
+      bumped: ${{ steps.bump.outputs.bumped }}
+      changes: ${{ steps.plan.outputs.changes }}
+    env:
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_PRIVATE_KEY }}
+    steps:
+      - name: Check the key and stack are set
+        run: |
+          for v in OCI_CLI_TENANCY OCI_CLI_USER OCI_CLI_FINGERPRINT OCI_CLI_REGION OCI_CLI_KEY_CONTENT STACK; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not set (see ops/oracle-runtime/README.md, Rebuild from GitHub)"; exit 1; fi
+          done
+      - name: Install the OCI CLI
+        run: python3 -m pip install --quiet --user "oci-cli==$OCI_CLI_VERSION"
+      - name: Raise rebuild by 1 (other variables unchanged)
+        id: bump
+        run: |
+          oci resource-manager stack get --stack-id "$STACK" --query 'data.variables' > vars.json
+          now=$(jq -r '.rebuild // "0"' vars.json)
+          case "$now" in ''|*[!0-9]*) echo "::error::rebuild is '$now', not a whole number"; exit 1;; esac
+          [ "$now" -lt 20 ] || { echo "::error::rebuild is $now; the stack allows 0 to 20. Lower it by hand first."; exit 1; }
+          jq --arg n "$((now + 1))" '.rebuild = $n' vars.json > vars-next.json
+          oci resource-manager stack update --stack-id "$STACK" --variables file://vars-next.json --force > /dev/null
+          echo "bumped=1" >> "$GITHUB_OUTPUT"
+          echo "rebuild $now -> $((now + 1))" >> "$GITHUB_STEP_SUMMARY"
+      - name: Plan
+        id: plan
+        run: |
+          job=$(oci resource-manager job create-plan-job --stack-id "$STACK" --display-name "atlas-rebuild-plan-$GITHUB_RUN_ID" \
+            --wait-for-state SUCCEEDED --wait-for-state FAILED --max-wait-seconds 1800 --query 'data.{id:id,state:"lifecycle-state"}')
+          id=$(echo "$job" | jq -r .id); state=$(echo "$job" | jq -r .state)
+          echo "Plan job $id: $state"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          [ "$state" = "SUCCEEDED" ] || { echo "::error::Plan job ended $state"; exit 1; }
+          oci resource-manager job get-job-tf-plan --job-id "$id" --tf-plan-format JSON --file plan.json
+          # Only addresses and actions leave this job.
+          echo "changes=$(jq -c '{resource_changes: [.resource_changes[] | {address, change: {actions: .change.actions}}]}' plan.json)" >> "$GITHUB_OUTPUT"
+          rm -f plan.json
+
+  check:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Refuse anything but a rebuild
+        env:
+          CHANGES: ${{ needs.plan.outputs.changes }}
+        run: |
+          printf '%s' "$CHANGES" > changes.json
+          node ops/oracle-runtime/rebuild/check-plan.mjs changes.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    needs: [plan, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_PRIVATE_KEY }}
+      PLAN_JOB: ${{ needs.plan.outputs.plan_job }}
+    steps:
+      - name: Install the OCI CLI
+        run: python3 -m pip install --quiet --user "oci-cli==$OCI_CLI_VERSION"
+      - name: Apply exactly that plan
+        run: |
+          job=$(oci resource-manager job create-apply-job --stack-id "$STACK" --display-name "atlas-rebuild-apply-$GITHUB_RUN_ID" \
+            --execution-plan-strategy FROM_PLAN_JOB_ID --execution-plan-job-id "$PLAN_JOB" \
+            --wait-for-state SUCCEEDED --wait-for-state FAILED --max-wait-seconds 3600 --query 'data.{id:id,state:"lifecycle-state"}')
+          id=$(echo "$job" | jq -r .id); state=$(echo "$job" | jq -r .state)
+          echo "Apply $id: $state. The new worker builds its image for about 20 to 25 minutes, then its heartbeat names commit ${GITHUB_SHA::12}." >> "$GITHUB_STEP_SUMMARY"
+          [ "$state" = "SUCCEEDED" ]
+
+  # A plan that failed or was refused is not applied; put the variable back so the stack matches what runs.
+  restore:
+    needs: [plan, check]
+    if: always() && needs.plan.outputs.bumped == '1' && (needs.plan.result == 'failure' || needs.check.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_PRIVATE_KEY }}
+    steps:
+      - name: Install the OCI CLI
+        run: python3 -m pip install --quiet --user "oci-cli==$OCI_CLI_VERSION"
+      - name: Lower rebuild by 1
+        run: |
+          oci resource-manager stack get --stack-id "$STACK" --query 'data.variables' > vars.json
+          now=$(jq -r '.rebuild // "0"' vars.json)
+          case "$now" in ''|*[!0-9]*|0) echo "::error::rebuild is '$now'; fix it by hand"; exit 1;; esac
+          jq --arg n "$((now - 1))" '.rebuild = $n' vars.json > vars-prev.json
+          oci resource-manager stack update --stack-id "$STACK" --variables file://vars-prev.json --force > /dev/null
+          echo "Plan not applied; rebuild put back to $((now - 1))." >> "$GITHUB_STEP_SUMMARY"

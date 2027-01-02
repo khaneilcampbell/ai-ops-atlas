@@ -63,7 +63,7 @@ export interface KnowledgeRecord {
   suspicious: string | null;
 }
 
-const DOMAIN_AREA: Record<KnowledgeDomain, Area> = {
+export const DOMAIN_AREA: Record<KnowledgeDomain, Area> = {
   founder_vision: "projects", atlas_strategy: "projects", org_structure: "projects", benjaire_strategy: "business",
   commercial: "business", product: "business", marketing: "business", professional_development: "career",
   technical_architecture: "projects", engineering_decisions: "projects", agent_knowledge: "projects", policies: "projects",

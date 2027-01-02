@@ -41,3 +41,9 @@
   .cloud-stack td[data-label]::before { content: attr(data-label); color: var(--ink-3); font-size: var(--text-sm); flex: none; }
   .cloud-stack td:first-child { font-weight: 600; }
 }
+/* Yusuf as the worker's dispatcher (layout B, Khaneil 2026-12-28): his card sits above the agents. */
+.cloud-stack-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cloud-dispatcher p { margin: 0 0 8px; }
+.cloud-dispatch-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.cloud-dispatch-stats > div { display: flex; flex-direction: column; gap: 1px; }
+.cloud-dispatch-stats strong { font-family: var(--serif); font-size: var(--text-lg); color: var(--ink); }

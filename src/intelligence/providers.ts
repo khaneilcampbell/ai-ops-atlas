@@ -112,9 +112,12 @@ export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
   // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $25 a month, read from the
   // Claude Console on 2026-12-26; Atlas had $5 on record), which
   // also pays for Flow intake and the four Claude steps. Khaneil, 2026-12-09 (Claude only for paid agent work): the gateway keeps
-  // its Claude calls to $2.50 of it.
+  // its Claude calls to $2.50 of it. Khaneil, 2026-12-30 2:07 PM ET ("update claude to 10 dollars a month"): Yusuf's
+  // share goes to $10, so the gateway stop rises to $12.50, the sum of all Claude shares, still half the $25 workspace limit.
   // Khaneil replaced that key on 2026-12-26 (the old one expired 2026-12-28).
-  anthropic: { platformLimitUsd: 25, atlasStopUsd: 2.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
+  // Khaneil, 2026-12-30 (card "Crews: Claude first, Gemini backup"): +$1.00 for the three crew agents' Claude
+  // shares (Leila $0.50, Andre $0.40, Connor $0.10) on top of 12.5 (PR 876, Yusuf's $10).
+  anthropic: { platformLimitUsd: 25, atlasStopUsd: 13.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
   // INTEL-001 (Khaneil, 2026-12-18): $0. Free-tier Google AI Studio project only, no billing account.
   // The site holds the key and calls Gemini itself (server/intelligence/gemini.ts); n8n never does.
   gemini: { platformLimitUsd: 0, atlasStopUsd: 0, where: { label: "Google AI Studio rate limits", url: "https://aistudio.google.com/rate-limit" }, enableVar: "INTELLIGENCE_GEMINI" },
@@ -139,13 +142,18 @@ export interface AgentIntelligence {
   frontier: boolean;
   /** Why the agent is in the pilot and what it may do there, in plain words. */
   note: string;
+  /**
+   * Larger tier 1 (light model) limits for this agent, in tokens. The CrewAI crews send public pages and
+   * earlier answers, which don't fit tier 1's default 8,000 in / 1,000 out; the call cap still applies.
+   */
+  lightLimits?: { input: number; output: number };
 }
 
 /**
  * The six pilot agents (Khaneil's brief, 2026-12-08; minimal OpenAI usage, 2026-12-15). Claude is first
  * for every agent that has a Claude share, so GPT runs only as a fallback or when a validation run asks
  * for the other provider. OpenAI shares add up to $3.50 under the $4 Atlas stop and the $5 platform
- * limit. Anthropic shares add up to $2.50, the gateway's $2.50 share of Benjaire's $5 workspace.
+ * limit. Anthropic shares stay within $1 of the Atlas stop below ($13.50: $12.50 with Yusuf's $10 from PR 876, plus the crews' $1.00, 2026-12-30).
  */
 export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-executive": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.5, openai: 1 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
@@ -155,7 +163,13 @@ export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
   // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
-  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request); plans nothing himself." },
+  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 10 }, runsPerDay: 40, frontier: false, lightLimits: { input: 24_000, output: 2_000 }, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request). His executive assessment on the Oracle worker (EXEC-ASSESS-001) uses this share first (Claude Haiku, capped at $0.01 a step), with Gemini's free tier as the backup; plans nothing himself. He also studies books Khaneil adds to the Learning Library, one chapter-sized call at a time (light slot, up to 24,000 tokens in), capped at $0.10 a book (ATLAS-LEARN-001)." },
+  // Khaneil, 2026-12-30 (card "Crews: Claude first, Gemini backup", after Gemini's free daily quota stopped
+  // ATLAS-019): the CrewAI crews ask Claude Haiku first and Gemini's free tier only if Claude can't answer
+  // (server/runtime/crew.ts CREW_ROUTE). Each crew call is its own gateway run, so runsPerDay counts calls: one run plus its three automatic retries.
+  "benjaire-product-lab": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.5 }, runsPerDay: 36, frontier: false, lightLimits: { input: 24_000, output: 4_000 }, note: "Leila: her six-specialist product research crew on the Oracle worker (Claude Haiku, about 2 cents a run); Gemini's free tier is the backup. Recommends only." },
+  "benjaire-ops-monitor": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.4 }, runsPerDay: 48, frontier: false, lightLimits: { input: 24_000, output: 4_000 }, note: "Andre: the operations crew's review and action plan from Atlas-computed counts (Claude Haiku, about a cent a run); Gemini's free tier is the backup." },
+  "soc-detection-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.1 }, runsPerDay: 6, frontier: false, lightLimits: { input: 16_000, output: 4_000 }, note: "Connor: the operations crew's security review, one call a run (Claude Haiku); Gemini's free tier is the backup." },
   "repo-intelligence": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 2, frontier: false, note: "Samuel: repository health from GitHub facts, on the Oracle Cloud worker; never changes a repository." },
 };
 
@@ -241,6 +255,17 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
     schemas: ["crew_niche_scout", "crew_market_analysis", "crew_niche_scout_step", "crew_market_analysis_step", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
     review: "Khaneil reviews every research report and launch plan; nothing is published, priced, bought or sent without his approval.",
     note: "Leila Haddad, Product Innovation Lead: six-specialist CrewAI product research crew from public pages (ATLAS-INTEL-001).",
+  },
+  // ATLAS-EXEC-002 (Khaneil, 2026-12-30: "grant gemini free too"): Yusuf's executive assessment tries Gemini's
+  // free tier first with Atlas-computed counts and states only (server/runtime/executiveAssessment.ts
+  // execAggregate). Since Dec 30 10:06 AM ET Claude Haiku answers first (EXEC_ROUTE); Gemini is the free backup.
+  // If both refuse or fail, the step fails and says why; Gemini never moves to a paid model.
+  "agent-operations-lead": {
+    slots: ["light"], maxClass: "aggregate", requestsPerDay: 4, maxContextTokens: 8_000,
+    missionTypes: ["operations_review"],
+    schemas: ["exec_assessment"],
+    review: "Advice only: Khaneil decides; nothing is started, approved or changed from the assessment.",
+    note: "Yusuf Demir, Chief of Staff: ranks the production gaps Atlas computes from its own records.",
   },
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,

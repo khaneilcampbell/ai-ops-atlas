@@ -1,0 +1,85 @@
+cases:
+- id: read-only
+  expect: pass
+  because: https, credential by name, capped retries, reads only.
+  output:
+    service: Stripe sales feed
+    base_url: https://api.stripe.com
+    auth:
+      kind: api_key
+      credential: STRIPE_READ_KEY
+    endpoints:
+    - method: GET
+      path: /v1/charges
+      purpose: Daily sales
+      side_effect: read
+    rate_limit:
+      requests: 100
+      per: second
+    retries:
+      max: 3
+      backoff: exponential
+    writes_need_approval: true
+- id: with-write
+  expect: pass
+  because: A write endpoint with approval required.
+  output:
+    service: Etsy listings
+    base_url: https://openapi.etsy.com
+    auth:
+      kind: oauth
+      credential: Etsy shop OAuth
+    endpoints:
+    - method: PATCH
+      path: /v3/application/listings/{id}
+      purpose: Update a price
+      side_effect: write
+    rate_limit:
+      requests: 10
+      per: second
+    retries:
+      max: 2
+      backoff: exponential
+    writes_need_approval: true
+- id: unapproved-write
+  expect: fail
+  because: Writes need approval.
+  output:
+    service: s
+    base_url: https://api.example.com
+    auth:
+      kind: api_key
+      credential: KEY_NAME
+    endpoints:
+    - method: POST
+      path: /send
+      purpose: p
+      side_effect: write
+    rate_limit:
+      requests: 1
+      per: second
+    retries:
+      max: 3
+      backoff: exponential
+    writes_need_approval: false
+- id: http-and-retries
+  expect: fail
+  because: https only and at most 5 retries with a rate limit recorded.
+  output:
+    service: s
+    base_url: http://api.example.com
+    auth:
+      kind: api_key
+      credential: KEY_NAME
+    endpoints:
+    - method: GET
+      path: /x
+      purpose: p
+      side_effect: read
+    rate_limit: {}
+    retries:
+      max: 20
+      backoff: none
+    writes_need_approval: true
+rubric:
+- Endpoints are the fewest that do the job.

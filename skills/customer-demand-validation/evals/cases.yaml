@@ -1,0 +1,93 @@
+cases:
+- id: validated
+  expect: pass
+  because: Observed meets the target and includes sign-ups.
+  output:
+    hypothesis: Recent movers will join a waitlist for a city print bundle
+    threshold:
+      metric: waitlist_signups
+      target: 30
+    signals:
+    - kind: signup
+      metric: waitlist_signups
+      value: 34
+      source: Shop waitlist export Dec 30
+      date: '2026-12-30'
+    observed: 34
+    verdict: validated
+    next_test: ''
+    notes: []
+- id: short
+  expect: pass
+  because: Below target, not validated, with a next test.
+  output:
+    hypothesis: Couples will buy a seating chart template at $12
+    threshold:
+      metric: sales
+      target: 10
+    signals:
+    - kind: sale
+      metric: sales
+      value: 3
+      source: Stripe sales feed
+      date: '2026-12-29'
+    observed: 3
+    verdict: not_validated
+    next_test: Test a $8 price for two weeks
+    notes: []
+- id: likes-only
+  expect: fail
+  because: Social reactions alone never validate.
+  output:
+    hypothesis: People want lab posters
+    threshold:
+      metric: likes
+      target: 100
+    signals:
+    - kind: social
+      metric: likes
+      value: 250
+      source: Instagram insights
+      date: '2026-12-28'
+    observed: 250
+    verdict: validated
+    next_test: ''
+    notes: []
+- id: validated-below-target
+  expect: fail
+  because: Observed is below the target.
+  output:
+    hypothesis: h
+    threshold:
+      metric: sales
+      target: 10
+    signals:
+    - kind: sale
+      metric: sales
+      value: 4
+      source: Stripe sales feed
+      date: '2026-12-29'
+    observed: 4
+    verdict: validated
+    next_test: ''
+    notes: []
+- id: unrecorded-signal
+  expect: fail
+  because: A signal without a record can't be used.
+  output:
+    hypothesis: h
+    threshold:
+      metric: sales
+      target: 2
+    signals:
+    - kind: sale
+      metric: sales
+      value: 5
+      source: ''
+      date: '2026-12-29'
+    observed: 5
+    verdict: validated
+    next_test: ''
+    notes: []
+rubric:
+- The next test is cheap and can run within two weeks.

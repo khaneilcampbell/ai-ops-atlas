@@ -37,6 +37,8 @@ import { reply } from "../http";
 import { bearerOk, type D1 } from "../live";
 import { ceilingOrRefusal, stopRefusal } from "../opsControl";
 import { loadRoster, type RosterEnv } from "../executive/roster";
+import type { OutputsEnv } from "../outputs";
+import { fileMissionReport } from "./libraryFiling";
 import {
   acceptMission,
   advance,
@@ -60,6 +62,7 @@ import {
   tickAll,
   receiveMessage,
   recordMissionEvent,
+  setFreeAiOnly,
   type Deps,
   type MissionAdapter,
 } from "./engine";
@@ -89,11 +92,12 @@ import type { MissionRequest } from "../../src/missions/types";
 import { parseMessage } from "../../src/missions/protocol";
 import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
 import { dailyBrief } from "./brief";
+import { runDailyAssessment, type DailyEnv } from "../executive/dailyAssessment";
 import { fromMissionMessage } from "../../src/observability/sources";
 import { linkFrom } from "../../src/observability/traceContext";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, ClaudeEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv, DailyEnv, ClaudeEnv, OutputsEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -121,6 +125,8 @@ export interface Seams {
   waitUntil?: (p: Promise<unknown>) => void;
   /** Where the telemetry copy is sent; tests replace it. */
   telemetryFetch?: typeof fetch;
+  /** Files an accepted live mission's report in the Intelligence Library (libraryFiling.ts); tests replace it. */
+  fileReport?: typeof fileMissionReport;
 }
 
 const MAX_BODY = 8_000;
@@ -176,7 +182,7 @@ export async function withDeps<T>(
     if (seams.adapter) return seams.adapter;
     const configured = runtimeConfigured(env);
     const online = configured ? await workerOnline(db, seams.now ? seams.now() : Date.now()).catch(() => false) : false;
-    return routedAdapter(missionAdapter(env), { configured, online, db });
+    return routedAdapter(missionAdapter(env), { configured, online, db, ...(seams.now ? { now: seams.now } : {}) });
   };
   const build = async (db: Db): Promise<Deps> => ({
     db,
@@ -418,6 +424,12 @@ async function ownerRoute(
       }
       if (parts.length !== 2)
         return reply(404, { message: "Unknown mission action." });
+      if (parts[1] === "free-ai-only") {
+        if (typeof body.value.on !== "boolean") return reply(400, { message: "Say on: true or false." });
+        const on = body.value.on;
+        await withDeps(env, seams, (d) => setFreeAiOnly(d, id, owner, on));
+        return reply(200, { ok: true, freeAiOnly: on });
+      }
       if (parts[1] === "schedule") {
         const schedule = await withDeps(env, seams, (d) =>
           scheduleMission(d, id, owner, { startAt: body.value.startAt, startBy: body.value.startBy }),
@@ -437,6 +449,10 @@ async function ownerRoute(
       const act = actions[parts[1]];
       if (!act) return reply(404, { message: "Unknown mission action." });
       await withDeps(env, seams, act);
+      // Accepting a live mission also files its report in the Intelligence Library (libraryFiling.ts), on its
+      // own connection so a slow Library never undoes or delays the acceptance itself.
+      if (parts[1] === "accept")
+        await withDeps(env, seams, (d, names) => (seams.fileReport ?? fileMissionReport)(env, d.db, id, names)).catch(() => undefined);
       return reply(200, { ok: true });
     }
     return reply(404, { message: "No such mission route." });
@@ -447,7 +463,7 @@ async function ownerRoute(
 
 const MAX_MESSAGE = 64_000;
 
-const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]);
+const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance", "free-ai-only"]);
 
 /**
  * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
@@ -547,7 +563,9 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
           // ATLAS-CONT-001: at most one program mission filed per beat, waiting for Khaneil's approval.
           // A failure here is reported, never allowed to break the reconciliation pass above.
           const programs = await proposeProgramMission(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Program step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
-          return { ...out, checked: out.checked + (programs.filed ? 1 : 0), programs };
+          // Self-repair step 4: Yusuf's daily 8 AM assessment, under Khaneil's standing approval (2026-12-31).
+          const daily = await runDailyAssessment(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Daily assessment step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
+          return { ...out, checked: out.checked + (programs.filed ? 1 : 0) + (daily.filed ? 1 : 0), programs, daily };
         }, TICK_TIMEOUT_MS),
       );
     } catch (e) {

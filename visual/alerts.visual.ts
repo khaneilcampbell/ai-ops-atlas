@@ -27,10 +27,10 @@ test("a reported failure raises an alert until it is dismissed", async ({ page }
   // No agent is off on purpose since the Career Execution Agent was published on 2026-11-19.
   await expect(card.locator(".watch.not-running")).toHaveCount(0);
   // This browser isn't reading the live feed, so the intake's state is unknown, not healthy, and so is
-  // the building agent's (Dataset Census) and the two n8n commerce
-  // agents' (Order Delivery, Approve and Publish), and the six Flow, Shop and Commerce workflows (seven until Shop Starter Delivery was retired, #679)
-  // that report through Flow Error Alerts and the Missed Run Check.
-  await expect(card.locator(".watch.no-source")).toHaveCount(10);
+  // the two n8n commerce agents' (Order Delivery, Approve and Publish), and the six Flow, Shop and Commerce
+  // workflows (seven until Shop Starter Delivery was retired, #679) that report through Flow Error Alerts
+  // and the Missed Run Check. The building agent's watch went when Data Freshness Count was retired (#858).
+  await expect(card.locator(".watch.no-source")).toHaveCount(9);
   await shot(page, "1-mission");
   await card.getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(pill).toHaveCount(0);

@@ -5,7 +5,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
+import { paidAiOf } from "../../src/missions/aiPreview";
 import {
+  closeOrphanSteps,
+  FREE_AI_ONLY_EVENT,
+  setFreeAiOnly,
   saveMissionLesson,
   acceptMission,
   missionLearning,
@@ -337,6 +341,37 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "consolidate", "customer", "economics", "finance-review", "fulfillment", "launch-drafts", "market", "viability"]);
     // The make step stays blocked until the n8n make step is published and listed in LIVE_ADAPTERS.
     expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["launch-assets"]);
+  });
+
+  it("Free AI only holds a paid AI step instead of sending it, logs who switched it, and refuses a repeat (ATLAS-CTRL-001 Phase 4)", async () => {
+    const sent: { agent_id: string }[] = [];
+    const adapter = { configured: true, supports: () => true, dispatch: async (e: { agent_id: string }) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...ATLAS001, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    // Steps sent at Start, before the switch, don't count (Leila's research step uses Claude since 2026-12-30).
+    const sentBefore = sent.length;
+    await setFreeAiOnly(d, m.id, OWNER, true);
+    await expect(setFreeAiOnly(d, m.id, OWNER, true)).rejects.toThrow(/already on/);
+    expect((await view(m.id)).freeAiOnly).toBe(true);
+    for (let i = 0; i < 12; i++) {
+      await approvePending();
+      await db.query("UPDATE atlas.mission_tasks SET state = 'completed', finished_at = now() WHERE mission_id = $1 AND state IN ('dispatching', 'running')", [m.id]);
+      await advance(d, m.id);
+    }
+    const tasks = (await view(m.id)).tasks;
+    const held = tasks.filter((t) => paidAiOf(t.agentId) && t.kind !== "approval_gate");
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.filter((t) => t.state === "blocked").map((t) => t.blockedReason)).toContainEqual(expect.stringMatching(/Free AI only is on/));
+    expect(sent.slice(sentBefore).filter((e) => paidAiOf(e.agent_id))).toEqual([]);
+    const [ev] = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE kind = $1", [FREE_AI_ONLY_EVENT]);
+    expect(ev).toEqual({ actor: OWNER, detail: "on" });
+    await setFreeAiOnly(d, m.id, OWNER, false);
+    expect((await view(m.id)).freeAiOnly).toBe(false);
+    await cancelMission(d, m.id, OWNER);
+    await expect(setFreeAiOnly(d, m.id, OWNER, true)).rejects.toThrow(/already CANCELLED/);
   });
 
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
@@ -977,7 +1012,7 @@ describe("owner routes", () => {
     expect(appMissionRoute("POST", "tick")).toBe("tick");
     expect(appMissionRoute("POST", "understand")).toBe("understand");
     expect(appMissionRoute("GET", "understand")).toBeNull();
-    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
+    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance", "free-ai-only"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
     expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
     expect(appMissionRoute("GET", `${id.toUpperCase()}/receipt`)).toBe(`${id}/receipt`);
     expect(appMissionRoute("GET", "learning")).toBe("learning");
@@ -1423,6 +1458,54 @@ describe("live dispatch (Phase 2)", () => {
     expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1]);
   });
 
+  it("stops after a crew fails its own checks, and keeps which checks failed (VELOCITY-001)", async () => {
+    const { m, d, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")!;
+    // The cloud worker's shape for ATLAS-021 on 2027-01-02: the count in the summary, the checks in findings.
+    const summary = "The crew finished but 3 check(s) failed, so nothing is offered as a result.";
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION,
+      message_id: `rt-fail-${e.idempotency_key.slice(-40)}`,
+      mission_id: e.mission_id,
+      task_id: e.task_id,
+      source_department: "product_growth",
+      source_agent: e.agent_id,
+      target_department: "agent_operations",
+      target_agent: "agent-operations-lead",
+      message_type: "failure_notification",
+      objective: "Research",
+      status: "failed",
+      summary,
+      findings: [
+        summary,
+        "security_review: security_review.F1.evidence: cite the data blocks Atlas sent",
+        "security_review: security_review.F2.evidence: cite the data blocks Atlas sent",
+        "action_plan: action_plan.3: a step that changes production, access or spending must say needs_approval",
+      ],
+      deliverable_ids: [],
+      evidence_refs: [],
+      dependencies: [],
+      approval_required: false,
+      correlation_id: e.correlation_id,
+      attempt: e.attempt,
+      idempotency_key: e.idempotency_key,
+      nonce: e.nonce,
+      dry_run: false,
+      sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    const t = await task(m.id, "market-research");
+    // One run, not three: the retry would meet the same checks with the same input.
+    expect(t.attempts).toBe(1);
+    expect(t.state).toBe("failed");
+    expect(t.error).toContain("3 check(s) failed");
+    expect(t.error).toContain("security_review evidence: cite the data blocks Atlas sent (2 times)");
+    expect(t.error).toContain("must say needs_approval");
+    expect(t.error).toContain("Atlas didn't retry");
+    await advance(d, m.id);
+    expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1]);
+  });
+
   it("finishes the step after the report when n8n's first call was cut off, and its retry moves the mission on", async () => {
     // ATLAS-002 (2026-12-04): the competitor report was stored, the step after it never ran, and
     // n8n's retry got "duplicate". The report step stayed pending.
@@ -1842,5 +1925,32 @@ describe("scheduled starts (AUTO-001 step 1, migration 0024)", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as { schedule: { startBy: string } }).schedule.startBy).toBe("2026-11-29T19:00:00.000Z");
     expect(appMissionRoute("POST", `${m.id}/schedule`)).toBeNull(); // not on the Mac app's fixed list
+  });
+});
+
+describe("Yusuf's closed-mission steps clean-up", () => {
+  it("cancels open steps of a finished mission with a reason, and touches nothing else", async () => {
+    const m = await runningMission();
+    const other = await runningMission();
+    // The G-9 shape: the mission row says CANCELLED but its steps were left open.
+    await db.query("UPDATE atlas.missions SET state = 'CANCELLED' WHERE id = $1", [m.id]);
+    const before = (await view(m.id)).tasks.filter((t) => !["completed", "skipped", "cancelled", "failed"].includes(t.state)).length;
+    expect(before).toBeGreaterThan(0);
+    const moved = await closeOrphanSteps(deps(), "agent-operations-lead");
+    expect(moved).toHaveLength(before);
+    expect(new Set(moved.map((x) => x.missionCode))).toEqual(new Set([m.code]));
+    expect((await view(m.id)).tasks.every((t) => ["completed", "skipped", "cancelled", "failed"].includes(t.state))).toBe(true);
+    expect((await view(other.id)).tasks.some((t) => t.state !== "cancelled")).toBe(true);
+    const ev = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE mission_id = $1 AND to_state = 'cancelled'", [m.id]);
+    expect(ev).toHaveLength(before);
+    expect(ev[0]).toMatchObject({ actor: "agent-operations-lead" });
+    expect(ev[0].detail).toContain("Yusuf's clean-up");
+    expect(await closeOrphanSteps(deps(), "agent-operations-lead")).toEqual([]);
+  });
+
+  it("moves at most the limit per call", async () => {
+    const m = await runningMission();
+    await db.query("UPDATE atlas.missions SET state = 'COMPLETED' WHERE id = $1", [m.id]);
+    expect(await closeOrphanSteps(deps(), "agent-operations-lead", 2)).toHaveLength(2);
   });
 });

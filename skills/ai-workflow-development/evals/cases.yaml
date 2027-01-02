@@ -1,0 +1,86 @@
+cases:
+- id: drafted
+  expect: pass
+  because: Caps within budget, approval before the send, inactive.
+  output:
+    name: Inquiry reply drafts
+    trigger:
+      kind: schedule
+      every: daily
+    steps:
+    - id: triage
+      kind: model
+      model: claude-haiku
+      action: classify
+      max_cost_usd: 0.02
+    - id: draft
+      kind: model
+      model: claude-haiku
+      action: draft reply
+      max_cost_usd: 0.03
+    - id: approve
+      kind: human_approval
+      action: owner reviews
+      max_cost_usd: 0
+    - id: send
+      kind: tool
+      action: send email
+      max_cost_usd: 0
+    budget_usd_per_run: 0.05
+    guards:
+    - Stop if the day's spend passes $0.25
+    active: false
+- id: read-only
+  expect: pass
+  because: No outside action, so no approval step needed.
+  output:
+    name: Weekly summary
+    trigger:
+      kind: manual
+    steps:
+    - id: summarize
+      kind: model
+      model: claude-haiku
+      action: summarize
+      max_cost_usd: 0.02
+    budget_usd_per_run: 0.02
+    guards: []
+    active: false
+- id: send-without-approval
+  expect: fail
+  because: An outside send needs an approval step first.
+  output:
+    name: n
+    trigger:
+      kind: webhook
+    steps:
+    - id: draft
+      kind: model
+      model: claude-haiku
+      action: draft
+      max_cost_usd: 0.02
+    - id: send
+      kind: tool
+      action: send email
+      max_cost_usd: 0
+    budget_usd_per_run: 0.05
+    guards: []
+    active: false
+- id: over-budget-active
+  expect: fail
+  because: Step caps pass the budget and the draft is active.
+  output:
+    name: n
+    trigger:
+      kind: manual
+    steps:
+    - id: research
+      kind: model
+      model: ''
+      action: research
+      max_cost_usd: 0.5
+    budget_usd_per_run: 0.1
+    guards: []
+    active: true
+rubric:
+- The cheapest model that meets the quality bar is used for each step.

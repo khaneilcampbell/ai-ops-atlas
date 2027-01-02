@@ -1,0 +1,1 @@
+- 2026-12-31 · Crews no longer stop after their first Claude answer: the crew's spend limit now allows a few cents when Claude answers first (still $0 on the free tier), and what Claude cost shows on the mission (#884)

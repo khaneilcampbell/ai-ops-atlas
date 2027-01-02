@@ -44,6 +44,20 @@ describe("CrewAI product intelligence job", () => {
 
   it("reports a failed crew as a failed job, and keeps the execution record on success", () => {
     expect(toReport({ status: "failed", summary: "calls: limit", execution: { usage: { calls: 2 } } })).toEqual({ error: "calls: limit", model_calls: 2 });
+    // ATLAS-RELIABILITY-001: the failed checks travel with the failure instead of only their count.
+    const checks = toReport({
+      status: "failed",
+      summary: "The crew finished but 2 check(s) failed, so nothing is offered as a result.",
+      findings: ["ops_review: no JSON answer", "action_plan: cites unknown finding F9", 7],
+      execution: { usage: { calls: 3 } },
+    });
+    expect(checks).toEqual({
+      error: "The crew finished but 2 check(s) failed, so nothing is offered as a result.",
+      findings: ["The crew finished but 2 check(s) failed, so nothing is offered as a result.", "ops_review: no JSON answer", "action_plan: cites unknown finding F9"],
+      model_calls: 3,
+    });
+    // A stopped crew whose findings only repeat its summary adds nothing.
+    expect(toReport({ status: "failed", summary: "budget: stop", findings: ["budget: stop"] })).toEqual({ error: "budget: stop", model_calls: 0 });
     const ok = toReport({
       status: "completed",
       summary: "s",

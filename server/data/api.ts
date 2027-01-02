@@ -5,10 +5,11 @@
 //   /api/hooks/data-overview  the Mac app, with its website sync key: GET overview only (read-only)
 //   /api/hooks/app/<read>  the Mac app's other owner reads (appReadRoute: health, memory counts,
 //                          one agent's memory, the Memory center, Ask Memory, revenue,
-//                          the cloud worker), same key, GET only
+//                          the cloud worker, service limits), same key, GET only
 //
 //   GET  status                       is the database set up and reachable (no secrets, no rows)
 //   GET  runtime                      the Oracle Cloud worker: heartbeats, vitals, job counts (Khaneil only)
+//   GET  limits                       service limits: n8n, Gemini, Oracle, Cloudflare, GitHub, database (Khaneil only)
 //   GET  overview                     recent runs, pending approvals, linked records (Khaneil only)
 //   GET  context?project=|goal=|task=&q=&limit=   a limited set of related records for one job
 //   GET  records/<table>/<id>         one record
@@ -115,10 +116,11 @@ import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrit
 import { reuseOutputs } from "../libraryReuse";
 import { runtimeStatus, type RuntimeEnv } from "../runtime/queue";
 import { runtimeDetail } from "../runtime/detail";
+import { serviceLimits, type LimitsEnv } from "./limits";
 import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import type { OutputsEnv } from "../outputs";
 
-export interface DataEnv extends DbEnv, SalesEnv, RuntimeEnv {
+export interface DataEnv extends DbEnv, SalesEnv, RuntimeEnv, LimitsEnv {
   /** The live feed (D1 atlas-live): successful writes add a change notice there (server/changes.ts). */
   LIVE?: D1;
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
@@ -282,6 +284,7 @@ const APP_READS: Record<string, string> = {
   "memory/intake": "memory/intake",
   revenue: "commerce-payments",
   runtime: "runtime",
+  limits: "limits",
 };
 const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -474,6 +477,8 @@ function routeOf(method: string, p: string[]): Route | null {
         return ok({ ...status, detail });
       },
     };
+  // Service limits in Intel → API (server/data/limits.ts): each service's use against its limit, on request only.
+  if (method === "GET" && a === "limits" && !b) return { name: "limits", ownerOnly: true, run: async ({ db, env, fetch: f }) => ok(await serviceLimits(db, env, f)) };
   if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {

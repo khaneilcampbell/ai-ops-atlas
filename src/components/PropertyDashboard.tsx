@@ -11,6 +11,7 @@ import {
 import type { Check } from "../properties/types";
 import { relative } from "../lib/time";
 import { ExternalLink } from "./bits";
+import { FixWithClaude } from "./FixWithClaude";
 import { Icon } from "./Icon";
 import "../styles/properties.css";
 
@@ -298,17 +299,15 @@ function IncidentRow({ incident: i }: { incident: Incident }) {
       </div>
       <p>{i.detail}</p>
       <div className="property-actions">
-        {i.actions.map((a) => (
-          <ExternalLink
-            key={a.label}
-            href={a.url}
-            className={
-              a.label === "Fix with Claude" ? "ghost-btn small" : undefined
-            }
-          >
-            {a.label} ↗
-          </ExternalLink>
-        ))}
+        {i.actions.map((a) =>
+          a.fix ? (
+            <FixWithClaude key={a.label} request={a.fix} />
+          ) : (
+            <ExternalLink key={a.label} href={a.url}>
+              {a.label} ↗
+            </ExternalLink>
+          ),
+        )}
         <button
           className="text-btn small"
           onClick={() => dismissIncidents([i.key])}

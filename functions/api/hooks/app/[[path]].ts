@@ -4,6 +4,8 @@ import { bearerOk } from "../../../../server/live";
 import { forApp as missionsForApp, type MissionEnv } from "../../../../server/missions/api";
 import { opsForApp, type OpsEnv } from "../../../../server/opsControl";
 import { libraryChangeForApp, type OutputsEnv } from "../../../../server/outputs";
+import { agentConfigForApp, type AgentConfigEnv } from "../../../../server/intelligence/agentConfig";
+import { studyForApp } from "../../../../server/learning/study";
 
 // The Mac app's owner routes, with its website sync key instead of Access (it confirms with Touch ID
 // before anything that changes a record):
@@ -26,8 +28,11 @@ import { libraryChangeForApp, type OutputsEnv } from "../../../../server/outputs
 //                                                 advance a goal (fixed list, appExecutiveRoute)
 //   GET|POST /api/hooks/app/ops/control | ops/autonomy   the site-wide stop and the autonomy ceiling
 //   POST /api/hooks/app/library/<id>/<category|archive> | <id>/versions/<n>/<retry|restore>   Library changes
+//   GET  /api/hooks/app/agents/config?agent=<id>  one agent's AI settings (ATLAS-CTRL-001)
+//   POST /api/hooks/app/agents/config/validate | agents/config   check a change, or save or roll back (Touch ID)
+//   POST /api/hooks/app/learning/study   study one chunk of a book Khaneil chose (paid, capped; stores nothing)
 // Anything else is refused.
-type Ctx = { request: Request; env: DataEnv & MissionEnv & ExecutiveEnv & OpsEnv & OutputsEnv; params: { path?: string | string[] } };
+type Ctx = { request: Request; env: DataEnv & MissionEnv & ExecutiveEnv & OpsEnv & OutputsEnv & AgentConfigEnv; params: { path?: string | string[] } };
 
 const partsOf = (p: Ctx["params"]) => (Array.isArray(p.path) ? p.path : [p.path ?? ""]).filter(Boolean);
 const refused = (env: Ctx["env"], request: Request) =>
@@ -40,6 +45,7 @@ export const onRequestGet = ({ request, env, params }: Ctx) => {
   if (parts[0] === "missions") return missionsForApp(request, env, {}, parts.slice(1).join("/"));
   if (parts[0] === "executive") return executiveForApp(request, env, {}, parts.slice(1).join("/"));
   if (parts[0] === "ops" && parts.length === 2) return opsForApp(request, env, parts[1]);
+  if (parts[0] === "agents") return agentConfigForApp(request, env, parts.slice(1).join("/"));
   return refused(env, request);
 };
 
@@ -51,6 +57,8 @@ export const onRequestPost = ({ request, env, params }: Ctx) => {
   if (parts[0] === "memory" || parts[0] === "strategy" || parts[0] === "objectives") return writeForApp(request, env, parts.join("/"));
   if (parts[0] === "ops" && parts.length === 2) return opsForApp(request, env, parts[1]);
   if (parts[0] === "library") return libraryChangeForApp(request, env, parts.slice(1).join("/"));
+  if (parts[0] === "agents") return agentConfigForApp(request, env, parts.slice(1).join("/"));
+  if (parts.length === 2 && parts[0] === "learning" && parts[1] === "study") return studyForApp(request, env);
   return refused(env, request);
 };
 

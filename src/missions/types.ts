@@ -50,6 +50,15 @@ export const MISSION_STATE_LABEL: Record<MissionState, string> = {
   CANCELLED: "Cancelled",
 };
 
+/**
+ * A mission's state in plain words, with its mode: an accepted dry run reads "Dry run finished", never
+ * "Completed", because nothing real ran (Khaneil's pick, 2026-12-26, after ATLAS-017 read as done).
+ */
+export function missionStateLabel(state: MissionState, mode?: string | null): string {
+  if (state === "COMPLETED" && mode === "dry_run") return "Dry run finished";
+  return MISSION_STATE_LABEL[state] ?? state;
+}
+
 export const TERMINAL_MISSION_STATES: ReadonlySet<MissionState> = new Set([
   "COMPLETED",
   "FAILED",
@@ -397,6 +406,12 @@ export interface MissionTaskView {
   blockedReason: string | null;
   error: string | null;
   findings: string[];
+  /**
+   * The findings of the task's latest completed, live completion report (department_handoffs). `findings` above
+   * holds review findings only, so a work step's own results live here (Yusuf's profile read the wrong one,
+   * ATLAS-022, 2026-12-30). Absent when the task has no such report.
+   */
+  reportFindings?: string[];
   deliverables: string[];
   startedAt: string | null;
   finishedAt: string | null;
@@ -423,6 +438,8 @@ export interface MissionView {
   spentUsd: number;
   deadline: string | null;
   constraints: string[];
+  /** Khaneil's "Free AI only for this mission" switch (ATLAS-CTRL-001 Phase 4): paid AI steps are held. Older sites leave it out. */
+  freeAiOnly?: boolean;
   partial: boolean;
   plan: MissionPlan | null;
   planProblems: string[];

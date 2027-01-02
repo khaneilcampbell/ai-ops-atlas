@@ -22,6 +22,7 @@
 // adapters is Phase 2.
 
 import { agentReadiness, mayTakeWork, type AgentReadinessResult } from "../../src/missions/agentReadiness";
+import { paidAiOf } from "../../src/missions/aiPreview";
 import type { Db } from "../data/db";
 import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../memory/center";
 import type { RosterAgent } from "../../src/executive/control/select";
@@ -32,6 +33,7 @@ import { assignAgents } from "../../src/missions/assign";
 import { decideScheduledStart, deferralKey, dueOrder, validateSchedule, type MissionSchedule } from "../../src/missions/schedule";
 import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
+import { budgetAdmission, budgetAsk, budgetBinding, budgetReason, budgetWarning } from "../../src/missions/budgetAdmission";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
 import { injectionIn, secretIn } from "../../src/intelligence/guard";
 import {
@@ -78,6 +80,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { checkOnArrival } from "../accountability/engine";
 import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } from "../../src/missions/itOpsIncident";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
@@ -349,6 +352,17 @@ export interface MissionAdapter {
   /** Whether a verified department step runs this work. Absent: the adapter takes any work (tests). */
   supports?: (work: string) => boolean;
   dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
+  /**
+   * Who carries this work, for the mission log's send event: "cloud-worker" for the Oracle queue, else "n8n".
+   * ATLAS-022's log named n8n for a step the cloud worker ran, which read as a second actor doing the work.
+   */
+  channel?: (work: string) => "n8n" | "cloud-worker";
+  /**
+   * Why this work must not be sent right now although the adapter supports it, or null. The cloud queue's
+   * automatic run brake (src/missions/runBrake.ts, RND-02) answers here; asked only for a step about to be sent,
+   * with the engine's own database handle (inside its transaction).
+   */
+  refusal?: (work: string, db: Db) => Promise<string | null>;
 }
 
 /**
@@ -491,6 +505,46 @@ async function missionRow(
   return m;
 }
 
+/**
+ * The model calls each sent attempt really made, by task and attempt, where Atlas knows: the largest
+ * model_calls the agent reported for that attempt (task.usage), or 0 for a cloud job that expired before any
+ * worker claimed it. Attempts missing here count at their full allowance (missionLimitRefusal).
+ */
+async function measuredCalls(db: Db, missionId: string): Promise<Map<string, Map<number, number>>> {
+  const out = new Map<string, Map<number, number>>();
+  const put = (task: string | null, attempt: number, calls: number) => {
+    if (!task || !Number.isInteger(attempt) || attempt < 1 || !Number.isFinite(calls) || calls < 0) return;
+    const byAttempt = out.get(task) ?? new Map<number, number>();
+    byAttempt.set(attempt, Math.max(byAttempt.get(attempt) ?? 0, calls));
+    out.set(task, byAttempt);
+  };
+  // runtime_jobs comes from migration 0023; check first so a missing table can't abort the caller's transaction.
+  const [{ ok: hasJobs } = { ok: false }] =
+    (await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok").catch(() => [])) ?? [];
+  const [usage, unclaimed] = await Promise.all([
+    db
+      .query<{ task_id: string | null; detail: string | null }>(
+        "SELECT task_id, detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'task.usage'",
+        [missionId],
+      )
+      .catch(() => []),
+    hasJobs
+      ? db
+          .query<{ task_id: string | null; idempotency_key: string }>(
+            "SELECT task_id, idempotency_key FROM atlas.runtime_jobs WHERE mission_id = $1 AND state = 'expired' AND claims = 0",
+            [missionId],
+          )
+          .catch(() => [])
+      : Promise.resolve([] as { task_id: string | null; idempotency_key: string }[]),
+  ]);
+  for (const r of unclaimed ?? []) put(r.task_id, Number(/:s(\d+)$/.exec(r.idempotency_key)?.[1]), 0);
+  for (const r of usage ?? []) {
+    const u = json<{ attempt?: unknown; model_calls?: unknown }>(r.detail, {});
+    if (typeof u.model_calls === "number") put(r.task_id, Number(u.attempt), u.model_calls);
+  }
+  return out;
+}
+
 async function tasksOf(db: Db, missionId: string): Promise<TaskRow[]> {
   return db.query<TaskRow>(
     `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id = $1 ORDER BY t.created_at, t.plan_key`,
@@ -543,6 +597,34 @@ async function logEvent(
 /** Adds one line to a mission's event log from outside the engine (the Director's plan suggestion). */
 export async function recordMissionEvent(db: Db, missionId: string, kind: string, actor: string, detail: string): Promise<void> {
   await logEvent(db, { missionId, kind, actor, detail });
+}
+
+/** Event kind that records Khaneil's "Free AI only for this mission" switch (ATLAS-CTRL-001 Phase 4). */
+export const FREE_AI_ONLY_EVENT = "owner.free_ai_only";
+
+/** Whether "Free AI only" is on for a mission: the newest switch event wins; none means off. */
+export async function freeAiOnly(db: Db, missionId: string): Promise<boolean> {
+  const [row] = await db.query<{ detail: string | null }>(
+    "SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1",
+    [missionId, FREE_AI_ONLY_EVENT],
+  );
+  return row?.detail === "on";
+}
+
+/**
+ * Turns "Free AI only" on or off for one mission. On, every later step whose agent would use paid AI
+ * (Claude or GPT through the gateway) is held as blocked instead of sent; free-tier and no-AI steps run as
+ * planned. It never widens anything: off returns the mission to what Khaneil approved. Logged with the actor.
+ */
+export async function setFreeAiOnly(d: Deps, id: string, owner: string, on: boolean): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (isTerminalMission(m.state)) throw new MissionRefusal(`The mission is already ${m.state}.`);
+    if ((await freeAiOnly(db, id)) === on) throw new MissionRefusal(`Free AI only is already ${on ? "on" : "off"}.`);
+    await logEvent(db, { missionId: id, kind: FREE_AI_ONLY_EVENT, actor: owner, detail: on ? "on" : "off" });
+    // So every screen that caches on updatedAt picks the switch up.
+    await db.query("UPDATE atlas.missions SET updated_at = now() WHERE id = $1", [id]);
+  });
 }
 
 async function moveMission(
@@ -1136,7 +1218,7 @@ async function approvalState(
   db: Db,
   approvalId: string | null,
   binding: Parameters<typeof bindingHash>[0],
-  key: "mission" | "gate",
+  key: "mission" | "gate" | "budget",
 ): Promise<ApprovalState> {
   if (!approvalId)
     return { ok: false, state: "invalid", reason: "No approval was filed." };
@@ -1352,6 +1434,26 @@ async function step(
   // Approvals Khaneil decided in the Task Center.
   for (const t of tasks) {
     if (t.state !== "awaiting_approval") continue;
+    // RND-01: a budget raise Khaneil decided (one approval per over-budget step).
+    const raise = t.kind === "approval_gate" ? null : await budgetRaiseOf(db, t.approval_id);
+    if (raise) {
+      const check = await approvalState(d, db, t.approval_id, budgetBinding(m.id, t.plan_key, { ...raise, agent: t.agent_id, work: t.work, maxCostUsd: t.max_cost_usd }), "budget");
+      if (check.ok) {
+        // Raised only from the amount Khaneil saw; if the budget changed meanwhile the step is checked again.
+        const now = await db.query<{ n: number }>("UPDATE atlas.missions SET budget_usd = $3, updated_at = now() WHERE id = $1 AND budget_usd = $2 RETURNING 1 AS n", [m.id, raise.fromUsd, raise.toUsd]);
+        if (now.length) {
+          m.budget_usd = raise.toUsd;
+          await logEvent(db, { missionId: m.id, taskId: t.id, kind: "budget.raised", actor: EXECUTIVE_OWNER, detail: `Khaneil raised the budget from $${raise.fromUsd.toFixed(2)} to $${raise.toUsd.toFixed(2)} for "${t.title}".`, key: `budget-raised-${t.approval_id}` });
+        }
+        await moveTask(db, m, t, "ready", EXECUTIVE_OWNER, {}, now.length ? `Khaneil raised the budget to $${raise.toUsd.toFixed(2)}` : "The budget changed since the ask; checked again");
+        moved = true;
+      } else if (check.state !== "pending") {
+        const reason = `Khaneil kept the budget at $${raise.fromUsd.toFixed(2)} (${check.reason}), so this step didn't run. Press Retry to ask again.`;
+        await moveTask(db, m, t, "blocked", EXECUTIVE_OWNER, { blocked_reason: short(reason, 1000) }, reason);
+        moved = true;
+      }
+      continue;
+    }
     const binding =
       t.kind === "approval_gate"
         ? gateBinding(m.id, t.plan_key, authorizedBy(tasks, t))
@@ -1448,6 +1550,8 @@ async function step(
   const fresh = await tasksOf(db, m.id);
   for (const t of fresh) {
     if (t.state !== "ready") continue;
+    // Deferred until a free limit resets: nothing is sent, checked or written before then.
+    if (waitingUntil(t, nowOf(d))) continue;
     const w = workKind(t.work);
     if (w?.local) {
       await runLocal(db, m, t, fresh);
@@ -1462,6 +1566,13 @@ async function step(
       moved = true;
       continue;
     }
+    // "Free AI only" (Khaneil's switch for this mission): a step whose agent would use paid AI isn't sent.
+    if (m.mode === "live" && paidAiOf(t.agent_id, t.work) && (await freeAiOnly(db, m.id))) {
+      const reason = `Free AI only is on for this mission, and ${t.agent_id} uses paid AI (${paidAiOf(t.agent_id, t.work)}), so Atlas didn't send this step. Nothing was spent.`;
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
+      moved = true;
+      continue;
+    }
     // A live task whose department has no verified adapter is marked unavailable before anything is
     // sent or reserved, instead of failing after approval with a "not run" report.
     if (m.mode === "live" && d.adapter?.supports && !d.adapter.supports(t.work)) {
@@ -1470,10 +1581,20 @@ async function step(
       moved = true;
       continue;
     }
+    // RND-02: a kind of cloud work that keeps failing is held for a while instead of being sent again.
+    const held = m.mode === "live" && d.adapter?.refusal ? await d.adapter.refusal(t.work, db).catch(() => null) : null;
+    if (held) {
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(held, 1000) }, held);
+      moved = true;
+      continue;
+    }
     if (m.mode === "live") {
+      const measured = await measuredCalls(db, m.id);
       const limit = missionLimitRefusal({
         work: t.work,
-        attemptsSent: fresh.filter((x) => !workKind(x.work)?.local && x.kind !== "approval_gate").map((x) => ({ work: x.work, attempts: x.attempts })),
+        attemptsSent: fresh
+          .filter((x) => !workKind(x.work)?.local && x.kind !== "approval_gate")
+          .map((x) => ({ work: x.work, attempts: x.attempts, measured: measured.get(x.id) })),
         createdAtMs: Date.parse(String(ts(m.created_at))),
         nowMs: nowOf(d),
         maxModelCalls: MISSION_LIMITS.maxModelCallsPerMission,
@@ -1489,6 +1610,27 @@ async function step(
     const reserved = fresh
       .filter((x) => x.state === "dispatching" || x.state === "running")
       .reduce((s, x) => s + x.max_cost_usd, 0);
+    // RND-01: a live paid step past the budget asks Khaneil to raise it instead of stopping the mission;
+    // 80% used is noted once per budget amount. A raise past the autonomy ceiling isn't offered: the step
+    // is refused below as before.
+    if (m.mode === "live" && t.max_cost_usd > 0 && t.max_cost_usd <= MISSION_LIMITS.maxTaskCostUsd) {
+      const adm = budgetAdmission({ budgetUsd: m.budget_usd, spentUsd: spent, reservedUsd: reserved, costUsd: t.max_cost_usd });
+      if (adm.kind === "raise") {
+        const over = d.ceiling
+          ? await d.ceiling().then((c) => (typeof c === "string" ? [c] : ceilingRefusals(c, { mode: m.mode, autonomy: m.autonomy, budgetUsd: adm.toUsd, deadline: null, now: nowOf(d) }))).catch(() => ["The autonomy ceiling couldn't be read."])
+          : [];
+        if (!over.length) {
+          const reason = budgetReason(t.max_cost_usd, adm, m.budget_usd);
+          const raise = { fromUsd: m.budget_usd, toUsd: adm.toUsd };
+          await fileApprovalRow(d, db, m, t, budgetAsk(m.code, t.title, t.agent_id, adm, m.budget_usd), reason, "budget", budgetBinding(m.id, t.plan_key, { ...raise, agent: t.agent_id, work: t.work, maxCostUsd: t.max_cost_usd }), raise);
+          await moveTask(db, m, t, "awaiting_approval", MISSION_COORDINATOR, {}, reason);
+          moved = true;
+          continue;
+        }
+      } else if (adm.kind === "warn") {
+        await logEvent(db, { missionId: m.id, taskId: t.id, kind: "budget.warning", actor: MISSION_COORDINATOR, detail: budgetWarning(adm, m.budget_usd), key: `budget-warn-${m.id}-${m.budget_usd.toFixed(2)}` });
+      }
+    }
     const a = authorizeMissionTask({
       missionAutonomy: m.autonomy,
       mode: m.mode,
@@ -1567,6 +1709,14 @@ function taskBinding(m: MissionRow, t: TaskRow) {
   };
 }
 
+/** The raise a budget approval asks for (RND-01), or null for any other approval. */
+async function budgetRaiseOf(db: Db, approvalId: string | null): Promise<{ fromUsd: number; toUsd: number } | null> {
+  if (!approvalId) return null;
+  const [a] = await db.query<{ payload: unknown }>("SELECT payload FROM atlas.approvals WHERE id = $1", [approvalId]);
+  const b = json<Record<string, { fromUsd?: unknown; toUsd?: unknown }>>(a?.payload, {}).budget;
+  return b && typeof b.fromUsd === "number" && typeof b.toUsd === "number" ? { fromUsd: b.fromUsd, toUsd: b.toUsd } : null;
+}
+
 async function fileApprovalRow(
   d: Deps,
   db: Db,
@@ -1574,8 +1724,9 @@ async function fileApprovalRow(
   t: TaskRow,
   action: string,
   context: string,
-  key: "gate" | "mission",
+  key: "gate" | "mission" | "budget",
   binding: Parameters<typeof bindingHash>[0],
+  extra: Record<string, unknown> = {},
 ): Promise<void> {
   const hash = await bindingHash(binding);
   const [a] = await db.query<{ id: string }>(
@@ -1585,7 +1736,7 @@ async function fileApprovalRow(
       short(action, 500),
       short(context, 4000),
       JSON.stringify({
-        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash },
+        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash, ...extra },
       }),
       MISSION_COORDINATOR,
       new Date(
@@ -1753,7 +1904,7 @@ async function runLocal(
   };
   if (steps.length) lines.push("What each step found:", ...steps.map((st) => `- ${st.x.title}: ${clipTo(st.summary, share)}`));
   if (fileLine) lines.push(fileLine);
-  await addDeliverable(
+  const reportId = await addDeliverable(
     db,
     m,
     t,
@@ -1762,6 +1913,7 @@ async function runLocal(
     [{ kind: "task", ref: `mission:${m.id}` }, ...files.map((f) => ({ kind: "file", ref: f.ref!, ...(f.title ? { title: f.title } : {}) }))],
     false,
   );
+  await checkFiled(db, m, [reportId]);
   await moveTask(
     db,
     m,
@@ -1791,7 +1943,7 @@ async function runIncidentVerify(db: Db, m: MissionRow, t: TaskRow): Promise<voi
   });
   const live = m.mode === "live";
   const summary = live ? verificationSummary(result) : "Dry run: there are no real findings to check, so nothing was verified.";
-  await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed);
+  await checkFiled(db, m, [await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed)]);
   await moveTask(db, m, t, "completed", MISSION_COORDINATOR, {}, live ? (result.passed ? "Findings verified against the answer key" : "Findings failed the answer-key check") : "Dry run: nothing to verify");
 }
 
@@ -1804,11 +1956,12 @@ async function addDeliverable(
   evidence: unknown[],
   verified: boolean,
   check?: { reason: string; factCheck: FactCheck | null },
-): Promise<void> {
+): Promise<string | null> {
   const d = DELIVERABLES[key];
-  await db.query(
+  const [row] = await db.query<{ id: string }>(
     `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by)
-     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)`,
+     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)
+     RETURNING id`,
     [
       m.id,
       t.id,
@@ -1827,6 +1980,27 @@ async function addDeliverable(
       t.agent_id,
     ],
   );
+  return row?.id ?? null;
+}
+
+/**
+ * Runs the free rules check on live deliverables once a step has filed them all, so the "each deliverable
+ * has its own content" check sees every sibling (Khaneil's pick, 2026-12-31). It only records a failure for
+ * the receipt and outcome card: it never assigns reviewers, opens Task Center items, spends or blocks
+ * acceptance, and a problem in it never fails the mission step.
+ */
+async function checkFiled(db: Db, m: MissionRow, ids: ReadonlyArray<string | null>): Promise<void> {
+  const filed = ids.filter((x): x is string => !!x);
+  if (m.mode !== "live" || !filed.length) return;
+  const [r] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
+  if (!r?.t) return;
+  for (const id of filed) {
+    try {
+      await checkOnArrival(db, id);
+    } catch (e) {
+      console.warn(`Atlas's rules check on deliverable ${id} didn't run: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 
 const UNCLEAR_SEND =
@@ -1935,8 +2109,10 @@ async function sendClaimed(d: Deps, s: PendingSend): Promise<void> {
       return;
     }
     const kind = answer.state === "accepted" ? "task.sent" : answer.state === "unknown" ? "task.send_unclear" : "task.send_refused_late";
-    const detail = answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${s.attempt})` : answer.error;
-    await logEvent(db, { missionId: s.missionId, taskId: s.taskId, kind, actor: "n8n", detail, key: `send:${key}` });
+    const channel = d.adapter?.channel?.(s.envelope.work) ?? "n8n";
+    const accepted = channel === "cloud-worker" ? `Queued for the cloud worker (attempt ${s.attempt})` : `Accepted by the orchestrator (attempt ${s.attempt})`;
+    const detail = answer.state === "accepted" ? accepted : answer.error;
+    await logEvent(db, { missionId: s.missionId, taskId: s.taskId, kind, actor: channel, detail, key: `send:${key}` });
   });
 }
 
@@ -2101,6 +2277,18 @@ export interface Sender {
    * worker's rules on the records it served). Never read from a message: the hook builds its Sender itself.
    */
   recheck?: Recheck;
+  /**
+   * The site itself answered this job's model call "deferred" (a free limit was used up and nothing ran), set
+   * only by server/runtime/api.ts from the job row it wrote. Never read from a message. A failure report that
+   * carries it waits for the limit to reset instead of counting as a failed attempt (ATLAS-AGENT-STD-001 2A).
+   */
+  deferral?: Deferral;
+}
+
+/** A free limit that resets: the work waits until `retryAt`. */
+export interface Deferral {
+  reason: string;
+  retryAt: string;
 }
 
 /** The site reran the report's rules on the records it handed out and compared the results. */
@@ -2128,7 +2316,7 @@ export async function receiveMessage(
         status: 404,
         body: { accepted: false, message: "No such mission." },
       };
-    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious, sender.recheck);
+    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious, sender.recheck, sender.deferral);
   });
   // Move the mission on. A repeat of an applied report moves it on too: n8n retries when its first
   // call was cut off, and that first call may have stored the report but not finished this step
@@ -2160,6 +2348,7 @@ async function receiveIn(
   role: Sender["role"],
   suspicious: string[] = [],
   recheck?: Recheck,
+  deferral?: Deferral,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // A repeated message changes nothing and gets the same answer.
   const fresh = await logEvent(db, {
@@ -2295,17 +2484,26 @@ async function receiveIn(
       await complete(d, db, m, t, tasks, msg, suspicious, recheck);
       break;
     case "failure_notification":
+      // A free limit that resets (the site's own answer, never the worker's word) waits instead of failing:
+      // ATLAS-021 sent the same quota-held crew 3 times a minute apart on Dec 30 and counted each as a failure.
+      if (deferral) {
+        await deferAttempt(d, db, m, t, deferral, msg.summary || deferral.reason);
+        break;
+      }
       // A refusal from the orchestrator that a retry can't fix (no grant, no adapter, wrong agent, budget too small)
       // fails now with "needs a fix first", instead of being re-sent until the tries run out (#8, 2026-12-17).
-      await failAttempt(
-        d,
-        db,
-        m,
-        t,
-        msg.summary || msg.findings[0] || "The task failed.",
-        false,
-        unfixableByRetry(msg.summary || msg.findings[0] || ""),
-      );
+      {
+        const text = msg.summary || msg.findings[0] || "The task failed.";
+        // VELOCITY-001: a crew whose answer failed its own checks is sent the same input and the same checks
+        // on a retry, so it fails the same way (0 of 2 such tasks ever recovered, 34 jobs; ATLAS-021 spent 3 crew
+        // runs in 9 minutes on 2027-01-02). Stop after this attempt and keep the named checks, not just the count.
+        if (failedOwnChecks(text)) {
+          const checks = checkList(text, msg.findings);
+          await failAttempt(d, db, m, t, checks ? `${text} ${checks}` : text, false, "checks");
+          break;
+        }
+        await failAttempt(d, db, m, t, text, false, unfixableByRetry(text));
+      }
       break;
     case "revision_request":
       // A review's send-back can arrive while Atlas still shows it as "dispatching" (n8n answers in one call),
@@ -2457,17 +2655,21 @@ async function complete(
     ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
     : msg.summary;
   const check = verification(msg, suspicious, recheck);
+  const filed: Array<string | null> = [];
   for (const key of json<string[]>(t.deliverables, []))
-    await addDeliverable(
-      db,
-      m,
-      t,
-      key,
-      summary,
-      msg.evidence_refs,
-      check.verified,
-      check,
+    filed.push(
+      await addDeliverable(
+        db,
+        m,
+        t,
+        key,
+        summary,
+        msg.evidence_refs,
+        check.verified,
+        check,
+      ),
     );
+  await checkFiled(db, m, filed);
   await moveTask(
     db,
     m,
@@ -2559,6 +2761,84 @@ export function unfixableByRetry(text: string): boolean {
   return /\bso nothing ran\b|\bnothing ran for\b|\badapter is built\b|does not do "|is not granted|too small for one model call/i.test(text);
 }
 
+/**
+ * The crew ran, and its answer failed its own quality checks (or used all its steps without an answer that
+ * passed them). The worker sends the same input and the same checks on a retry, so it fails the same way.
+ */
+export function failedOwnChecks(text: string): boolean {
+  return /\b\d+ check\(s\) failed\b|without an answer that passed its checks/i.test(text);
+}
+
+/**
+ * The checks behind a quality failure, in plain words: repeats of one check on numbered items
+ * ("security_review.F1.evidence", "...F2.evidence") read as one line with a count. Empty when the worker sent none.
+ */
+export function checkList(summary: string, findings: readonly string[], max = 5): string {
+  const counts = new Map<string, number>();
+  for (const f of findings) {
+    if (!f || f === summary) continue;
+    const line = f
+      .trim()
+      .replace(/^(\w+): \1\.[A-Za-z]*\d+(?:\.(\w+))?: /, (_m, step: string, field?: string) => `${step}${field ? ` ${field}` : ""}: `)
+      .replace(/[.\s]+$/, "");
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  if (!counts.size) return "";
+  const lines = [...counts].sort((a, b) => b[1] - a[1]).map(([line, n]) => (n > 1 ? `${line} (${n} times)` : line));
+  const shown = lines.slice(0, max).join("; ");
+  const more = lines.length > max ? `; and ${lines.length - max} more` : "";
+  return `Failed checks: ${shown}${more}.`;
+}
+
+/** Deferrals one task may take before it fails like any other attempt, so a limit that never frees can't loop. */
+export const MAX_DEFERRALS = 3;
+/** The soonest a deferred task is sent again, whatever the limit's own reset time says. */
+export const MIN_DEFER_MS = 5 * 60_000;
+
+/** A ready task held until its limit resets: `lease_until` in the future marks the wait. */
+export function waitingUntil(t: Pick<TaskRow, "state" | "lease_until">, now: number): number | null {
+  if (t.state !== "ready" || !t.lease_until) return null;
+  const at = Date.parse(String(ts(t.lease_until)));
+  return Number.isFinite(at) && at > now ? at : null;
+}
+
+/**
+ * The attempt didn't run because a free limit was used up (the site answered "deferred"). It goes back to
+ * ready without counting as an attempt and isn't sent again before the limit resets. Past the mission's
+ * deadline, or after MAX_DEFERRALS, it fails the normal way so it stays visible and never loops.
+ */
+async function deferAttempt(d: Deps, db: Db, m: MissionRow, t: TaskRow, x: Deferral, summary: string): Promise<void> {
+  const now = nowOf(d);
+  const at = new Date(Math.max(Date.parse(x.retryAt) || 0, now + MIN_DEFER_MS));
+  const prior = await db.query<{ n: number }>(
+    // Counted since Khaneil's last Retry, so a Retry gets the full allowance again.
+    `SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.deferred'
+        AND id > COALESCE((SELECT max(id) FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.state' AND detail LIKE 'Retried by Khaneil%'), 0)`,
+    [t.id],
+  );
+  const n = (prior[0]?.n ?? 0) + 1;
+  const deadline = m.deadline ? Date.parse(String(ts(m.deadline))) : NaN;
+  if (n > MAX_DEFERRALS)
+    return failAttempt(d, db, m, t, `${summary} It was deferred ${MAX_DEFERRALS} times already, so Atlas stopped waiting; press Retry after the limit resets to wait again.`, false, true);
+  if (Number.isFinite(deadline) && at.getTime() >= deadline)
+    return failAttempt(d, db, m, t, `${summary} The limit resets after this mission's deadline, so it can't wait for it.`, false, true);
+  const when = at.toISOString();
+  const detail = `Deferred ${n} of ${MAX_DEFERRALS}: ${x.reason} Sent again after ${when}; not counted as a failed attempt.`;
+  await moveTask(
+    db,
+    m,
+    t,
+    "ready",
+    MISSION_COORDINATOR,
+    // The attempt is handed back: deferrals never use up the task's tries (the next send gets a new key).
+    { error: short(detail, 1000), lease_until: when, attempts: Math.max(0, t.attempts - 1) },
+    detail,
+  );
+  t.attempts = Math.max(0, t.attempts - 1);
+  t.lease_until = when;
+  await logEvent(db, { missionId: m.id, taskId: t.id, kind: "task.deferred", actor: MISSION_COORDINATOR, detail, key: `defer:${t.idempotency_key ?? t.id}` });
+}
+
 async function failAttempt(
   d: Deps,
   db: Db,
@@ -2566,11 +2846,16 @@ async function failAttempt(
   t: TaskRow,
   error: string,
   transient: boolean,
-  /** A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts. */
-  permanent = false,
+  /**
+   * A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts.
+   * "checks": the crew's answer failed its own checks, which a retry with the same input repeats.
+   */
+  permanent: boolean | "checks" = false,
 ): Promise<void> {
   const limit = MISSION_LIMITS.maxAttempts;
-  if (permanent)
+  if (permanent === "checks")
+    error = `${error} Atlas didn't retry: the same work meets the same checks, so it would fail the same way and spend another run. Change the crew's instructions or the checks (Fix with Claude), then press Retry.`;
+  else if (permanent)
     error = `${error} Atlas didn't retry: this needs a fix first (a key, a published workflow or the plan), then press Retry.`;
   if (!permanent && t.attempts < limit) {
     await moveTask(
@@ -2591,7 +2876,11 @@ async function failAttempt(
     "failed",
     MISSION_COORDINATOR,
     { error: short(error, 1000), lease_until: null },
-    permanent ? `Refused on attempt ${t.attempts}; not retried` : `Failed after ${t.attempts} attempts`,
+    permanent === "checks"
+      ? `Failed its own checks on attempt ${t.attempts}; not retried`
+      : permanent
+        ? `Refused on attempt ${t.attempts}; not retried`
+        : `Failed after ${t.attempts} attempts`,
   );
   if (m.mode === "live") {
     await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "failed");
@@ -2806,6 +3095,18 @@ export async function cancelMission(
         "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
         [m.approval_id],
       );
+    // Cloud work the worker hasn't picked up yet is withdrawn too, so a cancelled mission never runs on Oracle
+    // (ATLAS-CTRL-001 Phase 3). A job already claimed finishes; its report is kept as evidence only. Checked
+    // first: a database without the runtime queue (0023) has nothing to withdraw, and a failed statement would
+    // abort the whole cancel.
+    const [queue] = await db.query<{ ok: boolean }>(
+      "SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok",
+    );
+    if (queue?.ok)
+      await db.query(
+        "UPDATE atlas.runtime_jobs SET state = 'cancelled', finished_at = now(), error = 'Mission cancelled before the worker picked it up.', envelope = envelope - 'nonce' WHERE mission_id = $1 AND state = 'queued'",
+        [m.id],
+      );
     await moveMission(
       db,
       m,
@@ -2931,6 +3232,45 @@ export async function acceptMission(
       owner,
       m.partial ? "Accepted as a partial completion" : "Accepted by Khaneil",
     );
+  });
+}
+
+/**
+ * Yusuf's "closed-mission steps" clean-up (self-repair plan, Khaneil allowed it 2026-12-31): a step still open
+ * on a mission that already finished (COMPLETED or CANCELLED) can never run, so it is cancelled the same way
+ * cancelMission cancels one, with its pending approval and its queued cloud job withdrawn and a timeline event
+ * that names the clean-up. Nothing else changes, and at most `limit` steps move per call.
+ */
+export async function closeOrphanSteps(
+  d: Deps,
+  actor: string,
+  limit = 50,
+): Promise<{ missionCode: string; taskKey: string; from: string }[]> {
+  return d.db.tx(async (db) => {
+    const rows = await db.query<{ mission_id: string }>(
+      `SELECT DISTINCT m.id AS mission_id FROM atlas.missions m JOIN atlas.mission_tasks t ON t.mission_id = m.id
+        WHERE m.state IN ('COMPLETED', 'CANCELLED') AND t.state NOT IN ('completed', 'skipped', 'cancelled', 'failed')`,
+    );
+    const moved: { missionCode: string; taskKey: string; from: string }[] = [];
+    for (const { mission_id } of rows) {
+      const m = await missionRow(db, mission_id, true);
+      if (!isTerminalMission(m.state)) continue;
+      for (const t of await tasksOf(db, mission_id)) {
+        if (moved.length >= limit) return moved;
+        if (["completed", "skipped", "cancelled", "failed"].includes(t.state) || !canMoveTask(t.state, "cancelled")) continue;
+        if (t.approval_id && t.state === "awaiting_approval")
+          await db.query("UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'", [t.approval_id]);
+        const [queue] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.runtime_jobs') IS NOT NULL AS ok");
+        if (queue?.ok)
+          await db.query(
+            "UPDATE atlas.runtime_jobs SET state = 'cancelled', finished_at = now(), error = 'Step closed by Yusuf: its mission had already finished.', envelope = envelope - 'nonce' WHERE task_id = $1 AND state = 'queued'",
+            [t.id],
+          );
+        await moveTask(db, m, t, "cancelled", actor, { lease_until: null }, `Closed by Yusuf's clean-up: the mission was already ${m.state}, so this step could never run (was ${t.state}).`);
+        moved.push({ missionCode: m.code, taskKey: t.plan_key, from: t.state });
+      }
+    }
+    return moved;
   });
 }
 
@@ -3126,33 +3466,44 @@ export async function startDueMissions(d: Deps): Promise<{ checked: number; star
  * (atlas.commerce_payments.mission_code, net of refunds) since it was accepted. Null before 0018 is applied.
  */
 export async function missionResults(db: Db, m: MissionRow, nowMs = Date.now()): Promise<MissionResults | null> {
-  if (m.mode !== "live" || !["REVIEW", "COMPLETED"].includes(m.state)) return null;
+  return (await missionResultsMany(db, [m], nowMs)).get(m.id) ?? null;
+}
+
+/** Results for every live mission in review or done, in three queries however many there are. */
+async function missionResultsMany(db: Db, rows: readonly MissionRow[], nowMs = Date.now()): Promise<Map<string, MissionResults>> {
+  const out = new Map<string, MissionResults>();
+  const due = rows.filter((m) => m.mode === "live" && ["REVIEW", "COMPLETED"].includes(m.state));
+  if (!due.length) return out;
   const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.commerce_payments')::text AS t");
-  if (!t?.t) return null;
-  const goal = parseGoal([m.objective, m.desired_outcome ?? "", typeof m.plan === "string" ? m.plan : JSON.stringify(m.plan ?? "")]);
-  const latest = async (work: string) =>
-    (await db.query<{ summary: string | null }>(
-      `SELECT d.summary FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
-        WHERE d.mission_id = $1 AND t.work = $2 AND t.state = 'completed' AND NOT d.dry_run ORDER BY d.created_at DESC LIMIT 1`,
-      [m.id, work],
-    ))[0]?.summary ?? "";
-  const forecast = parseForecast(await latest("business.profitability"), await latest("commercial.strategy"));
-  const since = m.state === "COMPLETED" && m.completed_at ? String(ts(m.completed_at)).slice(0, 10) : null;
-  // Sales tagged with the mission's code count first. Nothing tags a Stripe checkout with a mission yet, so until
-  // one is tagged, every live Stripe sale since acceptance counts, and the summary says so.
-  const sales = (tagged: boolean) =>
-    db.query<{ customers: number; net: number; first: string | null; n: number }>(
-      `SELECT count(*)::int AS n, count(*) FILTER (WHERE refund_cents < gross_cents)::int AS customers,
-              coalesce(sum(gross_cents - refund_cents), 0)::int AS net, to_char(min(paid_on), 'YYYY-MM-DD') AS first
-         FROM atlas.commerce_payments WHERE livemode AND ($1::text IS NULL OR mission_code = $1) AND ($2::date IS NULL OR paid_on >= $2::date)`,
-      [tagged ? m.code : null, since],
-    );
-  const [anyTagged] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.commerce_payments WHERE mission_code = $1", [m.code]);
-  const tagged = Number(anyTagged?.n ?? 0) > 0;
-  const [a] = await sales(tagged);
-  const day = since ? Math.max(0, Math.floor((nowMs - Date.parse(`${since}T00:00:00Z`)) / 86_400_000)) : null;
-  const r = judgeResults(goal, forecast, { customers: Number(a?.customers ?? 0), netUsd: Number(a?.net ?? 0) / 100, firstPaidOn: a?.first ?? null }, day);
-  return tagged ? r : { ...r, summary: `${r.summary} Counts every live Stripe sale${since ? " since acceptance" : ""}: none is tagged with ${m.code} yet.` };
+  if (!t?.t) return out;
+  const latest = await db.query<{ mission_id: string; work: string; summary: string | null }>(
+    `SELECT DISTINCT ON (d.mission_id, t.work) d.mission_id, t.work, d.summary FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
+      WHERE d.mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) AND t.work IN ('business.profitability', 'commercial.strategy') AND t.state = 'completed' AND NOT d.dry_run
+      ORDER BY d.mission_id, t.work, d.created_at DESC`,
+    [JSON.stringify(due.map((m) => m.id))],
+  );
+  const summaryOf = (id: string, work: string) => latest.find((r) => r.mission_id === id && r.work === work)?.summary ?? "";
+  const payments = await db.query<{ mission_code: string | null; livemode: boolean; gross_cents: number; refund_cents: number; paid_on: string | null }>(
+    `SELECT mission_code, livemode, gross_cents, refund_cents, to_char(paid_on, 'YYYY-MM-DD') AS paid_on
+       FROM atlas.commerce_payments WHERE livemode OR mission_code IN (SELECT jsonb_array_elements_text($1::jsonb))`,
+    [JSON.stringify(due.map((m) => m.code))],
+  );
+  for (const m of due) {
+    const goal = parseGoal([m.objective, m.desired_outcome ?? "", typeof m.plan === "string" ? m.plan : JSON.stringify(m.plan ?? "")]);
+    const forecast = parseForecast(summaryOf(m.id, "business.profitability"), summaryOf(m.id, "commercial.strategy"));
+    const since = m.state === "COMPLETED" && m.completed_at ? String(ts(m.completed_at)).slice(0, 10) : null;
+    // Sales tagged with the mission's code count first. Nothing tags a Stripe checkout with a mission yet, so until
+    // one is tagged, every live Stripe sale since acceptance counts, and the summary says so.
+    const tagged = payments.some((p) => p.mission_code === m.code);
+    const sales = payments.filter((p) => p.livemode && (!tagged || p.mission_code === m.code) && (since === null || (p.paid_on !== null && p.paid_on >= since)));
+    const customers = sales.filter((p) => Number(p.refund_cents) < Number(p.gross_cents)).length;
+    const net = sales.reduce((n, p) => n + Number(p.gross_cents) - Number(p.refund_cents), 0);
+    const first = sales.map((p) => p.paid_on).filter((d): d is string => !!d).sort()[0] ?? null;
+    const day = since ? Math.max(0, Math.floor((nowMs - Date.parse(`${since}T00:00:00Z`)) / 86_400_000)) : null;
+    const r = judgeResults(goal, forecast, { customers, netUsd: net / 100, firstPaidOn: first }, day);
+    out.set(m.id, tagged ? r : { ...r, summary: `${r.summary} Counts every live Stripe sale${since ? " since acceptance" : ""}: none is tagged with ${m.code} yet.` });
+  }
+  return out;
 }
 
 export async function missionView(
@@ -3174,6 +3525,28 @@ export async function missionView(
     "SELECT DISTINCT task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id = $1",
     [id],
   );
+  // Each task's latest live completion report: a work step's own findings live there, not in mission_tasks.findings.
+  const reports = await db.query<{ from_task_id: string; findings: unknown }>(
+    `SELECT DISTINCT ON (from_task_id) from_task_id, findings FROM atlas.department_handoffs
+      WHERE mission_id = $1 AND from_task_id IS NOT NULL AND message_type = 'completion_report' AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      ORDER BY from_task_id, created_at DESC, message_id DESC`,
+    [id],
+  );
+  return buildMissionView(m, tasks, { goalCode, deliverables, reports, freeAiOnly: await freeAiOnly(db, id), results: await missionResults(db, m) }, names);
+}
+
+interface ViewParts {
+  goalCode: string | null;
+  deliverables: { task_id: string; deliverable_key: string }[];
+  reports: { from_task_id: string; findings: unknown }[];
+  freeAiOnly: boolean;
+  results: MissionResults | null;
+}
+
+/** One mission's view from rows already read: shared by the single read and the batched overview. */
+function buildMissionView(m: MissionRow, tasks: TaskRow[], f: ViewParts, names: Map<string, string>): MissionView {
+  const { goalCode, deliverables, reports } = f;
+  const reportOf = new Map(reports.map((r) => [r.from_task_id, json<unknown[]>(r.findings, []).filter((f): f is string => typeof f === "string").slice(0, 20).map((f) => f.slice(0, 600))]));
   const views: MissionTaskView[] = tasks.map((t) => ({
     id: t.id,
     key: t.plan_key,
@@ -3200,6 +3573,7 @@ export async function missionView(
     blockedReason: t.blocked_reason,
     error: t.error,
     findings: json<string[]>(t.findings, []),
+    ...(reportOf.has(t.id) ? { reportFindings: reportOf.get(t.id) } : {}),
     deliverables: deliverables
       .filter((x) => x.task_id === t.id)
       .map((x) => x.deliverable_key),
@@ -3225,12 +3599,13 @@ export async function missionView(
     spentUsd: m.spent_usd,
     deadline: ts(m.deadline),
     constraints: json<string[]>(m.constraints, []),
+    freeAiOnly: f.freeAiOnly,
     partial: m.partial,
     plan: json<MissionPlan | null>(m.plan, null),
     planProblems: json<string[]>(m.plan_problems, []),
     approvalId: m.approval_id,
     goalId: m.goal_id ?? null,
-    results: await missionResults(db, m),
+    results: f.results,
     goalCode,
     tasks: views,
     progress: {
@@ -3249,6 +3624,62 @@ export async function missionView(
     updatedAt: ts(m.updated_at)!,
     completedAt: ts(m.completed_at),
   };
+}
+
+/**
+ * The views of many missions in a fixed number of queries (about 8, however many missions), not about 12
+ * per mission. Mission Control's overview refreshes every minute in every open window, so the per-mission
+ * reads used up most of the site's daily database allowance (Khaneil, 2026-12-30). Same result as
+ * calling missionView for each id, in the same order; tested against it.
+ */
+export async function missionViews(db: Db, ids: readonly string[], names: Map<string, string> = new Map()): Promise<MissionView[]> {
+  if (!ids.length) return [];
+  const json = JSON.stringify([...ids]);
+  const rows = await db.query<MissionRow>(`SELECT ${MISSION_COLS} FROM atlas.missions WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)`, [json]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const tasks = await db.query<TaskRow>(
+    `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) ORDER BY t.mission_id, t.created_at, t.plan_key`,
+    [json],
+  );
+  const goalIds = [...new Set(rows.map((r) => r.goal_id).filter((g): g is string => !!g))];
+  const goals = goalIds.length ? await db.query<{ id: string; code: string }>("SELECT id, code FROM atlas.goals WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)", [JSON.stringify(goalIds)]) : [];
+  const deliverables = await db.query<{ mission_id: string; task_id: string; deliverable_key: string }>(
+    "SELECT DISTINCT mission_id, task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)",
+    [json],
+  );
+  const reports = await db.query<{ mission_id: string; from_task_id: string; findings: unknown }>(
+    `SELECT DISTINCT ON (from_task_id) mission_id, from_task_id, findings FROM atlas.department_handoffs
+      WHERE mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) AND from_task_id IS NOT NULL AND message_type = 'completion_report' AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      ORDER BY from_task_id, created_at DESC, message_id DESC`,
+    [json],
+  );
+  const free = await db.query<{ mission_id: string; detail: string | null }>(
+    "SELECT DISTINCT ON (mission_id) mission_id, detail FROM atlas.mission_events WHERE mission_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid) AND kind = $2 ORDER BY mission_id, id DESC",
+    [json, FREE_AI_ONLY_EVENT],
+  );
+  const freeOf = new Map(free.map((r) => [r.mission_id, r.detail === "on"]));
+  const results = await missionResultsMany(db, rows);
+  const goalOf = new Map(goals.map((g) => [g.id, g.code]));
+  const group = <T extends { mission_id: string }>(xs: T[]) => {
+    const out = new Map<string, T[]>();
+    for (const x of xs) out.set(x.mission_id, [...(out.get(x.mission_id) ?? []), x]);
+    return out;
+  };
+  const tasksBy = group(tasks);
+  const delBy = group(deliverables);
+  const repBy = group(reports);
+  return [...ids]
+    .map((id) => byId.get(id))
+    .filter((m): m is MissionRow => !!m)
+    .map((m) =>
+      buildMissionView(m, tasksBy.get(m.id) ?? [], {
+        goalCode: m.goal_id ? (goalOf.get(m.goal_id) ?? null) : null,
+        deliverables: delBy.get(m.id) ?? [],
+        reports: repBy.get(m.id) ?? [],
+        freeAiOnly: freeOf.get(m.id) ?? false,
+        results: results.get(m.id) ?? null,
+      }, names),
+    );
 }
 
 export async function missionEvents(
@@ -3377,13 +3808,19 @@ export async function missionDeliverables(
 export async function missionReviews(db: Db, id: string): Promise<ReceiptReview[]> {
   const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
   if (!t?.t) return [];
-  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; created_at: unknown }>(
-    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.created_at
+  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; findings: unknown; created_at: unknown }>(
+    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.findings, r.created_at
        FROM atlas.deliverable_reviews r JOIN atlas.mission_deliverables d ON d.id = r.deliverable_id
       WHERE r.mission_id = $1 AND NOT r.test ORDER BY r.created_at LIMIT 500`,
     [id],
   );
-  return rows.map((r) => ({ deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)! }));
+  return rows.map((r) => {
+    const findings = json<Array<{ finding?: unknown }>>(r.findings, [])
+      .map((f) => (typeof f?.finding === "string" ? f.finding.slice(0, 300) : ""))
+      .filter(Boolean)
+      .slice(0, 12);
+    return { deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)!, ...(findings.length ? { findings } : {}) };
+  });
 }
 
 /** GET /api/missions/<id>/receipt: the Mission Receipt, derived from the records above (src/missions/receipt.ts). */
@@ -3447,8 +3884,7 @@ export async function overview(
   const ids = await d.db.query<{ id: string }>(
     "SELECT id FROM atlas.missions ORDER BY created_at DESC LIMIT 20",
   );
-  const missions: MissionView[] = [];
-  for (const { id } of ids) missions.push(await missionView(d.db, id, names));
+  const missions = await missionViews(d.db, ids.map((r) => r.id), names);
   const emergencyStop = await d
     .stop()
     .catch(() => "The emergency stop state can't be read, so nothing runs.");

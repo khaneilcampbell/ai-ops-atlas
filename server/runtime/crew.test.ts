@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { GEMINI_PILOT } from "../../src/intelligence/providers";
 import { GEMINI_SCHEMAS } from "../intelligence/geminiSchemas";
 import type { MissionEnvelope } from "../missions/engine";
-import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
+import { SANDBOX_TOOLS, sandboxResults, sandboxToolsFor } from "./crew";
+import { CREW_DEFAULT_SOURCES, CREW_MAX_CALLS, CREW_TASKS, LEILA_SPECIALISTS, SHOP_SALES_TOOL, crewTools, readShopSales, crewCallsByAgent, crewQuotaHold, crewRunId, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewBudgetUsd, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, observationFor, opsAggregate, type CrewInferBody } from "./crew";
 import type { JobRow } from "./queue";
 import type { D1, D1Statement } from "../live";
 import { agentDayLeft } from "../intelligence/gemini";
@@ -340,4 +341,137 @@ describe("a crew doesn't start without the free requests to finish (ATLAS-016, 2
     expect(api).toMatch(/path === "infer" && e instanceof DbUnavailable/);
     expect(api).toContain("The crew call took longer than");
   });
+
+  // Khaneil's card 2026-12-30, "Crews: Claude first, Gemini backup".
+  describe("Claude first, Gemini's free tier as the backup", () => {
+    const PLAN = { summary: "Fix the stale worker first.", actions: [{ order: 1, action: "Rebuild the worker.", owner: "khaneil", from: ["F1"], needs_approval: true, changes_production: true }], confidence: "medium" };
+    const planBody = { task_key: "action_plan", call: OPS_MAX_STEPS + 2, sources: [], prior: { ops_review: { overall: "degraded" }, security_review: { risks: [] } }, live: true, steps: [], feedback: [] };
+    const claudeEnv = (db: D1, over: Record<string, unknown> = {}) => ({ ATLAS_CREW_RUNTIME: "on", LIVE: db, INTELLIGENCE_ANTHROPIC: "on", ANTHROPIC_API_KEY: "sk-ant-test", ...over }) as never;
+    const anthropicOk = (text: string) => new Response(JSON.stringify({ content: [{ type: "text", text }], model: "claude-haiku-5-5", usage: { input_tokens: 3_000, output_tokens: 400 }, stop_reason: "end_turn" }), { status: 200 });
+
+    it("asks Claude Haiku first, checks its answer like Gemini's, reports the cost, and never asks Gemini", async () => {
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk("```json\n" + JSON.stringify(PLAN) + "\n```"))) as unknown as typeof fetch;
+      const r = await crewInfer(claudeEnv(sqliteD1()), ops, planBody, { fetcher }, NOW);
+      expect(r.body).toMatchObject({ state: "answered", model: "claude-haiku-5-5", answer: PLAN });
+      expect((r.body as { usage: { cost_usd: number } }).usage.cost_usd).toBeCloseTo(0.0005, 6);
+      expect(urls).toEqual(["https://api.anthropic.com/v1/messages"]);
+    });
+
+    it("refuses a Claude answer that doesn't match the shape, then tries Gemini and says what happened to both", async () => {
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk(JSON.stringify({ summary: "no actions" })))) as unknown as typeof fetch;
+      const r = await crewInfer(claudeEnv(sqliteD1()), ops, planBody, { fetcher }, NOW);
+      const b = r.body as { state: string; reason: string; usage?: { cost_usd: number } };
+      expect(b.state).not.toBe("answered");
+      expect(b.reason).toMatch(/^Claude failed: Claude's answer didn't match crew_action_plan/);
+      expect(b.reason).toMatch(/Then Gemini: /);
+      expect(b.usage?.cost_usd).toBeGreaterThan(0); // the refused Claude answer still cost something
+      expect(urls.filter((u) => u.includes("anthropic"))).toHaveLength(1);
+    });
+
+    it("never asks Claude when the agent's saved setting is Free only, or when the site has no Claude key", async () => {
+      const db = sqliteD1();
+      const { readAgentConfig } = await import("../intelligence/agentConfigStore");
+      await readAgentConfig(db, OPS_CREW.lead); // creates the table
+      await db.prepare("INSERT INTO agent_config (scope, revision, config, at, by, reason) VALUES (?, 1, ?, ?, 'owner@example.com', 'test')").bind(`agent:${OPS_CREW.lead}`, JSON.stringify({ policy: "free_only" }), new Date(NOW).toISOString()).run();
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk(JSON.stringify(PLAN)))) as unknown as typeof fetch;
+      const r = await crewInfer(claudeEnv(db), ops, planBody, { fetcher }, NOW);
+      expect((r.body as { reason: string }).reason).toMatch(/saved AI setting is Free only, so Claude isn't asked/);
+      expect(urls.filter((u) => u.includes("anthropic"))).toEqual([]);
+      const noKey = await crewInfer(claudeEnv(sqliteD1(), { ANTHROPIC_API_KEY: undefined }), ops, planBody, { fetcher }, NOW);
+      expect((noKey.body as { reason: string }).reason).toMatch(/no Anthropic key/);
+    });
+
+    // ATLAS-021, 2026-12-31 02:26Z: Claude answered call 1 three times, then the worker's guard stopped the crew
+    // because the context still carried the free-tier $0 budget.
+    it("gives the crew a small spend backstop when Claude answers first, and $0 without a Claude key", () => {
+      const key = { ANTHROPIC_API_KEY: "sk-ant-test" };
+      expect(crewContext({ ATLAS_CREW_RUNTIME: "on", ...key }, ops, 0).limits.budget_usd).toBe(0.05);
+      expect(crewContext({ ATLAS_CREW_RUNTIME: "on", ...key }, job(), 0).limits.budget_usd).toBe(0.05);
+      expect(crewContext({ ATLAS_CREW_RUNTIME: "on" }, ops, 0).limits.budget_usd).toBe(0);
+      const big = (usd: number) => job({ envelope: { ...job().envelope, max_cost_usd: usd } as MissionEnvelope });
+      expect(crewBudgetUsd(key, big(0.3))).toBe(0.3);
+      expect(crewBudgetUsd(key, big(9))).toBe(1.5); // never past the worker's own ceiling
+    });
+
+    it("the gateway, not the crew budget, is the real limit: a call past the agent's monthly share is refused", async () => {
+      const db = sqliteD1();
+      const urls: string[] = [];
+      const fetcher = (async (u: string) => (urls.push(String(u)), anthropicOk(JSON.stringify(PLAN)))) as unknown as typeof fetch;
+      expect((await crewInfer(claudeEnv(db), ops, planBody, { fetcher }, NOW)).body).toMatchObject({ state: "answered" });
+      // Andre's whole $0.40 share is spent this month by other runs.
+      await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, cost_usd, live) VALUES ('spent', ?, ?, 'other-run', 1, 'independent', 'research', 'anthropic', 'claude-haiku-5-5', 'done', '', 0.4, 1)").bind(new Date(NOW).toISOString(), OPS_CREW.lead).run();
+      const again = { ...planBody, prior: { ...planBody.prior, note: "second run" } };
+      const other = job({ work: OPS_CREW_WORK, agent_id: OPS_CREW.lead, envelope: { ...ops.envelope, idempotency_key: "OPS-CREW-001:task 3/c" } as MissionEnvelope });
+      const r = await crewInfer(claudeEnv(db), other, again, { fetcher }, NOW);
+      expect((r.body as { reason: string }).reason).toMatch(/^Claude refused: .*\$0\.4 anthropic budget used this month/);
+      expect(urls.filter((u) => u.includes("anthropic"))).toHaveLength(1);
+    });
+
+    // ATLAS-021, 2026-12-31 03:05Z: Andre's last investigation step (an "advanced" call) was cut off at Claude's
+    // flat 2,000-token limit three times; Gemini gets 4,000 for that slot.
+    it("gives Claude the same output room as Gemini for the call's slot, and the gateway lets it through", async () => {
+      const sent: number[] = [];
+      const fetcher = (async (_u: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body)).max_tokens), anthropicOk(JSON.stringify(PLAN)))) as unknown as typeof fetch;
+      const db = sqliteD1();
+      await crewInfer(claudeEnv(db), ops, planBody, { fetcher }, NOW); // action_plan: light
+      const security = { task_key: "security_review", call: OPS_MAX_STEPS + 1, sources: [], prior: { ops_review: { overall: "degraded" } }, live: true, steps: [], feedback: [] };
+      await crewInfer(claudeEnv(db), ops, security, { fetcher }, NOW, async () => ({ missions: [{ state: "running", n: 1 }], open_tasks: [{ state: "blocked", n: 3 }] })); // security_review: advanced
+      expect(sent).toEqual([2_000, 4_000]);
+    });
+
+    it("keeps the route in step with the mission adapters and the agents' Claude shares", async () => {
+      const { CREW_ROUTE } = await import("./crew");
+      const { RUNTIME_ADAPTERS } = await import("../../src/missions/adapters");
+      const { AGENT_INTELLIGENCE } = await import("../../src/intelligence/providers");
+      const { AGENT_GRANTS } = await import("../../src/intelligence/capabilities");
+      const route = CREW_ROUTE.map((p) => (p === "gemini_free" ? "gemini" : p));
+      for (const w of [CREW_WORK, OPS_CREW_WORK]) expect(RUNTIME_ADAPTERS.find((a) => a.work === w)?.providers).toEqual(route);
+      for (const agent of [LEILA, OPS_CREW.lead, OPS_CREW.security]) {
+        expect(AGENT_INTELLIGENCE[agent]?.providers).toEqual(["anthropic"]);
+        expect(AGENT_GRANTS[agent]).toContain("intelligence.reason");
+        expect(AGENT_GRANTS[agent]).toContain("intelligence.gemini_free");
+      }
+    });
+  });
 });
+
+// ATLAS-AGENT-DEV-001 step 4: approved Python tools in the Oracle tool sandbox.
+describe("sandbox tools for crew jobs", () => {
+  const result = { id: "X1", tool: "price-evidence", version: "1.0.0", sha256: "a".repeat(64), text: '{"summary":{"count":1}}' };
+
+  it("offers price_evidence only with the switch on and the grant held", () => {
+    expect(sandboxToolsFor({}, LEILA)).toEqual([]);
+    expect(sandboxToolsFor({ ATLAS_TOOL_SANDBOX: "on" }, LEILA)).toEqual(["price_evidence"]);
+    expect(sandboxToolsFor({ ATLAS_TOOL_SANDBOX: "on" }, OPS_CREW.lead)).toEqual([]);
+    expect(crewContext({ ATLAS_CREW_RUNTIME: "on" }, job(), 0).limits.tools).toEqual(["public_page", "web_search"]);
+    expect(crewContext({ ATLAS_CREW_RUNTIME: "on", ATLAS_TOOL_SANDBOX: "on" }, job(), 0).limits.tools).toEqual(["public_page", "web_search", "price_evidence"]);
+    expect(Object.values(SANDBOX_TOOLS)).toEqual(["price-evidence"]);
+  });
+
+  it("shows the result after the pages, before the searches, as data", () => {
+    const r = crewRequest(job(), body("niche_scout", { tool_results: [result] }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const ctx = r.value.context;
+    expect(ctx.map((c) => (c as { source: string }).source)).toEqual(["https://benjaire.com/", "https://atlas.local/tools/price-evidence/job-1"]);
+    expect((ctx[1] as { text: string }).text).toMatch(/no-network sandbox/);
+    expect((ctx[1] as { text: string }).text).toContain('{"summary":{"count":1}}');
+  });
+
+  it("refuses unknown tools, wrong ids, and agents without the grant", () => {
+    expect(crewRequest(job(), body("niche_scout", { tool_results: [{ ...result, tool: "shell" }] }))).toMatchObject({ ok: false, status: 400 });
+    expect(crewRequest(job(), body("niche_scout", { tool_results: [{ ...result, id: "X2" }] }))).toMatchObject({ ok: false, status: 400 });
+    expect(crewRequest(job(), body("niche_scout", { tool_results: [result, { ...result, id: "X2" }] }))).toMatchObject({ ok: false, status: 400 });
+    expect(sandboxResults(job({ agent_id: OPS_CREW.lead }), [result])).toMatchObject({ ok: false });
+    expect(sandboxResults(job(), undefined)).toEqual({ ok: true, items: [] });
+  });
+
+  it("cuts a long result to its limit", () => {
+    const r = sandboxResults(job(), [{ ...result, text: "x".repeat(20_000) }]);
+    expect(r.ok && (r.items[0] as { text: string }).text.length < 8_300).toBe(true);
+  });
+});
+

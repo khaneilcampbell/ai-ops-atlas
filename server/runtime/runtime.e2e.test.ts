@@ -4,9 +4,10 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
-import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
+import { advance, cancelMission, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
-import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, noteDeferral, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { MAX_DEFERRALS, retryTask } from "../missions/engine";
 import { runtimeDetail } from "./detail";
 import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import { CLOUD_001, ENG_REPO_001, EXEC_001, EXEC_001_TARGETS } from "../../src/missions/templates";
@@ -73,11 +74,12 @@ const inProcess = async (url: string, init: RequestInit) => {
 };
 
 async function deps(online: boolean): Promise<Deps> {
-  return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db }) };
+  return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db, now: () => clock }) };
 }
 
-async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
+async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence", prep?: (missionId: string) => Promise<unknown>) {
   const m = await createMission(d, { objective, template, mode: "live", noGoalReason: "it is a test mission for the runtime." }, OWNER);
+  if (prep) await prep(m.id);
   for (let i = 0; i < 8; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);
@@ -127,6 +129,9 @@ describe("cloud runtime", () => {
     const m = await startCloudMission(d);
     const queued = await db.query<{ state: string; work: string; agent_id: string }>("SELECT state, work, agent_id FROM atlas.runtime_jobs");
     expect(queued).toEqual([{ state: "queued", work: "operations.cloud_review", agent_id: "benjaire-ops-monitor" }]);
+    // The send is logged as the cloud worker's, never as n8n doing the agent's work (ATLAS-022, 2026-12-30).
+    const sent = await db.query<{ actor: string; detail: string }>("SELECT actor, detail FROM atlas.mission_events WHERE kind = 'task.sent'");
+    expect(sent).toEqual([expect.objectContaining({ actor: "cloud-worker", detail: expect.stringMatching(/^Queued for the cloud worker/) })]);
 
     expect(await w.poll()).toBe(1);
     for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 20));
@@ -202,6 +207,17 @@ describe("cloud runtime", () => {
     expect(late.status).toBe(409);
   });
 
+  it("withdraws a queued cloud job when its mission is cancelled, so the worker never picks it up", async () => {
+    stopReason = null;
+    await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    await cancelMission(d, m.id, "owner@example.com");
+    const [row] = await db.query<{ state: string; error: string }>("SELECT state, error FROM atlas.runtime_jobs");
+    expect(row).toMatchObject({ state: "cancelled", error: expect.stringMatching(/cancelled/) });
+    expect((await api("claim", { max: 2 })).body.jobs).toHaveLength(0);
+  });
+
   it("counts a worker offline after 30 minutes without a heartbeat", async () => {
     await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
     clock += WORKER_OFFLINE_MS + 1;
@@ -212,6 +228,117 @@ describe("cloud runtime", () => {
 // ATLAS-EXEC-001: EXEC-001 through the same queue. Firecrawl is the site's (faked here), the browser job is
 // the worker's (faked here: no network); the routes, the plan's targets, capability routing, the switch,
 // evidence from the site's own records and the screenshot hash check are the real code.
+describe("cloud runtime: automatic run brake (RND-02)", () => {
+  /** Five finished jobs of a kind, each a minute apart, the newest `minutesAgo` before the clock. */
+  async function history(work: string, state: string, minutesAgo: number, n = 5) {
+    for (let i = 0; i < n; i++) {
+      const at = new Date(clock - (minutesAgo + i) * 60_000).toISOString();
+      await db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, deadline, finished_at, error)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'benjaire-ops-monitor', $2, '{}'::jsonb, $3, $4, $4, $5)`,
+        [`seed-${work}-${state}-${minutesAgo}-${i}`, work, state, at, state === "failed" ? "Crew check failed." : null],
+      );
+    }
+  }
+  const step = async (id: string) => (await missionView(db, id)).tasks.find((x) => x.key === "readiness")!;
+  const queued = () => db.query<{ work: string }>("SELECT work FROM atlas.runtime_jobs WHERE state = 'queued'");
+
+  it("holds a kind that failed five times in a row: the step is blocked with the reason and nothing is sent", async () => {
+    stopReason = null;
+    await history("operations.cloud_review", "failed", 10);
+    const m = await startCloudMission(await deps(true));
+    expect(await queued()).toEqual([]);
+    const t = await step(m.id);
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/automatic run brake: the last 5 "operations\.cloud_review" cloud jobs all failed/);
+    expect(t.blockedReason).toMatch(/Nothing was spent/);
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE kind = 'task.sent'")).toEqual([]);
+  });
+
+  it("after the cool-down, Retry sends exactly one job", async () => {
+    stopReason = null;
+    await history("operations.cloud_review", "failed", 10);
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    expect((await step(m.id)).state).toBe("blocked");
+    clock += 2 * 60 * 60_000;
+    const d2 = await deps(true);
+    await retryTask(d2, m.id, (await step(m.id)).id, OWNER);
+    await advance(d2, m.id);
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+
+  it("leaves other kinds and healthy history alone", async () => {
+    stopReason = null;
+    await history("operations.crew_health", "failed", 10);
+    await history("operations.cloud_review", "reported", 10);
+    await startCloudMission(await deps(true));
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+});
+
+// RND-01: the budget approval card. The step's worst case is set against the mission's own budget.
+describe("missions: budget approval before a paid step (RND-01)", () => {
+  const step = async (id: string) => (await missionView(db, id)).tasks.find((x) => x.key === "readiness")!;
+  const queued = () => db.query<{ work: string }>("SELECT work FROM atlas.runtime_jobs WHERE state = 'queued'");
+  const budgetOf = async (id: string) => Number((await db.query<{ b: number }>("SELECT budget_usd::float8 AS b FROM atlas.missions WHERE id = $1", [id]))[0].b);
+  const events = (id: string, kind: string) => db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = $2", [id, kind]);
+  /** Sets the readiness step's worst case to the mission's budget plus `over` dollars (negative: under it). */
+  const cost = (over: number) => (id: string) => db.query("UPDATE atlas.mission_tasks SET max_cost_usd = (SELECT budget_usd FROM atlas.missions WHERE id = $1) + $2 WHERE mission_id = $1 AND plan_key = 'readiness'", [id, over]);
+
+  it("pauses a step that would go past the budget, asks once, and sends nothing", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const t = await step(m.id);
+    expect(t.state).toBe("awaiting_approval");
+    expect(await queued()).toEqual([]);
+    const asks = await db.query<{ proposed_action: string; context: string }>("SELECT proposed_action, context FROM atlas.approvals WHERE status = 'pending'");
+    expect(asks).toHaveLength(1);
+    expect(asks[0].proposed_action).toMatch(/Raise the budget from \$\d+\.\d\d to \$\d+\.\d\d so .+ can run/);
+    expect(asks[0].context).toMatch(/Approve raising the budget by \$0\.10 to .+Nothing was sent or spent\./);
+    await advance(d, m.id);
+    expect(await db.query("SELECT 1 FROM atlas.approvals WHERE status = 'pending'")).toHaveLength(1);
+  });
+
+  it("approving raises the budget by what the step needs and sends it", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const before = await budgetOf(m.id);
+    await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
+    await advance(d, m.id);
+    expect(await budgetOf(m.id)).toBeCloseTo(before + 0.1, 4);
+    expect((await events(m.id, "budget.raised"))[0].detail).toMatch(/Khaneil raised the budget from/);
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+  });
+
+  it("rejecting keeps the budget and the step waits with the reason", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", cost(0.1));
+    const before = await budgetOf(m.id);
+    await db.query("UPDATE atlas.approvals SET status = 'rejected', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
+    await advance(d, m.id);
+    const t = await step(m.id);
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/Khaneil kept the budget at \$.+so this step didn't run\. Press Retry to ask again\./);
+    expect(await budgetOf(m.id)).toBe(before);
+    expect(await queued()).toEqual([]);
+  });
+
+  it("records one warning at 80% and still sends the step", async () => {
+    stopReason = null;
+    const d = await deps(true);
+    const m = await startCloudMission(d, CLOUD_001, "Operation Cloud Independence", (id) => db.query("UPDATE atlas.mission_tasks SET max_cost_usd = (SELECT budget_usd FROM atlas.missions WHERE id = $1) * 0.9 WHERE mission_id = $1 AND plan_key = 'readiness'", [id]));
+    expect(await queued()).toEqual([{ work: "operations.cloud_review" }]);
+    await advance(d, m.id);
+    const w = await events(m.id, "budget.warning");
+    expect(w).toHaveLength(1);
+    expect(w[0].detail).toMatch(/^90% of the \$\d+\.\d\d budget is used or held/);
+  });
+});
+
 describe("real-world execution (EXEC-001)", () => {
   const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
   const b64 = btoa(String.fromCharCode(...JPEG));
@@ -374,11 +501,116 @@ describe("cloud runtime: Samuel's repository health report", () => {
     expect(detail.spend!.monthUsd).toBeCloseTo(spent[0]!.cost_usd, 4);
     expect(detail.stop).toEqual({ active: false });
     expect(detail.agents).toEqual([expect.objectContaining({ agentId: "repo-intelligence", state: "reported" })]);
+    // Each job shows the model calls it made, read from the same log by run id (ATLAS-CTRL-001 Phase 2).
+    expect(detail.jobs[0]!.ai).toMatchObject({ calls: 1, models: [expect.any(String)] });
   });
 });
 
 // Intel → Cloud tab (Khaneil, 2026-12-21): heartbeat history (0026), recent jobs and agents, read back from the
 // same records the worker writes through the real runtime routes.
+// ATLAS-AGENT-STD-001 Phase 2A (Khaneil, 2026-12-30): on Dec 30 ATLAS-021's crew was held for a used-up free
+// Gemini limit, the worker reported it failed, and the engine sent it again a minute later, three times per Retry.
+describe("cloud runtime: a free limit that resets is a wait, not a failure", () => {
+  const HOUR = 3_600_000;
+  const jobs = () => db.query<{ id: string; state: string; error: string | null; key: string }>("SELECT id, state, error, envelope->>'idempotency_key' AS key FROM atlas.runtime_jobs ORDER BY created_at, id");
+  const task = async (missionId: string) => (await missionView(db, missionId)).tasks.find((t) => t.work === "operations.cloud_review")!;
+  async function begin() {
+    stopReason = null;
+    await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
+    const d = await deps(true);
+    return { d, m: await startCloudMission(d) };
+  }
+  /** The worker claims the job, the site answers one call "deferred", and the crew reports the failure. */
+  async function deferOnce(retryAt: number, summary = "Atlas did not answer: deferred") {
+    const [job] = (await api("claim", { max: 1 })).body.jobs;
+    await noteDeferral(db, job.job_id, cfg.workerId, { reason: "Andre Thompson has 3 of 10 free Gemini requests left today.", retryAt: new Date(retryAt).toISOString() });
+    return api("report", { job_id: job.job_id, execution_id: `oci-${job.job_id.slice(0, 8)}-defer`, status: "failed", summary });
+  }
+
+  it("holds the task until the limit resets, without using an attempt, then sends it once as a new job", async () => {
+    const { d, m } = await begin();
+    const r = await deferOnce(clock + 2 * HOUR);
+    expect(r.body).toMatchObject({ accepted: true });
+    const t = await task(m.id);
+    expect(t).toMatchObject({ state: "ready", attempts: 0 });
+    expect(t.error).toMatch(/^Deferred 1 of 3: .*not counted as a failed attempt/);
+    // The job never ran: it closes as deferred (shown as "Deferred", not counted with failures).
+    expect((await jobs())[0]).toMatchObject({ state: "cancelled", error: expect.stringMatching(/^Deferred: Andre/) });
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE kind = 'task.deferred'")).toHaveLength(1);
+
+    // Before the reset nothing is sent, however often the engine runs.
+    for (let i = 0; i < 5; i++) { clock += 10 * 60_000; await advance(d, m.id); }
+    expect(await jobs()).toHaveLength(1);
+    expect((await missionView(db, m.id)).state).toBe("RUNNING");
+
+    clock += 2 * HOUR;
+    await advance(d, m.id);
+    await advance(d, m.id);
+    const after = await jobs();
+    expect(after).toHaveLength(2);
+    expect(after[1]).toMatchObject({ state: "queued" });
+    expect(after[1]!.key).not.toBe(after[0]!.key);
+    expect(await task(m.id)).toMatchObject({ state: "dispatching", attempts: 1 });
+  });
+
+  it("a real failure still fails and retries the normal way", async () => {
+    const { m } = await begin();
+    const [job] = (await api("claim", { max: 1 })).body.jobs;
+    await api("report", { job_id: job.job_id, execution_id: "oci-real-failure-1", status: "failed", summary: "The review crashed." });
+    expect((await jobs())[0]).toMatchObject({ state: "failed", error: "The review crashed." });
+    expect(await db.query("SELECT 1 FROM atlas.mission_events WHERE kind = 'task.deferred'")).toHaveLength(0);
+    // The engine's normal retry: attempt 1 counted, sent again at once as attempt 2.
+    expect(await task(m.id)).toMatchObject({ attempts: 2 });
+    expect(await jobs()).toHaveLength(2);
+  });
+
+  it("only the site can defer: a worker's own words in its report change nothing", async () => {
+    const { m } = await begin();
+    const [job] = (await api("claim", { max: 1 })).body.jobs;
+    await api("report", { job_id: job.job_id, execution_id: "oci-fake-defer-01", status: "failed", summary: "Atlas did not answer: deferred", deferral: { reason: "x", retryAt: "2027-01-01T00:00:00Z" }, site_deferral: { reason: "x", retry_at: "2027-01-01T00:00:00Z" } });
+    expect((await jobs())[0]!.state).toBe("failed");
+    expect(await task(m.id)).toMatchObject({ attempts: 2 });
+  });
+
+  it("stops waiting after the limit of deferrals and fails visibly, without a retry storm", async () => {
+    const { d, m } = await begin();
+    for (let i = 0; i < MAX_DEFERRALS; i++) {
+      await deferOnce(clock + HOUR);
+      clock += HOUR + 1;
+      await advance(d, m.id);
+    }
+    expect(await task(m.id)).toMatchObject({ attempts: 1 });
+    await deferOnce(clock + HOUR);
+    const t = await task(m.id);
+    expect(t.state).toBe("failed");
+    expect(t.error).toMatch(/deferred 3 times already/);
+    expect(await jobs()).toHaveLength(MAX_DEFERRALS + 1);
+    // Khaneil's Retry starts the count again: the next deferral waits instead of failing at once.
+    await retryTask(d, m.id, t.id, OWNER);
+    await advance(d, m.id);
+    await deferOnce(clock + HOUR);
+    expect(await task(m.id)).toMatchObject({ state: "ready", attempts: 0 });
+  });
+
+  it("fails now when the limit resets after the mission's deadline", async () => {
+    const { m } = await begin();
+    await db.query("UPDATE atlas.missions SET deadline = $2 WHERE id = $1", [m.id, new Date(clock + HOUR).toISOString()]);
+    await deferOnce(clock + 3 * HOUR);
+    const t = await task(m.id);
+    expect(t.state).toBe("failed");
+    expect(t.error).toMatch(/after this mission's deadline/);
+  });
+
+  it("records a deferral only on a claim this worker holds", async () => {
+    await begin();
+    const [job] = (await api("claim", { max: 1 })).body.jobs;
+    await noteDeferral(db, job.job_id, "someone-else", { reason: "x", retryAt: new Date(clock + HOUR).toISOString() });
+    await noteDeferral(db, job.job_id, cfg.workerId, { reason: "x", retryAt: "not a time" });
+    const [row] = await db.query<{ d: unknown }>("SELECT envelope->'site_deferral' AS d FROM atlas.runtime_jobs");
+    expect(row!.d).toBeNull();
+  });
+});
+
 describe("cloud runtime: the Cloud tab's detail", () => {
   const beat = (cpu: number, mem = 330) => api("heartbeat", { state: "running", version: "atlas-runtime-worker/1", concurrency: 1, metrics: { cpu_pct: cpu, mem_used_mb: mem, mem_total_mb: 952 } });
 

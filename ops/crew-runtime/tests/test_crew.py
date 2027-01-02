@@ -128,6 +128,32 @@ class ShadowCrew(unittest.TestCase):
         self.assertEqual(r2["status"], "failed")
         self.assertTrue(any("T1" in f and "never read" in f for f in r2["findings"]))
 
+    def test_sandbox_tool_result_is_sent_and_citable_as_x1(self):
+        import atlas_crew.runner as rmod
+        j = job(limits={**BASE["limits"], "tools": ["public_page", "price_evidence"]})
+        a = copy.deepcopy(j["shadow"]["answers"])
+        a["market_analysis"]["buyer_sentiment"]["evidence"] = ["E1", "X1"]
+        t = ScriptedTransport(a)
+        real = rmod.run_sandbox_tools
+        try:
+            rmod.run_sandbox_tools = lambda tools, sources, commerce, events: real(tools, sources, commerce, events, call=lambda tid, d: {
+                "ok": True, "version": "1.0.0", "sha256": "b" * 64, "ms": 20, "output": {"summary": {"count": 2}, "observations": []}})
+            r = runner.run_job(j, transport=t, fetcher=lambda u: j["shadow"]["pages"][u], require_switch=False, sleep=lambda s: None)
+        finally:
+            rmod.run_sandbox_tools = real
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertEqual(r["execution"]["sandbox_tools"][0]["id"], "X1")
+        self.assertIn("price-evidence", r["report_markdown"])
+        self.assertTrue(all(c["tool_results"] == ["X1"] for c in t.calls if c["sources"]))
+        r2, _ = go(job(), a)  # the tool didn't run: X1 is an invented source
+        self.assertEqual(r2["status"], "failed")
+
+    def test_missing_tool_sandbox_never_fails_the_job(self):
+        j = job(limits={**BASE["limits"], "tools": ["public_page", "price_evidence"]})
+        r, _ = go(j)
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertTrue(any(e["event"] == "tool.unavailable" for e in r["execution"]["events"]))
+
     def test_call_limit_stops_crew(self):
         r, t = go(job(limits={**BASE["limits"], "max_model_calls": 4}))
         self.assertEqual(r["status"], "failed")
@@ -185,6 +211,20 @@ class Gates(unittest.TestCase):
         r = runner.run_job(job(sources=["https://evil.example/x"]), transport=t, fetcher=lambda u: "x", require_switch=False)
         self.assertIn("No source could be read", r["summary"])
         self.assertEqual(t.calls, [])
+
+    def test_unreadable_page_says_why(self):
+        # ATLAS-019, 2026-12-30: benjaire.com couldn't be read on the worker and the report didn't say why.
+        import urllib.error
+
+        def blocked(u):
+            raise urllib.error.HTTPError(u, 403, "Forbidden", None, None)
+
+        t = ScriptedTransport({})
+        r = runner.run_job(job(), transport=t, fetcher=blocked, require_switch=False)
+        self.assertIn("No source could be read", r["summary"])
+        self.assertIn("HTTP 403", r["summary"])
+        self.assertEqual(t.calls, [])
+        self.assertTrue(any(e.get("reason") == "HTTP 403" for e in r["execution"]["events"]))
 
 
 if __name__ == "__main__":

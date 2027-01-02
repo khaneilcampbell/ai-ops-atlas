@@ -1,0 +1,1 @@
+- 2026-12-31 · Every planned agent skill is now written and tested (59 more, 73 in all), including new inquiry triage, client replies, order delivery and portfolio risk skills. The 11 agents that had no skills now have skills that fit their role. No permissions changed, and nothing runs on its own (#904)

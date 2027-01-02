@@ -28,6 +28,7 @@ write_files:
       ATLAS_WORKER_CPUS=${worker_cpus}
       ATLAS_WORKER_DOCKERFILE=${worker_dockerfile}
       ATLAS_CREW_RUNTIME=${crew_runtime}
+      COMPOSE_PROFILES=${compose_profiles}
 
 runcmd:
   # The 1 GB Micro VM gets a swap file so installing the OCI CLI and building the worker image fit in memory.

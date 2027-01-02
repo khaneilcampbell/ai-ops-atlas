@@ -21,6 +21,7 @@ import { ACCESS_LIST_AGENT, decide, KNOWLEDGE_DOMAINS, screenPassage, SOURCE_KIN
 import { AGENT_GRANTS, MEMORY_GRANTS } from "../../src/intelligence/capabilities";
 import { SENSITIVITIES, type Sensitivity } from "../../src/registry/types";
 import { isUuid } from "../../src/data/records";
+import { withLearningTags } from "../../src/learning/resource";
 import type { Db } from "../data/db";
 import type { Answer, MemoryCtx } from "./service";
 
@@ -36,7 +37,7 @@ export async function intakeReady(db: Db): Promise<boolean> {
 }
 export const INTAKE_NOT_MIGRATED = no(503, "Knowledge intake needs database migration 0020 (docs/intelligence-evolution.md).");
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -52,7 +53,7 @@ const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
  * its area (no agent_id), tagged "unreviewed" until Khaneil decides. Uses the same mapping approval
  * uses, so nothing about the row differs but trust and readers.
  */
-function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string | null; capturedAt: string; domain: KnowledgeDomain; epistemic: KnowledgeRecord["epistemic"]; text: string; note: string | null }): Record<string, unknown> | null {
+export function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string | null; capturedAt: string; domain: KnowledgeDomain; epistemic: KnowledgeRecord["epistemic"]; text: string; note: string | null }): Record<string, unknown> | null {
   const firstLine = p.text.split(/(?<=[.!?])\s/)[0] ?? p.text;
   // The note is for Khaneil's review ("Claims a decision…", "From <report>…"), never the title agents see.
   const at = new Date().toISOString();
@@ -62,7 +63,7 @@ function sharedRow(p: { id: string; kind: SourceKind; ref: string; url: string |
     validation: "unverified", approval: "approved", createdAt: at, updatedAt: at, reviewAt: null, version: 1, supersedes: null, suspicious: null,
   });
   if ("error" in mapped) return null;
-  return { ...mapped.row, agent_id: null, verification: "unverified", tags: `${String(mapped.row.tags)},unreviewed`.slice(0, 500) };
+  return { ...mapped.row, agent_id: null, verification: "unverified", tags: withLearningTags(`${String(mapped.row.tags)},unreviewed`, p.ref) };
 }
 
 export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answer> {
@@ -244,7 +245,8 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
     // No readers named: public or internal knowledge stays with every agent in its area; confidential or restricted stays with Khaneil.
     // A passage only a private-topic opt-in let through is never opened to every agent.
     const keepShared = !agents.length && (classification === "internal" || classification === "public") && screenPassage(String(c.passage), false).kind === "keep";
-    const row: Record<string, unknown> = { ...mapped.row, ...(keepShared ? { agent_id: null } : {}), updated_by: actor.name, verified_by: mapped.row.verification === "verified" ? actor.name : null };
+    // A Learning Library card keeps its book and practice level in its tags (ATLAS-LEARN-001 L-3).
+    const row: Record<string, unknown> = { ...mapped.row, tags: withLearningTags(mapped.row.tags, String(c.source_ref)), ...(keepShared ? { agent_id: null } : {}), updated_by: actor.name, verified_by: mapped.row.verification === "verified" ? actor.name : null };
     const verifiedAt = row.verification === "verified" ? ", verified_at" : "";
     const [live] = c.memory_id ? await tx.query<{ id: string; retired_at: string | null }>("SELECT id, retired_at FROM atlas.memory_items WHERE id = $1 FOR UPDATE", [c.memory_id]) : [];
     // Retired or revised in memory review while it waited: that decision stands.

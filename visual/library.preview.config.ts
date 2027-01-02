@@ -8,6 +8,8 @@ import type { D1, D1Statement } from "../server/live";
 import { forOwner } from "../server/data/api";
 import type { Db } from "../server/data/db";
 import { ingestOutputs, LIBRARY_APP_HOOK, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "../server/outputs";
+import { checkCards } from "../src/learning/cards";
+import type { StudyChunk } from "../src/learning/plan";
 import { knowledgeSamples, LIBRARY_DEV_TOKEN, librarySamples, workReportSamples } from "./libraryFixtures";
 
 // A click-around preview of the Output Library, for looking before a merge:
@@ -80,6 +82,8 @@ const macShim = `
     library_output: async (a) => (await get(base + "/" + a.id)).json(),
     library_file: async (a) => { const r = await file(a, a.preview); const t = r.headers.get("x-atlas-truncated"); return { mime: r.headers.get("content-type"), base64: b64(await r.arrayBuffer()), truncatedFrom: t ? Number(t) : null }; },
     library_open: async (a) => { window.open(URL.createObjectURL(await (await file(a, false)).blob()), "_blank"); return null; },
+    live_owner_read: async (a) => (await get("/api/hooks/app/" + a.kind)).json(),
+    live_owner_act: async (a) => { const r = await fetch("/api/hooks/app/" + a.path, { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify(a.body) }); return { status: r.status, body: await r.json().catch(() => ({})) }; },
     library_save: async (a) => { const l = document.createElement("a"); l.href = URL.createObjectURL(await (await file(a, false)).blob()); l.download = a.name; l.click(); return true; },
   };
   window.__TAURI_INTERNALS__ = {
@@ -122,6 +126,24 @@ function ownerData(db: Db, method: string, path: string, body?: unknown, url = `
   return forOwner(req, {}, path.split("?")[0], { db, sink: () => {} });
 }
 
+/**
+ * The Learning Library's study step in the Mac preview (ATLAS-LEARN-001 L-3): no model is called.
+ * Two made-up cards per part, run through the real card checks, at a made-up $0.002 a part.
+ */
+let previewSpent = 0;
+function previewStudy(body: { chunk?: StudyChunk; attempt?: number }): Response {
+  const chunk = body.chunk;
+  if (chunk?.id === "1" && (body.attempt ?? 1) === 1) previewSpent = 0; // a new study of a book
+  if (!chunk?.text) return Response.json({ state: "failed", reason: "No part was sent.", bookSpentUsd: previewSpent, capUsd: 0.1 }, { status: 400 });
+  previewSpent = Math.round((previewSpent + 0.002) * 1000) / 1000;
+  const n = chunk.chapter;
+  const raw = { cards: [
+    { title: `Example principle ${n}: tie a new step to one that already runs`, principle: "A new habit lasts longer when it starts right after something that already happens every day (example card, no model was called).", framework: null, application: "Start a daily check right after the mission heartbeat run.", limitation: "Needs a stable anchor.", domain: "operational_lessons", agents: ["agent-operations-lead"], objectives: [], skill: null },
+    { title: `Example principle ${n}: make the next step small`, principle: "Shrinking the first step lowers the cost of starting, so the routine happens on busy days too (example card).", framework: null, application: "Split a mission's first task into a two-minute version.", limitation: null, domain: "operational_lessons", agents: [], objectives: [], skill: null },
+  ] };
+  return Response.json({ state: "studied", cards: checkCards(raw, chunk, { agents: ["agent-operations-lead"] }), costUsd: 0.002, bookSpentUsd: previewSpent, capUsd: 0.1 });
+}
+
 const libraryApi = (): Plugin => {
   const knowledge = knowledgeDb();
   const bucket = memoryBucket();
@@ -148,6 +170,9 @@ const libraryApi = (): Plugin => {
         if (path === "/api/hooks/outputs" && req.method === "POST") out = await receiveOutputs(request, env, opts);
         else if (path.startsWith("/api/outputs")) out = await routeOutputs(request, env, opts);
         else if (path.startsWith(LIBRARY_APP_HOOK)) out = await routeOutputsForApp(request, env);
+        else if (MAC && path === "/api/hooks/app/memory/intake" && req.method === "GET") out = await ownerData(await knowledge, "GET", "memory/intake");
+        else if (MAC && path === "/api/hooks/app/memory/intake") out = await ownerData(await knowledge, "POST", "memory/intake", Buffer.concat(chunks).toString());
+        else if (MAC && path === "/api/hooks/app/learning/study") out = previewStudy(JSON.parse(Buffer.concat(chunks).toString() || "{}"));
         else if (path.startsWith("/api/data/memory/intake")) {
           try {
             out = await ownerData(await knowledge, req.method ?? "GET", url.slice(url.indexOf("/api/data/") + 10), chunks.length ? Buffer.concat(chunks).toString() : undefined, url);

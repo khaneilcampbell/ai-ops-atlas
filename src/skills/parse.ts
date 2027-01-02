@@ -1,5 +1,5 @@
 import * as yaml from "js-yaml";
-import { MEMORY_WRITES, REQUIRED_SECTIONS, SKILL_OBJECTIVES, SKILL_PROVIDERS, SKILL_RISKS, SKILL_STATUSES, type MemoryWrite, type SkillDepartment, type SkillEntry, type SkillObjective, type SkillPackage, type SkillProvider, type SkillRisk, type SkillStatus } from "./types";
+import { MEMORY_WRITES, REQUIRED_SECTIONS, TOOL_DATA_CLASSES, TOOL_LIMITS, SKILL_DOMAINS, SKILL_KINDS, SKILL_OBJECTIVES, SKILL_PROVIDERS, SKILL_RISKS, SKILL_STATUSES, type MemoryWrite, type SkillDepartment, type SkillDomain, type SkillEntry, type SkillKind, type SkillObjective, type SkillPackage, type SkillProvider, type SkillRisk, type SkillStatus, type ToolDataClass, type ToolSpec } from "./types";
 
 // Plain parsing of the skill registry and SKILL.md files. No file access here: callers pass text in
 // (Vite bundles it in the app; tests read the files). Anything unexpected becomes a problem string.
@@ -8,6 +8,9 @@ import { MEMORY_WRITES, REQUIRED_SECTIONS, SKILL_OBJECTIVES, SKILL_PROVIDERS, SK
 export const SKILL_NAME_RE = /^(?!-)(?!.*--)[a-z0-9-]{1,64}(?<!-)$/;
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** A repository-relative file path: no leading slash, no "..", no URL. */
+const REPO_PATH_RE = /^(?!\/)(?!.*\.\.)(?!.*:\/\/)[A-Za-z0-9._/-]+$/;
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
@@ -48,12 +51,18 @@ export function parseRegistryYaml(text: string): { departments: SkillDepartment[
     if (!status) problems.push(`${id}: unknown status ${String(s.status)}`);
     const objectives = strs(s.objectives).filter((o): o is SkillObjective => (SKILL_OBJECTIVES as readonly string[]).includes(o));
     if (!objectives.length || objectives.length !== strs(s.objectives).length) problems.push(`${id}: objectives must be ascend, genesis or frontier`);
+    const domain = oneOf<SkillDomain>(s.domain, SKILL_DOMAINS);
+    if (!domain) problems.push(`${id}: domain must be one of ${SKILL_DOMAINS.join(", ")}`);
+    const kind = s.kind === undefined ? "executable" : oneOf<SkillKind>(s.kind, SKILL_KINDS);
+    if (!kind) problems.push(`${id}: kind must be executable, reference or tool`);
     const providers = strs(s.providers).filter((p): p is SkillProvider => (SKILL_PROVIDERS as readonly string[]).includes(p));
     if (providers.length !== strs(s.providers).length) problems.push(`${id}: unknown provider`);
     const entry: SkillEntry = {
       id,
       name: typeof s.name === "string" ? s.name : id,
       category: typeof s.category === "string" ? s.category : "",
+      domain: domain ?? "",
+      kind: kind ?? "executable",
       status: status ?? "draft",
       objectives,
       tools: strs(s.tools),
@@ -63,6 +72,20 @@ export function parseRegistryYaml(text: string): { departments: SkillDepartment[
       history: [],
     };
     if (entry.status !== "planned") {
+      const rv = isObj(s.review) ? s.review : null;
+      if (rv && typeof rv.last === "string" && DATE_RE.test(rv.last) && typeof rv.every_days === "number" && Number.isInteger(rv.every_days) && rv.every_days > 0 && rv.every_days <= 365)
+        entry.review = { last: rv.last, everyDays: rv.every_days };
+      else problems.push(`${id}: review needs last (YYYY-MM-DD) and every_days (1-365)`);
+    }
+    if (entry.status !== "planned" && entry.kind === "reference") {
+      // Reference knowledge: read, never run. It names the file it points at and holds no tools or model.
+      if (typeof s.reference === "string" && REPO_PATH_RE.test(s.reference)) entry.reference = s.reference;
+      else problems.push(`${id}: a reference skill names a repository file in reference`);
+      if (entry.tools.length || entry.providers.length || s.model_tier !== undefined || s.budget !== undefined) problems.push(`${id}: a reference skill has no tools, providers, model tier or budget`);
+    } else if (entry.status !== "planned") {
+      if (s.reference !== undefined) problems.push(`${id}: only a reference skill has a reference`);
+      if (s.standard === undefined || s.standard === 1 || s.standard === 2) entry.standard = (s.standard as 1 | 2 | undefined) ?? 1;
+      else problems.push(`${id}: standard must be 1 or 2`);
       if (typeof s.version !== "string" || !VERSION_RE.test(s.version)) problems.push(`${id}: version must look like 1.0.0`);
       else entry.version = s.version;
       entry.risk = oneOf<SkillRisk>(s.risk, SKILL_RISKS);
@@ -93,10 +116,51 @@ export function parseRegistryYaml(text: string): { departments: SkillDepartment[
       }
       if (!entry.history.length) problems.push(`${id}: history needs at least one version`);
       else if (entry.history[entry.history.length - 1].version !== entry.version) problems.push(`${id}: version ${entry.version} is not the last history entry`);
+      if (entry.kind === "tool") entry.tool = parseTool(id, s, entry, problems);
+      else if (s.tool !== undefined) problems.push(`${id}: only a tool skill has a tool block`);
     }
     skills.push(entry);
   }
   return { departments, skills, problems };
+}
+
+const SUPPORT_RE = /^[a-z]+\.[a-z_]+(:[a-z_]+)?$/;
+
+/**
+ * A tool skill's block. The rules keep a tool small and inert: code and schema live under tools/<id>/,
+ * it needs no model and no outside package, sees only public data, and stays inside TOOL_LIMITS.
+ */
+function parseTool(id: string, s: Raw, entry: SkillEntry, problems: string[]): ToolSpec | undefined {
+  const t = isObj(s.tool) ? s.tool : null;
+  if (!t) {
+    problems.push(`${id}: a tool skill needs a tool block (entry, sha256, schema, supports, dependencies, data_class, sandbox)`);
+    return undefined;
+  }
+  const before = problems.length;
+  const base = `tools/${id}/`;
+  const entryPath = typeof t.entry === "string" ? t.entry : "";
+  if (entryPath !== `${base}tool.py`) problems.push(`${id}: tool.entry must be ${base}tool.py`);
+  const sha256 = typeof t.sha256 === "string" && /^[0-9a-f]{64}$/.test(t.sha256) ? t.sha256 : "";
+  if (!sha256) problems.push(`${id}: tool.sha256 must be the sha256 of ${base}tool.py`);
+  const schema = typeof t.schema === "string" ? t.schema : "";
+  if (schema !== `${base}schema.json`) problems.push(`${id}: tool.schema must be ${base}schema.json`);
+  const supports = strs(t.supports);
+  if (!supports.length || supports.some((x) => !SUPPORT_RE.test(x))) problems.push(`${id}: tool.supports lists work kinds, e.g. research.product_intelligence:niche_scout`);
+  const dependencies = strs(t.dependencies);
+  if (!Array.isArray(t.dependencies) || dependencies.length) problems.push(`${id}: tool.dependencies must be [] (standard library only until a package allowlist exists)`);
+  const dataClass = oneOf<ToolDataClass>(t.data_class, TOOL_DATA_CLASSES);
+  if (!dataClass) problems.push(`${id}: tool.data_class must be ${TOOL_DATA_CLASSES.join(" or ")}`);
+  const sb = isObj(t.sandbox) ? t.sandbox : null;
+  const lim = (k: string, max: number) => (sb && typeof sb[k] === "number" && Number.isInteger(sb[k]) && (sb[k] as number) > 0 && (sb[k] as number) <= max ? (sb[k] as number) : undefined);
+  const timeoutMs = lim("timeout_ms", TOOL_LIMITS.timeoutMs);
+  const memoryMb = lim("memory_mb", TOOL_LIMITS.memoryMb);
+  const maxOutputKb = lim("max_output_kb", TOOL_LIMITS.maxOutputKb);
+  if (!timeoutMs || !memoryMb || !maxOutputKb) problems.push(`${id}: tool.sandbox needs timeout_ms (<= ${TOOL_LIMITS.timeoutMs}), memory_mb (<= ${TOOL_LIMITS.memoryMb}) and max_output_kb (<= ${TOOL_LIMITS.maxOutputKb})`);
+  if (entry.modelTier !== 0 || entry.providers.length) problems.push(`${id}: a tool skill runs no model (model_tier 0, no providers)`);
+  if (entry.budget && (entry.budget.perRunUsd !== 0 || entry.budget.maxRunsDay > TOOL_LIMITS.maxRunsDay)) problems.push(`${id}: a tool skill costs $0 a run and runs at most ${TOOL_LIMITS.maxRunsDay} times a day`);
+  if (!entry.tools.includes("tool.run_sandboxed")) problems.push(`${id}: a tool skill lists the tool.run_sandboxed capability`);
+  if (problems.length > before || !dataClass || !timeoutMs || !memoryMb || !maxOutputKb) return undefined;
+  return { entry: entryPath, sha256, schema, supports, dependencies, dataClass, sandbox: { timeoutMs, memoryMb, maxOutputKb } };
 }
 
 /** Reads a SKILL.md: YAML frontmatter between --- lines, then the Markdown body. */

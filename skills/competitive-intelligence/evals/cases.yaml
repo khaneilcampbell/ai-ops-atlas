@@ -1,0 +1,149 @@
+cases:
+- id: compared
+  expect: pass
+  because: Pages are https, prices are dated and sourced, gaps tie to competitors.
+  output:
+    product: Minimalist city map print
+    as_of: '2026-12-30'
+    competitors:
+    - name: MapShop
+      url: https://mapshop.example.com
+      offer: Custom city print
+      price:
+        value: 14
+        currency: USD
+        source: https://mapshop.example.com/p/city
+        as_of: '2026-12-30'
+      strengths:
+      - Many cities
+      weaknesses:
+      - No bundle
+    - name: LineCity
+      url: https://linecity.example.com
+      offer: Line-art city print
+      price:
+        value: 9
+        currency: USD
+        source: https://linecity.example.com/shop
+        as_of: '2026-12-30'
+      strengths:
+      - Low price
+      weaknesses:
+      - Few colors
+    positioning_gaps:
+    - text: Nobody sells a moving-day bundle of three cities
+      evidence:
+      - MapShop
+      - LineCity
+    gaps: []
+- id: one-found
+  expect: pass
+  because: Only one competitor, with a gap explaining why.
+  output:
+    product: Printable lab safety poster
+    as_of: '2026-12-30'
+    competitors:
+    - name: LabPrints
+      url: https://labprints.example.com
+      offer: Safety posters
+      price:
+        value: null
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    positioning_gaps: []
+    gaps:
+    - Only one seller found; LabPrints shows no public price
+- id: undated-price
+  expect: fail
+  because: A price needs a source and the date it was seen.
+  output:
+    product: p
+    as_of: '2026-12-30'
+    competitors:
+    - name: MapShop
+      url: https://mapshop.example.com
+      offer: o
+      price:
+        value: 14
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    - name: LineCity
+      url: https://linecity.example.com
+      offer: o
+      price:
+        value: null
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    positioning_gaps: []
+    gaps: []
+- id: gap-without-competitor
+  expect: fail
+  because: A positioning gap must rest on a listed competitor.
+  output:
+    product: p
+    as_of: '2026-12-30'
+    competitors:
+    - name: MapShop
+      url: https://mapshop.example.com
+      offer: o
+      price:
+        value: null
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    - name: LineCity
+      url: https://linecity.example.com
+      offer: o
+      price:
+        value: null
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    positioning_gaps:
+    - text: Everyone is overpriced
+      evidence: []
+    gaps: []
+- id: http-page
+  expect: fail
+  because: Competitor pages must be https.
+  output:
+    product: p
+    as_of: '2026-12-30'
+    competitors:
+    - name: MapShop
+      url: http://mapshop.example.com
+      offer: o
+      price:
+        value: null
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    - name: LineCity
+      url: https://linecity.example.com
+      offer: o
+      price:
+        value: null
+        currency: USD
+        source: ''
+        as_of: ''
+      strengths: []
+      weaknesses: []
+    positioning_gaps: []
+    gaps: []
+rubric:
+- Gaps are ones the business could actually fill.

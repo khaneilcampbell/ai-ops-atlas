@@ -1,0 +1,89 @@
+cases:
+- id: modeled
+  expect: pass
+  because: Threats tied to assets and entry points, high-high mitigated, accepted by owner.
+  output:
+    system: Vault refresh button
+    assets:
+    - Vault notes
+    - launchd job
+    entry_points:
+    - Tauri command
+    threats:
+    - id: T1
+      stride: E
+      asset: launchd job
+      entry_point: Tauri command
+      likelihood: high
+      impact: high
+      mitigation: Kickstart only the one named job
+      status: mitigated
+      accepted_by: ''
+    - id: T2
+      stride: D
+      asset: Vault notes
+      entry_point: Tauri command
+      likelihood: low
+      impact: low
+      mitigation: ''
+      status: accepted
+      accepted_by: owner
+- id: small
+  expect: pass
+  because: One medium threat with a mitigation.
+  output:
+    system: s
+    assets:
+    - a
+    entry_points:
+    - e
+    threats:
+    - id: T1
+      stride: I
+      asset: a
+      entry_point: e
+      likelihood: medium
+      impact: medium
+      mitigation: m
+      status: open
+      accepted_by: ''
+- id: open-critical
+  expect: fail
+  because: High and high needs a mitigation.
+  output:
+    system: s
+    assets:
+    - a
+    entry_points:
+    - e
+    threats:
+    - id: T1
+      stride: T
+      asset: a
+      entry_point: e
+      likelihood: high
+      impact: high
+      mitigation: ''
+      status: open
+      accepted_by: ''
+- id: self-accepted
+  expect: fail
+  because: Only the owner accepts risk, and threats name listed assets.
+  output:
+    system: s
+    assets:
+    - a
+    entry_points:
+    - e
+    threats:
+    - id: T1
+      stride: X
+      asset: other
+      entry_point: e
+      likelihood: low
+      impact: low
+      mitigation: ''
+      status: accepted
+      accepted_by: agent
+rubric:
+- Mitigations reuse existing Atlas controls where they exist.

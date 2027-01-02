@@ -1,0 +1,81 @@
+cases:
+- id: priced
+  expect: pass
+  because: Margins follow the formula and the recommended price is a positive-margin option.
+  output:
+    product: City map print bundle
+    unit_cost: 0.5
+    fees_pct: 0.1
+    options:
+    - price: 12
+      margin: 10.3
+      margin_pct: 0.858
+      rationale: Matches MapShop for a bundle of three
+    - price: 9
+      margin: 7.6
+      margin_pct: 0.844
+      rationale: Undercuts LineCity's single print per city
+    recommended_price: 12
+    comparables:
+    - name: MapShop
+      price: 14
+      source: competitive intelligence Dec 30
+    needs_approval: true
+- id: no-cost
+  expect: pass
+  because: Without a cost, no options.
+  output:
+    product: Seating chart template
+    unit_cost: null
+    fees_pct: 0.1
+    options: []
+    recommended_price: null
+    comparables: []
+    needs_approval: true
+- id: wrong-margin
+  expect: fail
+  because: The margin ignores fees.
+  output:
+    product: p
+    unit_cost: 0.5
+    fees_pct: 0.1
+    options:
+    - price: 12
+      margin: 11.5
+      margin_pct: 0.958
+      rationale: r
+    recommended_price: 12
+    comparables: []
+    needs_approval: true
+- id: applied
+  expect: fail
+  because: A price proposal always needs the owner's approval.
+  output:
+    product: p
+    unit_cost: 0.5
+    fees_pct: 0.1
+    options:
+    - price: 12
+      margin: 10.3
+      margin_pct: 0.858
+      rationale: r
+    recommended_price: 12
+    comparables: []
+    needs_approval: false
+- id: loss-making
+  expect: fail
+  because: The recommended price loses money.
+  output:
+    product: p
+    unit_cost: 5
+    fees_pct: 0.1
+    options:
+    - price: 4
+      margin: -1.4
+      margin_pct: -0.35
+      rationale: r
+    recommended_price: 4
+    comparables: []
+    needs_approval: true
+rubric:
+- Rationales name the buyer, not just the number.
