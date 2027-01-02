@@ -1,0 +1,1 @@
+- 2027-01-02 · When a failure is a real code defect (seen more than once, on an exact version, with a linked run), Atlas can now draft one engineering request for it with the evidence and a regression test to write; it still needs your approval to start and never merges, re-runs or deploys (#PR)
