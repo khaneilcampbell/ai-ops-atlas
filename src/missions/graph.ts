@@ -314,7 +314,11 @@ export function checkMissionPlan(
         );
       if (w && !w.kinds.includes(t.kind))
         problems.push(`"${t.title}": ${w.label} can't be a ${t.kind} node.`);
-      if (dep && !mayWorkIn(dep, t.agentId, ctx.rosterProjects))
+      if (w?.anyAgent) {
+        // The Oracle infrastructure check: any registry agent, whatever its department (departments.ts anyAgent).
+        if (!ctx.rosterProjects.has(t.agentId))
+          problems.push(`"${t.title}": ${t.agentId} isn't in the Agent Registry.`);
+      } else if (dep && !mayWorkIn(dep, t.agentId, ctx.rosterProjects))
         problems.push(
           `"${t.title}": ${t.agentId} doesn't work in ${dep.name}.`,
         );

@@ -30,6 +30,7 @@ import { receiveMessage, type Deps } from "../missions/engine";
 import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api";
 import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
 import { MISSION_COORDINATOR } from "../../src/missions/types";
+import { RUNTIME_CHECK_WORK } from "../../src/missions/adapters";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { ClaudeEnv } from "../intelligence/claude";
 import type { GeminiEnv } from "../intelligence/gemini";
@@ -207,6 +208,9 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
     // Yusuf: Claude Haiku, then Gemini's free tier if Claude can't answer (EXEC_ROUTE; Khaneil, 2026-12-30).
     if (job.work === EXEC_ASSESS_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: EXEC_ROUTE.length, provider: EXEC_ROUTE[0], route: EXEC_ROUTE } });
+    // Oracle infrastructure check: this answer itself is the proof that the site, its key and the database
+    // answered for this agent's job. Nothing else is read or handed over.
+    if (job.work === RUNTIME_CHECK_WORK) return reply(200, { work: job.work, agent_id: job.agent_id, task_key: job.envelope.task_key, mission_code: job.envelope.mission_code, generated_at: new Date(now).toISOString(), database: "reachable" });
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
     const served = { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) };
     // Kept on the job so Atlas can rerun the same rules on these exact records when the report comes back (recheck.ts).

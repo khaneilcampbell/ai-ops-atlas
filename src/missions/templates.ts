@@ -1,4 +1,5 @@
 import { meetingBudget, meetingPlan, MEETINGS } from "./meetings";
+import { STAFF_INDEX } from "../organization/staffIndex.data";
 import {
   MISSION_COORDINATOR,
   type DepartmentId,
@@ -60,6 +61,11 @@ export const DELIVERABLES: Readonly<
     label: "Browser verification of the product page",
     format: "evidence",
     work: "qa.browser_verify",
+  },
+  "oracle-check": {
+    label: "Oracle infrastructure check report",
+    format: "md",
+    work: "operations.runtime_check",
   },
   "operational-readiness": {
     label: "Operational readiness review",
@@ -218,6 +224,7 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "mission.plan": 0,
   "mission.report": 0,
   "operations.cloud_review": 0,
+  "operations.runtime_check": 0,
   "research.public_extract": 0,
   "qa.browser_verify": 0,
   "research.product_intelligence": 0,
@@ -741,6 +748,55 @@ export function cloud001(): MissionPlan {
   };
 }
 
+export const CLOUD_CHECK_1 = "CLOUD-CHECK-001";
+export const CLOUD_CHECK_2 = "CLOUD-CHECK-002";
+
+/**
+ * The named agents each Oracle check mission covers (Khaneil, 2027-01-02: "get all my agents to run a test on
+ * oracle so we know that the infrastructure is set up for them to run"). Two missions because one holds at most
+ * 16 steps. A test keeps the two lists equal to every named agent in the catalog, each listed once.
+ */
+export const CLOUD_CHECK_AGENTS: Readonly<Record<string, readonly string[]>> = {
+  // Atlas's own operations and engineering.
+  [CLOUD_CHECK_1]: ["agent-operations-lead", "atlas-release-manager", "atlas-health-monitor", "atlas-engineering-review", "repo-intelligence", "soc-detection-lead", "documentation-lead", "development-hub-lead", "market-research"],
+  // Benjaire, career and personal.
+  [CLOUD_CHECK_2]: ["benjaire-ops-monitor", "benjaire-product-lab", "benjaire-inquiry-manager", "benjaire-shop-manager", "commerce-operations-manager", "site-builder", "github-profile-manager", "career-studio-lead", "trade-desk"],
+};
+
+/**
+ * CLOUD-CHECK-001 and -002: every agent runs the Oracle infrastructure check. For each agent the cloud worker claims
+ * that agent's job, asks Atlas for the job's context, checks its own memory, disk and tools, and files a short
+ * report with the worker id and execution id. No tools, no model, $0 (departments.ts anyAgent). It shows the
+ * infrastructure is ready for the agent; it says nothing about the quality of the agent's own work.
+ */
+export function cloudCheck(code: string): MissionPlan {
+  const agents = CLOUD_CHECK_AGENTS[code] ?? [];
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    ...agents.map((agentId) =>
+      task({ key: `check-${agentId}`.slice(0, 40), title: `Oracle check for ${STAFF_INDEX[agentId]?.name ?? agentId}`, kind: "work", department: "agent_operations", work: "operations.runtime_check", agentId, dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["oracle-check"], acceptance: ["Claimed and run by the Oracle Cloud worker, never on Khaneil's computers", "Atlas answered the worker for this agent's job", "Worker memory, disk and tools checked", "Worker id, execution id and measured resources in the report"] }),
+    ),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: code,
+    classification: "business",
+    summary: `${agents.length} agents each run the Oracle infrastructure check on the cloud worker: the worker claims the agent's job, reaches Atlas, checks its own room to work and files a report. No AI, no tools, no cost.`,
+    departments: ["agent_operations"],
+    tasks,
+    successCriteria: ["Every agent's check claimed and reported by the cloud worker, with its execution id", "Nothing ran on Khaneil's computers", "No model call and no cost"],
+    deliverables: ["oracle-check"],
+    estimatedCostUsd: 0,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "The cloud worker is offline", mitigation: "Each step is marked unavailable before anything is sent; it never falls back to Khaneil's computers" },
+        { risk: "The worker runs one job at a time", mitigation: "The checks take about a minute each, inside the task deadline" },
+      ],
+    },
+  };
+}
+
 export const EXEC_001 = "EXEC-001";
 
 /** Approved public pages for EXEC-001. Changing them is a template change Khaneil reviews. */
@@ -1002,4 +1058,16 @@ export const TEMPLATES: Readonly<
     build: opsCrew001,
   },
   ...MEETING_TEMPLATES,
+  [CLOUD_CHECK_1]: {
+    title: "Oracle check: Atlas team",
+    objective: "Show that the Oracle Cloud worker is set up for each of Atlas's operations and engineering agents: each agent's check is claimed and reported by the worker, with no AI and no cost.",
+    budgetUsd: 0.1,
+    build: () => cloudCheck(CLOUD_CHECK_1),
+  },
+  [CLOUD_CHECK_2]: {
+    title: "Oracle check: Benjaire and career team",
+    objective: "Show that the Oracle Cloud worker is set up for each of the Benjaire, career and personal agents: each agent's check is claimed and reported by the worker, with no AI and no cost.",
+    budgetUsd: 0.1,
+    build: () => cloudCheck(CLOUD_CHECK_2),
+  },
 };
