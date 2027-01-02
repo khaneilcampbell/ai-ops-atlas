@@ -164,7 +164,7 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
               engineeringEnabled: engineeringEnabled(env as ExecutiveEnv),
             }, job, b.live, seams.execAssess, now());
             // Self-repair step 2: after a live answer, Yusuf runs the record clean-ups his gaps call for (only
-            // "no approval" gaps in the clean-up lane; Khaneil allowed these 2026-12-31). The emergency stop was
+            // the four named clean-ups for gaps in the clean-up lane; Khaneil allowed these 2026-12-31). The emergency stop was
             // checked above. Each result rides back with the answer; each changed record carries its own reason.
             const body = r.body as { state?: string; facts?: { gaps?: { id: string; approval: string }[] } };
             if (b.live === true && body.state === "answered" && body.facts?.gaps?.length) {

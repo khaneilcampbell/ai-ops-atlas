@@ -3253,6 +3253,21 @@ export async function acceptMission(
 }
 
 /**
+ * REVIEW -> COMPLETED without Khaneil: only Yusuf's daily assessment, for the previous day's report, when the
+ * next day's run files (Khaneil picked "Close it when the next run starts", card 2027-01-02). The event is
+ * "standing.closed", never "owner.accepted", so nothing counts it as a report Khaneil accepted. Returns false
+ * when the mission is no longer in review (Khaneil accepted or cancelled it himself).
+ */
+export async function closeStandingReview(d: Deps, id: string, actor: string, reason: string): Promise<boolean> {
+  return d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "REVIEW") return false;
+    await moveMission(db, m, "COMPLETED", "standing.closed", actor, reason);
+    return true;
+  });
+}
+
+/**
  * Yusuf's "closed-mission steps" clean-up (self-repair plan, Khaneil allowed it 2026-12-31): a step still open
  * on a mission that already finished (COMPLETED or CANCELLED) can never run, so it is cancelled the same way
  * cancelMission cancels one, with its pending approval and its queued cloud job withdrawn and a timeline event

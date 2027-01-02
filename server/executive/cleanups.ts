@@ -6,7 +6,7 @@ import { GAP_LANES, type Playbook } from "../../src/executive/findingsLedger";
 
 // Yusuf's record clean-ups (self-repair plan step 2; Khaneil picked "Draft PRs and record clean-ups",
 // 2026-12-31 03:28Z). Each playbook fixes records only, never code, settings, keys, spend or goal owners,
-// and only for a gap Yusuf's assessment reported with "no approval". Each change leaves a written reason
+// and only for a gap Yusuf's assessment reported that maps to one of the four named clean-ups. Each change leaves a written reason
 // on the record it changed, so nothing is hidden, and nothing is deleted. The next assessment is the
 // proof: a cleared finding is one it no longer reports (src/executive/findingsLedger.ts).
 
@@ -76,12 +76,17 @@ export async function closeStaleIncidents(db: Db, gh: Gh, limit = CLEANUP_LIMIT)
   return { changed, detail: `${changed} of ${open.length} open incident(s) had passed since.${notes.length ? ` ${notes.join("; ")}.` : ""}` };
 }
 
-/** The playbooks this run's gaps call for: only gaps in the cleanup lane that need no approval. */
-export function playbooksFor(gaps: readonly { id: string; approval: string }[]): Playbook[] {
+/**
+ * The playbooks this run's gaps call for: only gaps in the cleanup lane, and only the four clean-ups Khaneil
+ * named on the card. A gap's own `approval` is about fixing its cause (code, a setting) and stays with
+ * Khaneil; the record clean-up it maps to is already approved, so it doesn't wait on that label. (Before
+ * 2027-01-01 this also required approval "none", which no cleanup-lane gap has, so no clean-up ever ran.)
+ */
+export function playbooksFor(gaps: readonly { id: string; approval?: string }[]): Playbook[] {
   const out = new Set<Playbook>();
   for (const g of gaps) {
     const route = GAP_LANES[g.id];
-    if (route?.lane === "cleanup" && route.playbook && g.approval === "none") out.add(route.playbook);
+    if (route?.lane === "cleanup" && route.playbook) out.add(route.playbook);
   }
   return [...out];
 }

@@ -1,0 +1,1 @@
+- 2027-01-01 · Yusuf's record clean-ups now actually run after his daily assessment, and each day's assessment report closes itself when the next morning's run starts, so an unread report no longer blocks it (#907)
