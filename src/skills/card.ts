@@ -67,7 +67,7 @@ export function skillCard(s: SkillEntry, agents: readonly Pick<Agent, "id" | "st
   const reviewDue = s.review ? addDays(s.review.last, s.review.everyDays) : null;
   const gaps: string[] = [];
   if (s.status === "planned") gaps.push("Planned: named in the library, not built, never runnable.");
-  else if (s.kind === "executable") {
+  else if (s.kind !== "reference") {
     if ((s.standard ?? 1) < CURRENT_STANDARD) gaps.push(`Meets standard ${s.standard ?? 1}; needs "## Safety restrictions" and a new version for standard ${CURRENT_STANDARD}.`);
     if (!s.provenance?.reviewedBy) gaps.push("Text not yet reviewed by Khaneil (merging its pull request is that review).");
   }
@@ -91,7 +91,7 @@ export function skillCard(s: SkillEntry, agents: readonly Pick<Agent, "id" | "st
     safety: section(body, "Safety restrictions"),
     risk: s.risk ?? null,
     approvals: s.approvals,
-    standard: s.kind === "executable" && s.status !== "planned" ? (s.standard ?? 1) : null,
+    standard: s.kind !== "reference" && s.status !== "planned" ? (s.standard ?? 1) : null,
     lastReview: s.review?.last ?? null,
     reviewDue,
     gaps,
@@ -114,6 +114,6 @@ export function domainCoverage(agents: readonly Pick<Agent, "id" | "status" | "r
   return SKILL_DOMAINS.map((d) => {
     const inD = reg.skills.filter((s) => s.domain === d && s.status !== "retired");
     const ok = inD.filter((s) => s.status === "approved");
-    return { domain: d, name: SKILL_DOMAIN_NAMES[d], approved: ok.length, planned: inD.filter((s) => s.status === "planned").length, staffed: ok.filter((s) => s.kind === "executable" && (assigned.get(s.id)?.length ?? 0) > 0).length };
+    return { domain: d, name: SKILL_DOMAIN_NAMES[d], approved: ok.length, planned: inD.filter((s) => s.status === "planned").length, staffed: ok.filter((s) => s.kind !== "reference" && (assigned.get(s.id)?.length ?? 0) > 0).length };
   });
 }

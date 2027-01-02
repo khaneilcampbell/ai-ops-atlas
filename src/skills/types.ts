@@ -59,9 +59,12 @@ export const SKILL_DOMAIN_NAMES: Readonly<Record<SkillDomain, string>> = {
 /**
  * executable: an agent can run it (SKILL.md with a method, evals and checks, tools that are Atlas capabilities).
  * reference: knowledge an agent reads but cannot run (points at an existing file, such as an Academy competency).
+ * tool: deterministic Python code (tools/<id>/tool.py) with input and output schemas, run only by the
+ *   no-network tool sandbox on code that is on main and matches its registry hash (ATLAS-AGENT-DEV-001).
+ *   It also has a SKILL.md saying what it is for. It never calls a model and never adds a capability.
  * A document is never an executable skill until its execution requirements are checked by the registry.
  */
-export const SKILL_KINDS = ["executable", "reference"] as const;
+export const SKILL_KINDS = ["executable", "reference", "tool"] as const;
 export type SkillKind = (typeof SKILL_KINDS)[number];
 
 /**
@@ -116,6 +119,28 @@ export interface SkillEntry {
   review?: { last: string; everyDays: number };
   /** Reference skills only: the repository file an agent reads, e.g. academy/<id>/COMPETENCY.md. */
   reference?: string;
+  /** Tool skills only: the pinned code, its contract and its sandbox limits. */
+  tool?: ToolSpec;
+}
+
+/** Hard ceilings for one tool run in the sandbox. A tool may ask for less, never more. */
+export const TOOL_LIMITS = { timeoutMs: 10_000, memoryMb: 96, maxOutputKb: 1024, maxRunsDay: 20 } as const;
+
+/** Data a tool may be given. Only public data until Khaneil approves more. */
+export const TOOL_DATA_CLASSES = ["public"] as const;
+export type ToolDataClass = (typeof TOOL_DATA_CLASSES)[number];
+
+export interface ToolSpec {
+  /** tools/<id>/tool.py: the code the sandbox runs (its sha256 is the skill's history entry). */
+  entry: string;
+  /** tools/<id>/schema.json: input and output JSON schemas. */
+  schema: string;
+  /** Where it helps: "<work kind>" or "<work kind>:<step>", read by the gap detector. */
+  supports: string[];
+  /** Python packages beyond the standard library. Empty until an allowlist exists. */
+  dependencies: string[];
+  dataClass: ToolDataClass;
+  sandbox: { timeoutMs: number; memoryMb: number; maxOutputKb: number };
 }
 
 /** The parts of a SKILL.md the registry reads: frontmatter and section headings. */

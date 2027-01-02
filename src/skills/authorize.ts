@@ -34,6 +34,8 @@ export function authorizeSkill(req: AuthorizeRequest): Authorization {
   const s = skillById(req.skillId, reg);
   if (!s) return no("unknown_skill", `${req.skillId} is not in the skill registry`);
   if (s.kind === "reference") return no("not_executable", `${s.name} is reference knowledge; agents read it, they don't run it`);
+  // Tool skills run only in the tool sandbox (ATLAS-AGENT-DEV-001), which is not built or switched on yet.
+  if (s.kind === "tool") return no("not_executable", `${s.name} runs only in the tool sandbox, which isn't switched on`);
   if (s.status !== "approved" || !s.version) return no("not_approved", `${s.name} is ${s.status}, not approved`);
   if (!req.assigned.includes(s.id)) return no("not_assigned", `${req.agentId} is not assigned ${s.name}`);
   const granted = (req.grants ?? AGENT_GRANTS)[req.agentId] ?? [];
