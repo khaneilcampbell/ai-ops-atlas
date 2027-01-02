@@ -1,1 +1,1 @@
-- 2027-01-02 · Added the locked-down sandbox that agent tools will run in: no network, no secrets, no files, and hard limits on time and memory. It runs only in automated tests for now; nothing in Atlas uses it until you approve the next step (#PR)
+- 2027-01-02 · Added the locked-down sandbox that agent tools will run in: no network, no secrets, no files, and hard limits on time and memory. It runs only in automated tests for now; nothing in Atlas uses it until you approve the next step (#915)
