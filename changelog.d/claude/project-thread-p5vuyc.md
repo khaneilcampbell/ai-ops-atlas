@@ -1,0 +1,1 @@
+- 2027-01-02 · Mission Control V2, step 1: one set of mission counts and ranked objective cards that keep real goal progress apart from finished work (no screen change yet)
