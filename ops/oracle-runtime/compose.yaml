@@ -29,6 +29,37 @@ services:
     # load come from /proc, which shows the whole VM; network counts are this container's own traffic.
     volumes:
       - /opt/atlas/disk-probe:/host/root:ro
+      # The tool sandbox's socket (below). Empty unless the sandbox runs; the worker then reports the tool unavailable.
+      - tool-sock:/run/atlas-tools
+    restart: "no"
+
+  # Tool sandbox (ATLAS-AGENT-DEV-001 step 4): runs approved Python tools (tools/manifest.json) for crew jobs.
+  # Started only with the "tools" profile, which the stack sets with the crew image (COMPOSE_PROFILES in
+  # /etc/atlas/runtime.conf). Reuses the crew image's own Python: no new image to build or download.
+  # No network at all, no env file (the runtime key never reaches it), read-only root and the checkout's
+  # tools and sandbox folders read-only. It talks to the worker only through the Unix socket in tool-sock.
+  # The site still decides whether a job may use a tool (Pages var ATLAS_TOOL_SANDBOX and the agent's grant).
+  tool-sandbox:
+    profiles: ["tools"]
+    image: atlas-runtime-worker:local
+    network_mode: none
+    user: node
+    working_dir: /tmp
+    command: ["python3", "-I", "/srv/atlas/ops/tool-sandbox/server.py", "/run/atlas-tools/sandbox.sock", "/srv/atlas"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # One tool run at a time: the service (about 15 MB) plus one child capped at its tool's memory + 64 MB.
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 32
+    volumes:
+      - ../../tools:/srv/atlas/tools:ro
+      - ../tool-sandbox:/srv/atlas/ops/tool-sandbox:ro
+      - tool-sock:/run/atlas-tools
+    stop_grace_period: 5s
     restart: "no"
 
   # Browser checks (ATLAS-EXEC-001). Off unless started with `--profile browser`, and Atlas hands out browser
@@ -66,3 +97,12 @@ services:
     pids_limit: 512
     stop_grace_period: 120s
     restart: "no"
+
+volumes:
+  # In memory only, owned by the image's node user (uid 1000), shared by the worker and the tool sandbox.
+  tool-sock:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,uid=1000,gid=1000,mode=0770"

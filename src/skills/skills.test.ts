@@ -38,15 +38,15 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills and 63 departmental skills, all approved (59 written for skills by role, KNOW-001, 2026-12-31), with none left planned", () => {
+  it("holds the 10 foundational skills and 64 departmental skills, all approved (59 written for skills by role, KNOW-001, 2026-12-31; price-evidence, the first tool, AGENT-DEV-001, 2027-01-02), with none left planned", () => {
     expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
     expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
     expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual([
       "business-experiment-design", "client-reply-drafting", "commercial-viability-assessment", "competitive-intelligence", "customer-demand-validation",
       "digital-product-development", "ecommerce-operations", "inquiry-triage", "market-research", "order-delivery-verification", "outcome-evaluation",
-      "portfolio-risk-review", "pricing-strategy", "product-discovery", "profitability-modeling", "revenue-performance-analysis",
+      "portfolio-risk-review", "price-evidence", "pricing-strategy", "product-discovery", "profitability-modeling", "revenue-performance-analysis",
     ]);
-    expect(approved).toHaveLength(73);
+    expect(approved).toHaveLength(74);
     expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toEqual([]);
   });
 

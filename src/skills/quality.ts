@@ -77,6 +77,23 @@ const CHECKS: Record<string, Check> = {
     if (findings.length && new Set([...listed].map(host).filter(Boolean)).size < 2) fail("sources come from fewer than two sites");
     if (!findings.length && !list(o.gaps).length) fail("no findings and no gaps explaining why");
   },
+  // The first tool skill (ATLAS-AGENT-DEV-001): its output must be internally consistent and cite only ids.
+  "price-evidence": (o, _c, fail) => {
+    if (text(o.tool) !== "price-evidence") fail("tool must be price-evidence");
+    const band = obj(o.band);
+    if (typeof band.min_usd !== "number" || typeof band.max_usd !== "number" || band.min_usd > band.max_usd) fail("band needs min_usd <= max_usd");
+    const sm = obj(o.summary);
+    const n = (k: string) => (typeof sm[k] === "number" ? (sm[k] as number) : NaN);
+    const obs = list(o.observations).map(obj);
+    if (n("count") !== obs.length) fail(`summary.count ${n("count")} is not the ${obs.length} observations`);
+    if (n("in_band") + n("below_band") + n("above_band") !== n("count")) fail("below + inside + above the band must equal the count");
+    for (const [i, x] of obs.entries()) {
+      if (!/^[A-Z]\d{1,2}$/.test(text(x.source_id))) fail(`observation ${i + 1} names no source id`);
+      if (typeof x.price_usd !== "number" || x.price_usd <= 0) fail(`observation ${i + 1} has no positive price`);
+    }
+    if (obs.length && (n("min") > n("max") || n("median") < n("min") || n("median") > n("max"))) fail("min <= median <= max");
+    if (!Array.isArray(o.notes)) fail("notes is required, even when empty");
+  },
   "evidence-validation": (o, _c, fail) => {
     for (const [i, c] of list(o.claims).map(obj).entries()) {
       const evidence = urls(c.sources).length + list(c.atlas_records).length;

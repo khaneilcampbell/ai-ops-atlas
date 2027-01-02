@@ -131,8 +131,10 @@ export const TOOL_DATA_CLASSES = ["public"] as const;
 export type ToolDataClass = (typeof TOOL_DATA_CLASSES)[number];
 
 export interface ToolSpec {
-  /** tools/<id>/tool.py: the code the sandbox runs (its sha256 is the skill's history entry). */
+  /** tools/<id>/tool.py: the code the sandbox runs. */
   entry: string;
+  /** sha256 of tool.py. The Oracle sandbox runs nothing else (tools/manifest.json mirrors it; toolManifest.test.ts). */
+  sha256: string;
   /** tools/<id>/schema.json: input and output JSON schemas. */
   schema: string;
   /** Where it helps: "<work kind>" or "<work kind>:<step>", read by the gap detector. */

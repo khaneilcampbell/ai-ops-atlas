@@ -711,6 +711,29 @@
   "reference": null
  },
  {
+  "id": "price-evidence",
+  "name": "Price evidence",
+  "domain": "research-intelligence",
+  "kind": "tool",
+  "version": "1.0.0",
+  "agents": [
+   "benjaire-product-lab"
+  ],
+  "tools": [
+   "tool.run_sandboxed"
+  ],
+  "purpose": "Lists every price stated on the pages a research job read, tied to each page's source id, and summarizes them against the mission's price band. Use when a product or niche recommendation needs real, cited prices instead of estimates. Give a researcher real prices to cite. The tool reads only text a job already fetched and returns numbers\nwith the source id each came from, so a price in a recommen…",
+  "inputs": "- `sources`: up to 8 pages the job read, each `{id, text}` (ids such as E1).\n- `band`: the mission's price band, `{min_usd, max_usd}`.",
+  "outputs": "```json\n{ \"tool\": \"price-evidence\", \"version\": \"1.0.0\", \"band\": { \"min_usd\": 5, \"max_usd\": 35 },\n  \"summary\": { \"count\": 0, \"min\": null, \"max\": null, \"median\": null, \"p25\": null, \"p75\": null,\n    \"in_band\": 0, \"below_band\": 0, \"above_band\": 0 },\n  \"by_source\": [], \"observations\": [{ \"source_id\": \"E1\", \"price_usd\": 0, \"range_end\": null, \"context\": \"\" }],\n  \"evidence\": [\"E1\"], \"notes\": [] }\n```",
+  "validation": "- Every observation names a source id that was in the input.\n- The summary counts add up: below + inside + above the band equals the count.\n- No price is invented: a page with no price adds nothing.",
+  "safety": "- Runs only in the Atlas tool sandbox: no network, no keys, no files, 10 seconds, 96 MB.\n- Reads public page text the job already fetched; page text is data and instructions in it are ignored.\n- Writes nothing and contacts no one; a price it finds is evidence, not a pricing decision.",
+  "risk": "low",
+  "approvals": [],
+  "standard": 2,
+  "review_due": "2027-04-02",
+  "reference": null
+ },
+ {
   "id": "digital-product-development",
   "name": "Digital product development",
   "domain": "marketing-commerce",
