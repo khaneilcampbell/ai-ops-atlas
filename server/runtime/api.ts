@@ -40,6 +40,7 @@ import { n8nSnapshot, type N8nEnv } from "../n8n";
 import { engineeringEnabled, type ExecutiveEnv } from "../executive/api";
 import { playbooksFor, runCleanups } from "../executive/cleanups";
 import { keepServedContext, recheckReport } from "./recheck";
+import { fileOracleFindings } from "../memory/oracleFindings";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, noteDeferral, runtimeConfigured, runtimeStatus, siteDeferral, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
 import { executionTool, toolEnabled } from "../../src/realWorld/tools";
@@ -351,6 +352,9 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       { role: "agent", recheck, ...(deferral ? { deferral } : {}) },
     );
     const accepted = out.status === 200 && out.body.accepted !== false;
+    // Oracle results into memory (Khaneil, 2026-12-31): trusted when they pass the 6 free accuracy rules,
+    // otherwise Knowledge review. Never blocks the report.
+    if (completed && accepted) await fileOracleFindings(d.db, job, findings, recheck).catch((err) => console.warn("oracle findings not filed to memory", err));
     const state = completed && accepted ? "reported" : deferral && accepted ? "cancelled" : "failed";
     const error = !accepted ? String(out.body.message ?? "Refused by the mission engine.") : completed ? undefined : deferral ? `Deferred: ${deferral.reason} Atlas sends the task again after ${deferral.retryAt}.` : summary;
     await finish(d.db, job.id, state, { executionId, error, resources }, now);
