@@ -1,0 +1,63 @@
+/* Mission Control V2 Overview (ATLAS-UX-008B, design A). Existing tokens only. */
+.mc-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.mc-new { border: 0; background: var(--gold); color: var(--forest-900); font-weight: 600; padding: 8px 16px; border-radius: var(--radius-sm); min-height: var(--target-min); cursor: pointer; }
+.mc-new:hover { background: var(--gold-deep); color: var(--on-dark); }
+.mc-part { display: flex; flex-direction: column; gap: 16px; }
+
+.xo { display: flex; flex-direction: column; gap: 14px; }
+.xo-headline { margin: 0; font-size: var(--text-lg); color: var(--ink); }
+.xo-stop { margin: 0; padding: 8px 12px; border-left: 3px solid var(--bad); background: var(--white); color: var(--ink); }
+.xo-note { margin: 0; }
+
+.xo-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.xo-tile { display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--white); border: 1px solid var(--sage-200); border-radius: var(--radius); padding: 14px 18px; font: inherit; color: var(--ink); min-width: 0; }
+button.xo-tile:not(:disabled) { cursor: pointer; }
+button.xo-tile:not(:disabled):hover { border-color: var(--gold); }
+button.xo-tile:disabled { cursor: default; }
+.xo-tile.bad { border-color: var(--bad); }
+.xo-tile.warn { border-color: var(--gold); }
+.xo-tile-label { font-size: var(--text-2xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.xo-tile-n { font-family: var(--serif); font-size: var(--text-3xl); font-weight: 400; line-height: 1.1; }
+.xo-tile.bad .xo-tile-n { color: var(--bad); }
+.xo-tile-sub { font-size: var(--text-sm); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+
+.xo-objectives-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.xo-objectives-head h2 { margin: 0; }
+.xo-objectives-head .linklike { all: unset; cursor: pointer; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.xo-cards { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.xo-card { background: var(--white); border: 1px solid var(--sage-200); border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.xo-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.xo-rank { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--forest-900); color: var(--on-dark); font-size: var(--text-xs); font-weight: 600; }
+.xo-code { font-size: var(--text-md); }
+.xo-chip { margin-left: auto; background: var(--sage-100); border-radius: var(--radius-pill); padding: 2px 10px; font-size: var(--text-xs); font-weight: 600; color: var(--ink-2); }
+
+.xo-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.xo-bars > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.xo-bar-label { font-size: var(--text-2xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.xo-bar-text { font-size: var(--text-sm); color: var(--ink); }
+.xo-bar { height: 8px; border-radius: var(--radius-pill); background: var(--sage-100); overflow: hidden; }
+.xo-bar > span { display: block; height: 100%; background: var(--good); }
+.xo-bar.none { background: repeating-linear-gradient(135deg, var(--sage-100) 0 6px, var(--sage-200) 6px 12px); }
+.xo-segs { display: flex; gap: 4px; height: 8px; }
+.xo-segs > span { flex: 1; border-radius: var(--radius-pill); background: var(--sage-100); }
+.xo-segs > span.d { background: var(--good); }
+.xo-segs > span.x { background: var(--bad); }
+.xo-segs.none { background: var(--sage-100); border-radius: var(--radius-pill); }
+
+.xo-blocker { margin: 0; padding: 8px 12px; border-left: 3px solid var(--bad); background: var(--sage-50); font-size: var(--text-sm); }
+.xo-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-sm); }
+.xo-act { border: 0; background: var(--forest-900); color: var(--on-dark); padding: 8px 14px; border-radius: var(--radius-sm); min-height: var(--target-min); cursor: pointer; white-space: nowrap; }
+.xo-act:hover { background: var(--forest-700); }
+
+@media (max-width: 760px) {
+  .mc-head-actions { justify-content: flex-start; width: 100%; }
+  .mc-head-actions .ghost-btn { display: none; }
+  .mc-new { margin-left: auto; }
+  .xo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .xo-tile { padding: 10px 12px; }
+  .xo-tile-n { font-size: var(--text-2xl); }
+  .xo-bars { grid-template-columns: 1fr; gap: 12px; }
+  .xo-card { padding: 14px; }
+  .xo-next { flex-direction: column; align-items: stretch; }
+  .xo-act { min-height: var(--target-comfort); }
+}

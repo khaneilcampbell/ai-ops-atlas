@@ -31,8 +31,8 @@ Anything not read is `null` and shows as "–".
 
 | Step | What | State |
 |---|---|---|
-| 008A | `executiveOverview.ts` + tests, no screen change | this change |
-| 008B | Overview view + view switch + "+ New mission"; older panels under "More" | next |
+| 008A | `executiveOverview.ts` + tests, no screen change | PR #926 |
+| 008B | Overview view + view switch + "+ New mission"; older panels under "More" | this change (Missions pill shows the current missions, executive control and approvals until 008C; Results pill arrives with 008E) |
 | 008C | Missions board + detail panel, iPhone full-screen detail | planned |
 | 008D | Plain-English blockers with safe recovery (after #909, #913); no retries from this page | planned |
 | 008E | Results view with the four separate counts and Library links | planned |

@@ -1,0 +1,1 @@
+- 2027-01-02 · Mission Control opens on a new Overview: one line on what's blocked or waiting, four counts (running, blocked, your decision, verified results) and your objectives ranked, each showing measured progress apart from finished mission steps. An Overview and Missions switch and a + New mission button sit at the top; everything else is under More in Mission Control (#PR)

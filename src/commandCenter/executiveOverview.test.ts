@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MissionTaskView, MissionView } from "../missions/types";
 import type { GoalMeasurement, StrategyGoal } from "../strategy/types";
-import { blockerOf, boardColumn, boardCounts, missionStatus, objectiveCards, overviewHeadline, overviewTiles, resultCounts } from "./executiveOverview";
+import { blockerOf, boardColumn, boardCounts, missionStatus, objectiveCards, overviewHeadline, overviewTiles, receiptsNeeded, resultCounts, targetLabel } from "./executiveOverview";
 
 const mission = (o: Partial<MissionView>): MissionView =>
   ({
@@ -182,5 +182,21 @@ describe("results counts", () => {
 
   it("shows unknown for anything not read", () => {
     expect(resultCounts(null, null, null)).toEqual({ accepted: null, stepsDone: null, verifiedDeliverables: null, liveDeliverables: null, measuredOutcomes: null });
+  });
+});
+
+describe("overview helpers", () => {
+  it("asks receipts only for live completed missions", () => {
+    const ids = receiptsNeeded([mission({ code: "A", state: "COMPLETED" }), mission({ code: "B", state: "COMPLETED", mode: "dry_run" }), mission({ code: "C", state: "RUNNING" })]);
+    expect(ids).toEqual(["A"]);
+    expect(receiptsNeeded(null)).toEqual([]);
+  });
+
+  it("writes the target chip from the goal's own fields", () => {
+    const base = { progressMethod: "verified_measurement" as const, targetValue: null, metricUnit: null, targetDate: null };
+    expect(targetLabel({ ...base, targetValue: 1000, metricUnit: "usd", targetDate: "2027-03-31" })).toBe("Target $1,000 by Mar 31");
+    expect(targetLabel({ ...base, targetValue: 3, metricUnit: "count" })).toBe("Target 3 (count)");
+    expect(targetLabel({ ...base, progressMethod: "milestones" })).toBe("Milestones");
+    expect(targetLabel(base)).toBeNull();
   });
 });
