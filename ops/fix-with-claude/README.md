@@ -3,7 +3,36 @@
 One button in Atlas that hands a problem to Claude Code, which reproduces it, fixes it in one small
 pull request and reports back. Khaneil still merges.
 
-## How it works
+## Direct handoff to Claude Code (ATLAS-FIX-001, in progress)
+
+The button is moving from "open a GitHub issue" to "hand the repair straight to Claude Code".
+Why it opened GitHub: it was built (#189) as a link to a pre-filled `claude-fix` issue, because a
+labeled issue was the only way then to start the scheduled task without a token in Atlas.
+
+Verified, supported ways to start Claude Code (checked 2027-01-02):
+
+| Way | What it does | Cost | Used for |
+| --- | --- | --- | --- |
+| Pre-fill link `https://claude.ai/code?prompt=…&repositories=owner/name` ([docs](https://code.claude.com/docs/en/web-quickstart#pre-fill-sessions)) | Opens a new session with the prompt and repository filled in; Khaneil presses send | Subscription, no token | Phase 1 |
+| Scheduled task API trigger `POST /v1/claude_code/routines/{trig_id}/fire` ([docs](https://platform.claude.com/docs/en/api/claude-code/routines-fire)) | Starts the session itself and returns its URL | Subscription; per-task token; 30 fires/hour | Phase 2 |
+| Labeled issue (below) | The original path | Subscription | Kept as **Create GitHub issue** |
+
+Phase 1 (`src/lib/claudeHandoff.ts`): the complete repair prompt (rules, acceptance criteria,
+required checks, tracking marker, then the item fenced as untrusted data), sanitized log excerpts
+with secrets redacted, the pre-fill link, the nine repair states with only provable ones shown, and
+a duplicate guard. The read-only test case is the Advisory watch failure of 2027-01-01
+(`src/lib/__fixtures__/advisory-watch-2027-01-01.log`). The confirm screen follows Khaneil's mockup
+pick.
+
+Later phases (each its own draft PR, each needs Khaneil's OK):
+- Phase 2, one click: Atlas fires a new "Atlas: Fix with Claude (direct)" task whose saved prompt acts
+  on the `<routine-fire-payload>`. Token in the Mac Keychain behind Touch ID (Rust command, high risk,
+  macOS build before merge), 3 a day. Shows **Submitted** with the session link from the response.
+- Phase 3: failed job and step names, and the log excerpt, fetched on click from the GitHub jobs API.
+- Claude Code has no API that reports a session's progress, so Investigating, Implementing and Testing
+  are not shown; Atlas links the session instead.
+
+## How it works (GitHub issue path)
 
 1. Khaneil presses **Fix with Claude** next to an item in Mission Control (a failing workflow, a failing or
    silent agent, a manifest problem, a repository that needs a look).
