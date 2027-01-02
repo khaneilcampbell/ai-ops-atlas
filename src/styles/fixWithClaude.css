@@ -1,0 +1,26 @@
+/* Fix with Claude: the button, its repair pill and the Journey dialog (src/components/FixWithClaude.tsx). */
+.fix-claude-wrap { display: inline-flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; flex: none; }
+.fix-pill { text-decoration: none; }
+.fix-pill.draft_pr_ready, .fix-pill.done { color: var(--gold-deep); border-color: var(--gold-ring); background: var(--gold-soft); }
+.fix-pill.requires_attention, .fix-pill.failed { color: var(--bad); }
+
+.fix-journey { width: min(560px, 100%); }
+.fix-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.fix-answers > div { background: var(--sage-50); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: var(--space-5); font-size: var(--text-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.fix-answers b { display: block; color: var(--gold-deep); font-size: var(--text-sm); margin-bottom: var(--space-2); }
+.fix-steps { margin: 0; padding-left: var(--space-10); font-size: var(--text-lg); color: var(--ink-2); }
+.fix-steps li { margin: var(--space-2) 0; }
+.fix-dup { margin: 0; padding: var(--space-5); border-radius: var(--radius-sm); background: var(--gold-soft); color: var(--ink); font-size: var(--text-md); }
+.fix-details summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-md); min-height: 32px; line-height: 32px; }
+.fix-details pre { margin: var(--space-4) 0 0; padding: var(--space-5); max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sage-50); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); font-size: var(--text-sm); color: var(--ink-2); }
+.fix-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.fix-go { text-decoration: none; min-height: 40px; }
+.fix-alt { display: flex; flex-wrap: wrap; gap: var(--space-8); font-size: var(--text-md); }
+.fix-alt .linklike { color: var(--gold-deep); text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .fix-answers { grid-template-columns: minmax(0, 1fr); }
+  .fix-go { flex: 1 1 100%; justify-content: center; }
+}
+.fix-folder { display: grid; gap: var(--space-4); font-size: var(--text-md); }
+.fix-folder input { font: inherit; font-family: var(--mono); font-size: var(--text-sm); padding: var(--space-6) var(--space-8); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); min-width: 0; }
