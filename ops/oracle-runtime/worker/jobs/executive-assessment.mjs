@@ -67,7 +67,7 @@ export function toExecReport(answer, meta = {}) {
   ];
   const high = findings.filter((x) => x.severity === "high").length;
   const ranked = findings.filter((x) => x.rankedBy === "model").length;
-  const summary = `Executive assessment: ${findings.length} finding(s) (${high} high), ${ranked} ranked by ${answer.model ?? "no model"}, ${usd(u.cost_usd)}, on cloud worker ${meta.workerId ?? "?"}.`;
+  const summary = `Executive assessment: ${findings.length} finding(s) (${high} high), ${ranked} ranked by ${answer.model ?? "no model"}, ${usd(u.cost_usd)}, on cloud worker ${meta.workerId ?? "?"}. ${answer.model ? "Confidence: medium (Atlas computed the gaps from its records; a model only ranked them)." : "Confidence: high (Atlas computed the gaps from its records; no model)."}`;
   return { summary, findings: findings.slice(0, 20).map(findingLine), markdown: lines.join("\n"), model_calls: answer.model ? 1 : 0 };
 }
 

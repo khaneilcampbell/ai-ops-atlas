@@ -47,6 +47,8 @@ describe("operational readiness review", () => {
   it("lists blockers from degraded checks and missing migrations, citing each record", () => {
     const out = review({ generated_at: "now", records: { health: { checks: [{ label: "n8n workflows", state: "degraded", detail: "3 failures" }], credentials: [{ label: "Alert email", configured: false }], metrics: { workflowFailures24h: 3 } }, data: { schema: { missing: [23], expected: 23 } }, open_tasks: [{ state: "blocked", n: 2 }], missions: [], runtime: { workers: [{ online: true }], jobs: {} } } }, { mem_used_mb: 2000, mem_total_mb: 12000 }, meta);
     expect(out.summary).toMatch(/^Operational readiness: Blocked\. 3 blocker/);
+    // States its confidence and basis, so Atlas's rules check (#898) can read it.
+    expect(out.summary).toMatch(/Confidence: high \(rules over Atlas's own records/);
     expect(out.markdown).toContain("n8n workflows: degraded. 3 failures");
     expect(out.markdown).toContain("Database migrations not applied: 23.");
     expect(out.markdown).toContain("Credentials not set on the site: Alert email.");
