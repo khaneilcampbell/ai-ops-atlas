@@ -31,8 +31,9 @@ async function incident(runId: number, status = "escalated", workflow = "CI", so
 const gh = (runs: { id: number; name: string; conclusion: string }[], status = 200) => async () => ({ status, body: { workflow_runs: runs.map((r) => ({ ...r, head_sha: "b".repeat(40), status: "completed" })) } });
 
 describe("Yusuf's record clean-ups", () => {
-  it("runs only clean-up gaps that need no approval", () => {
-    expect(playbooksFor([{ id: "G-incidents", approval: "none" }, { id: "G-reservations", approval: "khaneil" }, { id: "G-jobs-failing", approval: "none" }, { id: "G-orphan-steps", approval: "none" }])).toEqual(["stale-incidents", "closed-mission-steps"]);
+  it("runs the named clean-ups for their gaps, whatever approval fixing the cause needs", () => {
+    // The live assessment labels these gaps "khaneil" (the fix of their cause is his); the clean-ups still run.
+    expect(playbooksFor([{ id: "G-incidents", approval: "khaneil" }, { id: "G-reservations", approval: "khaneil" }, { id: "G-jobs-failing", approval: "none" }, { id: "G-orphan-steps", approval: "khaneil" }])).toEqual(["stale-incidents", "stuck-reservations", "closed-mission-steps"]);
     expect(playbooksFor([{ id: "G-unknown", approval: "none" }])).toEqual([]);
   });
 

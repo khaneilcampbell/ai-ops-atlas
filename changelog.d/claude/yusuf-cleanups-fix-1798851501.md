@@ -1,0 +1,1 @@
+- 2027-01-01 · Yusuf's record clean-ups now actually run after his daily assessment. They were waiting on a "no approval" label that none of his clean-up findings carry, so the 4 stale CI incidents and the 12 open steps on ATLAS-007 were never closed (#PR)
