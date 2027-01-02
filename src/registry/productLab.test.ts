@@ -19,9 +19,11 @@ it("shows Benjaire Product Lab as configured, not verified, until Atlas sees a r
   }
 });
 
-it("lists exactly the Gmail-to-Khaneil, Notion, web search, Atlas missions, making files, free Gemini and crew Claude permissions on the lead agent", () => {
+it("lists exactly the Gmail-to-Khaneil, Notion, web search, Atlas missions, making files, free Gemini, crew Claude and sandbox tool permissions on the lead agent", () => {
   const lead = catalog.agents.find((a) => a.id === "benjaire-product-lab")!;
-  expect(lead.permissions).toHaveLength(7);
+  expect(lead.permissions).toHaveLength(8);
+  // Approved sandbox tools (tool.run_sandboxed) added 2027-01-02, ATLAS-AGENT-DEV-001.
+  expect(lead.permissions!.join(" ")).toContain("tool.run_sandboxed");
   // Claude Haiku first for her crew (intelligence.reason) added 2026-12-30 by Khaneil's card, free Gemini as backup.
   expect(lead.permissions!.join(" ")).toContain("intelligence.reason");
   // Free Gemini (intelligence.gemini_free) added 2026-12-19 by Khaneil's card, for the CrewAI pilot only.
