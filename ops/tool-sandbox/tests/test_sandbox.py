@@ -41,6 +41,33 @@ class StaticCheck(unittest.TestCase):
             self.assertTrue(any(want in p for p in check_source(src)), (src, check_source(src)))
 
 
+class ReportedEscapes(unittest.TestCase):
+    """PR #915 code scanning (2027-01-02): a tool reached the bootstrap's globals through dataclasses.sys.modules
+    and switched the audit hook off. Both layers must hold on their own."""
+
+    def test_checker_refuses_module_table_paths(self):
+        for name in ("main_escape", "builtins_escape"):
+            problems = "\n".join(check_source((FIX / name / "tool.py").read_text()))
+            self.assertIn("attribute sys is not allowed", problems, name)
+            self.assertIn("attribute modules is not allowed", problems, name)
+        for src in ("import typing\ndef run(d):\n    return typing.re\n",
+                    "from operator import attrgetter\ndef run(d):\n    return {}\n",
+                    "import collections\ndef run(d):\n    return collections._sys\n",
+                    "def run(d):\n    return {'x': '__main__'}\n"):
+            self.assertNotEqual(check_source(src), [], src)
+        self.assertEqual(check_source("def run(d):\n    x = dict(d)\n    return x.copy()\n"), [])
+
+    def test_hook_holds_even_when_the_tool_rewrites_the_bootstrap(self):
+        r = run("main_escape", skip_static_check=True)
+        self.assertFalse(r["ok"], r)
+        self.assertIn("blocked", r["error"])
+
+    def test_builtins_and_c_modules_stay_blocked(self):
+        r = run("builtins_escape", skip_static_check=True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["output"], {"gc": "PermissionError", "import": "PermissionError", "open": "PermissionError", "posix": "PermissionError"})
+
+
 class Sandbox(unittest.TestCase):
     def test_runs_a_good_tool(self):
         r = run("good", {"values": [3, 1, 2, "x"]})
