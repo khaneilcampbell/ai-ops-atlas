@@ -1,0 +1,23 @@
+# Tool sandbox (ATLAS-AGENT-DEV-001, step 2)
+
+Runs one approved Python tool (`tools/<id>/tool.py`, a `kind: tool` skill) on one JSON input. Used in CI
+and tests now; on the Oracle worker it will run inside its own container with no network and no env file
+(step 4, needs Khaneil's OK and a rebuild). Nothing in Atlas calls it yet.
+
+Layers, each enough on its own for its threat:
+1. **Registry pin**: `tool.py`'s sha256 must equal the pinned value, or nothing runs.
+2. **Static check** (`checker.py`): stdlib allowlist only, no `open`/`eval`/`exec`/`getattr`/dunder access,
+   exactly one `run(data)`.
+3. **Child process**: `python -I -S -B`, empty environment, fresh temporary folder, and limits on CPU time,
+   address space (tool memory + 64 MB base), file size 0, 16 open files, no new processes, own session.
+4. **Audit hook** (`bootstrap.py`): installed before the tool loads and can't be removed; blocks sockets,
+   processes, C libraries, file reads and writes and imports outside the allowlist.
+5. **On Oracle (step 4)**: `network_mode: none`, no `env_file`, read-only root, 96 MB, 0.5 CPU, 32 pids.
+
+Ceilings: 10 s, 96 MB, 1 MB output, 1 MB input. They must match `src/skills/types.ts` `TOOL_LIMITS`
+(`src/skills/toolLimits.test.ts` fails if they drift).
+
+```
+python3 -I ops/tool-sandbox/sandbox.py tools/<id> <sha256> < input.json
+python3 -m unittest discover -s ops/tool-sandbox/tests -t ops/tool-sandbox
+```
