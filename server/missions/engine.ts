@@ -81,6 +81,7 @@ import {
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
 import { checkOnArrival } from "../accountability/engine";
+import { findingsToFile, reportClosing, reportNextStep, stepSources } from "../../src/missions/executiveReport";
 import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } from "../../src/missions/itOpsIncident";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
@@ -1885,7 +1886,7 @@ async function runLocal(
   const lines = [
     `${m.code} ${m.title}: ${m.mode === "dry_run" ? "DRY RUN (simulated outputs, nothing verified)" : "live"}.`,
     `Deliverables: ${rows.map((x) => `${x.title} v${x.version} (${x.dry_run ? "simulated" : x.verified ? "verified" : "unverified"})`).join("; ") || "none"}.`,
-    `Revisions requested by reviews: ${revisions}. Failed or cancelled tasks: ${failed.map((x) => x.plan_key).join(", ") || "none"}. Cost: $${spent.toFixed(2)} of $${m.budget_usd.toFixed(2)}.`,
+    `Revisions requested by reviews: ${revisions}. Failed or cancelled tasks: ${failed.map((x) => x.plan_key).join(", ") || "none"}. Cost: $${spent.toFixed(2)} of $${m.budget_usd.toFixed(2)} [estimate: Atlas's recorded step costs].`,
   ];
   // The brief is built from every step's own result, in plan order, not from summaries of summaries
   // (Khaneil, 2026-12-17 "finish what's missing" #4). Each step gets an equal share of the 4,000 characters.
@@ -1906,13 +1907,21 @@ async function runLocal(
   };
   if (steps.length) lines.push("What each step found:", ...steps.map((st) => `- ${st.x.title}: ${clipTo(st.summary, share)}`));
   if (fileLine) lines.push(fileLine);
+  // Close with what the steps' own records support: their sources, the lowest confidence they stated, the next step.
+  const sources = stepSources(rows.filter((x) => !x.dry_run).flatMap((x) => json<{ kind?: string; ref?: string; title?: string }[]>(x.evidence, [])));
+  const closing = reportClosing(
+    steps.map((st) => st.summary),
+    sources.length,
+    reportNextStep({ dryRun: m.mode === "dry_run", failedSteps: failed.map((x) => x.plan_key), unverified: rows.filter((x) => !x.dry_run && !x.verified).map((x) => x.title) }),
+  );
+  const tail = closing.join("\n");
   const reportId = await addDeliverable(
     db,
     m,
     t,
     "executive-report",
-    short(lines.join("\n"), 4000),
-    [{ kind: "task", ref: `mission:${m.id}` }, ...files.map((f) => ({ kind: "file", ref: f.ref!, ...(f.title ? { title: f.title } : {}) }))],
+    `${short(lines.join("\n"), 4000 - tail.length - 1)}\n${tail}`,
+    [{ kind: "task", ref: `mission:${m.id}` }, ...files.map((f) => ({ kind: "file", ref: f.ref!, ...(f.title ? { title: f.title } : {}) })), ...sources],
     false,
   );
   await checkFiled(db, m, [reportId]);
@@ -2654,9 +2663,14 @@ async function complete(
   // A review that fixes instead of rejecting passes with sourced corrections; they stay on the review task
   // for the next step to accept or reject, and show in the deliverable.
   const corrections = t.kind === "review" ? correctionsIn(msg.findings) : [];
+  // A work step's cited findings are filed with its summary, so the result keeps the agent's own labels
+  // ([S1], [assumption]) that the rules check and a reader look for (RELIABILITY-001 Phase 3).
+  const cited = t.kind === "review" ? [] : findingsToFile(msg.findings);
   const summary = corrections.length
     ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
-    : msg.summary;
+    : cited.length
+      ? `${short(msg.summary, 4000 - 20 - cited.join("\n- ").length)}\n\nFindings:\n- ${cited.join("\n- ")}`
+      : msg.summary;
   const check = verification(msg, suspicious, recheck);
   const filed: Array<string | null> = [];
   for (const key of json<string[]>(t.deliverables, []))
