@@ -140,8 +140,8 @@ export function ConsistencyBlock({
             ))}
           </ul>
           <p className="muted">
-            Fix with Claude opens a ready GitHub issue. The fix arrives as a
-            draft pull request, and nothing changes until you merge it.
+            Fix with Claude hands the fix to Claude Code after you confirm. The fix
+            arrives as a draft pull request, and nothing changes until you merge it.
           </p>
         </details>
       )}
