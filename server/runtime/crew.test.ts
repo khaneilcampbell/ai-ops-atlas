@@ -456,7 +456,7 @@ describe("sandbox tools for crew jobs", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const ctx = r.value.context;
-    expect(ctx.map((c) => c.source)).toEqual(["https://benjaire.com/", "https://atlas.local/tools/price-evidence/job-1"]);
+    expect(ctx.map((c) => (c as { source: string }).source)).toEqual(["https://benjaire.com/", "https://atlas.local/tools/price-evidence/job-1"]);
     expect((ctx[1] as { text: string }).text).toMatch(/no-network sandbox/);
     expect((ctx[1] as { text: string }).text).toContain('{"summary":{"count":1}}');
   });
