@@ -93,6 +93,7 @@ import { parseMessage } from "../../src/missions/protocol";
 import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
 import { dailyBrief } from "./brief";
 import { runDailyAssessment, type DailyEnv } from "../executive/dailyAssessment";
+import { runSetAside } from "./setAside";
 import { fromMissionMessage } from "../../src/observability/sources";
 import { linkFrom } from "../../src/observability/traceContext";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
@@ -560,12 +561,15 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
+          // VELOCITY-001 2b: set aside missions blocked a day with nothing happening (Tier A, card 2027-01-02),
+          // before anything files a mission, so a freed slot is there for today's daily assessment.
+          const setAside = await runSetAside(d, nowMs(d)).catch((e: unknown) => ({ setAside: [] as string[], reason: `Set-aside step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
           // ATLAS-CONT-001: at most one program mission filed per beat, waiting for Khaneil's approval.
           // A failure here is reported, never allowed to break the reconciliation pass above.
           const programs = await proposeProgramMission(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Program step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
           // Self-repair step 4: Yusuf's daily 8 AM assessment, under Khaneil's standing approval (2026-12-31).
           const daily = await runDailyAssessment(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Daily assessment step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
-          return { ...out, checked: out.checked + (programs.filed ? 1 : 0) + (daily.filed ? 1 : 0), programs, daily };
+          return { ...out, checked: out.checked + (programs.filed ? 1 : 0) + (daily.filed ? 1 : 0), programs, daily, setAside };
         }, TICK_TIMEOUT_MS),
       );
     } catch (e) {

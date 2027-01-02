@@ -1,0 +1,1 @@
+- 2027-01-02 · A mission blocked for a day with nothing happening is now set aside so it stops holding one of the 3 mission slots and Yusuf's daily check can run. Nothing is cancelled, and Resume puts it back (#913)

@@ -1,3 +1,4 @@
+import { holdsSlot } from "./setAside";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
@@ -358,6 +359,8 @@ export function graphColumns<T extends Pick<MissionTaskView, "key" | "dependsOn"
 
 export interface MissionsSummary {
   open: MissionView[];
+  /** Open missions that hold a slot: a set-aside mission (src/missions/setAside.ts) stays open but frees its slot. */
+  slotsUsed: number;
   closed: MissionView[];
   running: number;
   waiting: number;
@@ -370,6 +373,7 @@ export interface MissionsSummary {
 export function summariseMissions(o: MissionsOverview): MissionsSummary {
   const open = o.missions.filter((m) => !TERMINAL_MISSION_STATES.has(m.state));
   const closed = o.missions.filter((m) => TERMINAL_MISSION_STATES.has(m.state));
+  const slotsUsed = open.filter((m) => holdsSlot(m)).length;
   const running = open.filter((m) => m.state === "RUNNING").length;
   const waiting = open.reduce((s, m) => s + pendingApprovals(m).length + (m.state === "REVIEW" ? 1 : 0), 0);
   const blocked = open.filter((m) => m.state === "BLOCKED").length;
@@ -382,7 +386,7 @@ export function summariseMissions(o: MissionsOverview): MissionsSummary {
     blocked ? `${blocked} blocked` : null,
     o.live ? "Live missions on" : "Dry runs only",
   ].filter(Boolean);
-  return { open, closed, running, waiting, blocked, spentUsd, line: parts.join(" · ") };
+  return { open, slotsUsed, closed, running, waiting, blocked, spentUsd, line: parts.join(" · ") };
 }
 
 /** Kinds a mission write can change; any notice for them makes every missions view read again. */
