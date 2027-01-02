@@ -1,0 +1,25 @@
+{
+  "input": {
+    "type": "object",
+    "required": ["sources", "band"],
+    "properties": {
+      "sources": {
+        "type": "array",
+        "maxItems": 8,
+        "items": { "type": "object", "required": ["id", "text"], "properties": { "id": { "type": "string" }, "text": { "type": "string" } } }
+      },
+      "band": { "type": "object", "required": ["min_usd", "max_usd"], "properties": { "min_usd": { "type": "number" }, "max_usd": { "type": "number" } } }
+    }
+  },
+  "output": {
+    "type": "object",
+    "required": ["tool", "version", "band", "summary", "by_source", "observations", "evidence", "notes"],
+    "properties": {
+      "summary": { "type": "object", "required": ["count", "min", "max", "median", "p25", "p75", "in_band", "below_band", "above_band"] },
+      "by_source": { "type": "array" },
+      "observations": { "type": "array", "items": { "type": "object", "required": ["source_id", "price_usd", "range_end", "context"] } },
+      "evidence": { "type": "array", "items": { "type": "string" } },
+      "notes": { "type": "array", "items": { "type": "string" } }
+    }
+  }
+}

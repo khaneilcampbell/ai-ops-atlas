@@ -164,6 +164,7 @@ jobs:
       - run: python3 -m unittest discover -s ops/design-consistency -p 'test_*.py'
       - run: python3 -m unittest discover -s ops/crew-runtime/tests -t ops/crew-runtime
       - run: python3 -m unittest discover -s ops/tool-sandbox/tests -t ops/tool-sandbox
+      - run: python3 -m unittest discover -s tools/price-evidence -p 'test_*.py'
       - run: python3 ops/design-consistency/design.py scan --dry-run
       - run: python3 ops/security/audit.py --local
 
