@@ -187,6 +187,10 @@ describe("Operations crew (Andre + Connor)", () => {
     const words = /CHANGE_WORDS = re\.compile\(r"\\b\(([a-z|]+)\)\\b"/.exec(py)?.[1].split("|");
     expect(words).toEqual([...OPS_CHANGE_WORDS]);
     expect(readFileSync("ops/crew-runtime/atlas_crew/runner.py", "utf8")).toContain('ids = {"C1"}');
+    // The plan check: changes_production or a change word needs needs_approval to be the boolean true.
+    expect(py).toContain('risky = x.get("changes_production") or CHANGE_WORDS.search(str(x.get("action", "")))');
+    expect(py).toContain('x.get("needs_approval") is not True');
+    expect(OPS_APPROVAL_RULE).toMatch(/JSON boolean true on any step with changes_production true/);
     const sec = crewRequest(ops(), { task_key: "security_review", call: 6, sources: [], prior: { ops_review: { findings: [{ id: "F1", evidence: ["S1"] }] } }, live: false }, "health.overall = degraded");
     expect(sec.ok && sec.value.instructions).toContain(OPS_SECURITY_CITE);
     expect(sec.ok && sec.value.instructions.length).toBeLessThanOrEqual(2_000);

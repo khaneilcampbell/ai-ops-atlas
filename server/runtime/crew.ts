@@ -362,11 +362,12 @@ interface OpsTask { call: number; agent: string; schema: string; missionType: Ge
  * What the worker's checks accept (ops/crew-runtime/atlas_crew/validate.py, VELOCITY-001 Jan 2): Connor's
  * evidence is only C1, the record counts; C2 is Andre's answer, and the S ids in it are his tool steps.
  * Every ATLAS-021 run failed on Connor citing those instead, and on plan steps that say "change" or
- * "enable" without needs_approval. Words listed here are the validator's CHANGE_WORDS (a test ties them).
+ * "enable" without needs_approval (validate.py: changes_production true or a change word needs needs_approval
+ * to be the boolean true). Words listed here are the validator's CHANGE_WORDS (a test ties them).
  */
 export const OPS_SECURITY_CITE = "In every risk, evidence must be exactly [\"C1\"], the record counts block. Never cite C2 (the analyst's answer) or the analyst's S1, S2 step ids: those are his evidence, not yours.";
 export const OPS_CHANGE_WORDS = ["deploy", "rotate", "revoke", "delete", "disable", "enable", "publish", "grant", "change", "modify", "restart", "merge", "apply", "upgrade", "switch"] as const;
-export const OPS_APPROVAL_RULE = `Any step whose action uses one of these words must have needs_approval true: ${OPS_CHANGE_WORDS.join(", ")}. If unsure, set it true.`;
+export const OPS_APPROVAL_RULE = `needs_approval must be the JSON boolean true on any step with changes_production true, and on any step whose action uses one of these words: ${OPS_CHANGE_WORDS.join(", ")}. If unsure, set it true.`;
 
 /** Fixed per task, including who answers: the worker can't pick the agent. */
 export const OPS_TASKS: Readonly<Record<string, OpsTask>> = {
