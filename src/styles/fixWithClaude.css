@@ -24,3 +24,23 @@
 }
 .fix-folder { display: grid; gap: var(--space-4); font-size: var(--text-md); }
 .fix-folder input { font: inherit; font-family: var(--mono); font-size: var(--text-sm); padding: var(--space-6) var(--space-8); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); min-width: 0; }
+
+/* Approve, then start (ATLAS-CLAUDE-001, design C). */
+.fix-conf { padding: var(--space-5) var(--space-6); border: 1px solid var(--gold-ring); border-radius: var(--radius-sm); background: var(--gold-soft); font-size: var(--text-md); color: var(--ink); }
+.fix-conf b { display: block; color: var(--gold-deep); font-size: var(--text-sm); margin-bottom: var(--space-2); }
+.fix-conf ul { margin: 0; padding-left: var(--space-10); }
+.fix-conf li { margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.fix-start { border: 0; cursor: pointer; font: inherit; }
+.fix-start:disabled { opacity: 0.55; cursor: not-allowed; }
+.fix-open { text-decoration: none; }
+.fix-started { display: grid; gap: var(--space-4); }
+.fix-started p { margin: 0; }
+.fix-started-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.fix-pill.submitted { color: var(--gold-deep); border-color: var(--gold-ring); background: var(--gold-soft); }
+.fix-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); counter-reset: step; }
+.fix-track li { counter-increment: step; padding: var(--space-4) var(--space-3); border-top: 3px solid var(--sage-200); font-size: var(--text-sm); color: var(--muted, var(--ink-2)); text-align: center; }
+.fix-track li::before { content: counter(step) ". "; }
+.fix-track li.done { border-top-color: var(--gold-deep); color: var(--ink); font-weight: 600; }
+@media (max-width: 640px) {
+  .fix-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
