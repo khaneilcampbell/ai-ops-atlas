@@ -359,7 +359,9 @@ export const MISSION_LIMITS = {
   // 16 (2026-12-17, "finish what's missing" #2): Path to First Revenue makes 10 model steps, and the costing and
   // go/no-go self-checks add 2 once published, so 12 left no room for a single retry. Spend stays capped per step
   // and by the mission budget.
-  maxModelCallsPerMission: 16,
+  // 20 (2026-12-30, Khaneil: "fix Leila set limit to 20 calls"): Leila's crew allows 6 calls a try, so 16 left
+  // room for two tries and a refused third (ATLAS-019); 20 fits three full tries plus a 2-call step.
+  maxModelCallsPerMission: 20,
   /** Hours from creation after which a live mission sends nothing new. */
   maxMissionHours: 72,
 } as const;

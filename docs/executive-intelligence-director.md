@@ -13,7 +13,7 @@ in the PR) lists what exists and what is missing.
   and the engine refuses to send a live task without a verified adapter. That task is blocked as
   "Unavailable … Nothing was spent" instead of failing after approval. Update the list in the same PR
   as each department step Khaneil publishes.
-- **Mission-wide limits.** `MISSION_LIMITS.maxModelCallsPerMission` (12) counts every dispatched
+- **Mission-wide limits.** `MISSION_LIMITS.maxModelCallsPerMission` (20 since 2026-12-30) counts every dispatched
   attempt, retries included. `maxMissionHours` (72) stops new sends after that. Both are checked in
   the engine before any send.
 - **Planning: rules plus one model call** (Khaneil's choice). `src/missions/modelPlan.ts` holds the
