@@ -6,6 +6,7 @@
 // The rule this file exists for: work done is not a goal reached. An objective's outcome progress comes
 // only from goalProgress (verified measurements or confirmed milestones). A mission's steps are shown as
 // work progress, apart, and never fill the outcome bar.
+import { formatDay } from "../lib/timezone";
 import type { MissionView } from "../missions/types";
 import { goalProgress } from "../strategy/goals";
 import { missionLine, type MissionLine, type ReceiptRead, type TruthWord } from "../strategy/goalCard";
@@ -249,4 +250,19 @@ export function overviewHeadline(t: OverviewTiles): string {
   if (t.running) parts.push(`${t.running} running.`);
   parts.push(t.verified ? `${t.verified} verified result${t.verified === 1 ? "" : "s"}.` : "No verified results yet.");
   return parts.join(" ");
+}
+
+/** The missions whose receipts the Overview needs: live completed ones (a dry run never verifies). */
+export const receiptsNeeded = (missions: readonly MissionView[] | null): string[] =>
+  (missions ?? []).filter((m) => m.state === "COMPLETED" && m.mode !== "dry_run").map((m) => m.id);
+
+/** The target chip on an objective card, from the goal's own fields only. */
+export function targetLabel(g: Pick<StrategyGoal, "progressMethod" | "targetValue" | "metricUnit" | "targetDate">): string | null {
+  if (g.progressMethod === "milestones") return "Milestones";
+  if (g.progressMethod === "owner_confirmation") return "You confirm it";
+  if (g.targetValue === null) return null;
+  const n = g.targetValue;
+  const v = g.metricUnit === "usd" ? `$${n.toLocaleString("en-US")}` : g.metricUnit === "hours" ? `${n} h` : g.metricUnit === "percent" ? `${n}%` : `${n} (count)`;
+  // A target date is a calendar day: read it at noon UTC so no time zone moves it.
+  return g.targetDate ? `Target ${v} by ${formatDay(`${g.targetDate}T12:00:00Z`, { month: "short", day: "numeric" }, "UTC")}` : `Target ${v}`;
 }
