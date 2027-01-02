@@ -7,6 +7,8 @@ import {
   REPAIR_LABEL,
   UNVERIFIABLE_STATES,
   claudeCodeLink,
+  findRepairPr,
+  handoffKey,
   handoffPrompt,
   isDuplicate,
   redact,
@@ -191,5 +193,27 @@ describe("isDuplicate", () => {
     expect(isDuplicate({ openedAt: new Date(t - DUPLICATE_WINDOW_MS - 1).toISOString() }, t)).toBe(false);
     expect(isDuplicate({ pr: { url: "u", state: "merged" } }, t)).toBe(false);
     expect(isDuplicate({}, t)).toBe(false);
+  });
+});
+
+describe("handoffKey and findRepairPr", () => {
+  it("keeps a valid marker, otherwise derives a stable 8-hex key", () => {
+    expect(handoffKey({ ...advisory, marker: "0a1b2c3d" })).toBe("0a1b2c3d");
+    const k = handoffKey({ ...advisory, marker: undefined });
+    expect(k).toMatch(/^[a-f0-9]{8}$/);
+    expect(handoffKey({ ...advisory, marker: undefined })).toBe(k);
+    expect(handoffKey({ ...advisory, title: "Other", marker: undefined })).not.toBe(k);
+  });
+
+  it("finds the newest pull request carrying the marker, and its state", () => {
+    const pulls = [
+      { number: 1, html_url: "https://github.com/a/b/pull/1", state: "closed", merged_at: null, body: "<!-- atlas-rec:0a1b2c3d -->", created_at: "2027-01-01T00:00:00Z" },
+      { number: 2, html_url: "https://github.com/a/b/pull/2", state: "open", draft: true, body: "Fixes it\n<!-- atlas-rec:0a1b2c3d -->", created_at: "2027-01-02T00:00:00Z" },
+      { number: 3, html_url: "https://github.com/a/b/pull/3", state: "open", body: "unrelated", created_at: "2027-01-03T00:00:00Z" },
+    ];
+    expect(findRepairPr(pulls, "0a1b2c3d")).toEqual({ number: 2, url: "https://github.com/a/b/pull/2", state: "open", draft: true });
+    expect(findRepairPr([{ ...pulls[0], merged_at: "2027-01-01T01:00:00Z" }], "0a1b2c3d")?.state).toBe("merged");
+    expect(findRepairPr(pulls, "ffffffff")).toBeNull();
+    expect(findRepairPr(null, "0a1b2c3d")).toBeNull();
   });
 });

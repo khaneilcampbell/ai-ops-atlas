@@ -21,8 +21,11 @@ Phase 1 (`src/lib/claudeHandoff.ts`): the complete repair prompt (rules, accepta
 required checks, tracking marker, then the item fenced as untrusted data), sanitized log excerpts
 with secrets redacted, the pre-fill link, the nine repair states with only provable ones shown, and
 a duplicate guard. The read-only test case is the Advisory watch failure of 2027-01-01
-(`src/lib/__fixtures__/advisory-watch-2027-01-01.txt`). The confirm screen follows Khaneil's mockup
-pick.
+(`src/lib/__fixtures__/advisory-watch-2027-01-01.txt`). The button (`src/components/FixWithClaude.tsx`)
+opens the Journey dialog Khaneil picked (design C): three plain answers, numbered steps, the full prompt
+folded, **Open in Claude Code**, **Copy prompt**, and **Create GitHub issue instead**. Atlas keeps the
+time of each handoff on the device (`atlas.fixHandoffs.v1`) and, only for those items, reads the
+repository's 30 newest pull requests once per page load to find the draft PR by its marker.
 
 Later phases (each its own draft PR, each needs Khaneil's OK):
 - Phase 2, one click: Atlas fires a new "Atlas: Fix with Claude (direct)" task whose saved prompt acts

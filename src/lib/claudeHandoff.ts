@@ -219,7 +219,7 @@ export interface RepairFacts {
   /** The fire call failed (a later phase). */
   fireError?: string;
   /** A pull request carrying the item's marker, from GitHub (read-only). */
-  pr?: { url: string; state: "open" | "merged" | "closed"; draft?: boolean; checks?: "passing" | "failing" | "pending" | "unknown" };
+  pr?: { url: string; number?: number; state: "open" | "merged" | "closed"; draft?: boolean; checks?: "passing" | "failing" | "pending" | "unknown" };
 }
 
 export interface RepairStatus {
@@ -254,4 +254,35 @@ export function isDuplicate(f: RepairFacts, now = Date.now()): boolean {
   if (f.pr?.state === "open") return true;
   if (f.sessionUrl && !f.pr) return true;
   return !!f.openedAt && !f.pr && now - Date.parse(f.openedAt) < DUPLICATE_WINDOW_MS;
+}
+
+/** A stable 8-hex id for an item (FNV-1a of kind|title|repo), used as the `atlas-rec` marker when the item has none. */
+export function handoffKey(c: Pick<FixRequest, "kind" | "title" | "repo" | "marker">): string {
+  if (c.marker && /^[a-f0-9]{8}$/.test(c.marker)) return c.marker;
+  let h = 0x811c9dc5;
+  for (const ch of `${c.kind}|${c.title}|${c.repo}`.toLowerCase()) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+interface GhPull {
+  number: number;
+  html_url: string;
+  state: "open" | "closed";
+  draft?: boolean;
+  merged_at?: string | null;
+  body?: string | null;
+  created_at: string;
+}
+
+/** The newest pull request whose body carries the item's marker (GitHub, read-only). */
+export function findRepairPr(pulls: unknown, key: string): NonNullable<RepairFacts["pr"]> | null {
+  if (!Array.isArray(pulls)) return null;
+  const hits = (pulls as GhPull[]).filter((p) => typeof p?.body === "string" && p.body.includes(`atlas-rec:${key}`));
+  hits.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const p = hits[0];
+  if (!p) return null;
+  return { number: p.number, url: p.html_url, state: p.merged_at ? "merged" : p.state, draft: !!p.draft };
 }
