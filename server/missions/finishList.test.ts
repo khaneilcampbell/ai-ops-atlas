@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
-import { businessData, missionResults, unfixableByRetry } from "./engine";
+import { businessData, checkList, failedOwnChecks, missionResults, unfixableByRetry } from "./engine";
 import { judgeResults, parseForecast, parseGoal } from "../../src/missions/results";
 
 // "Finish what's missing" (Khaneil, 2026-12-17): Benjaire's own figures for the money steps (#1), refusals that a
@@ -90,5 +90,27 @@ describe("refusals a retry can't fix", () => {
     expect(unfixableByRetry("The task budget ($0.05) is too small for one model call, so nothing ran.")).toBe(true);
     expect(unfixableByRetry("Anthropic error: overloaded_error")).toBe(false);
     expect(unfixableByRetry("The research found no sources Atlas can check.")).toBe(false);
+  });
+});
+
+describe("a crew that failed its own checks (VELOCITY-001)", () => {
+  it("recognizes the worker's two quality failures and nothing else", () => {
+    expect(failedOwnChecks("The crew finished but 7 check(s) failed, so nothing is offered as a result.")).toBe(true);
+    expect(failedOwnChecks("Stopped before the crew finished: steps: niche_scout used all 3 steps without an answer that passed its checks.")).toBe(true);
+    expect(failedOwnChecks("Stopped before the crew finished: refused: Atlas did not answer: failed Gemini was still busy (2 tries).")).toBe(false);
+    expect(failedOwnChecks("Not claimed before the task deadline.")).toBe(false);
+    expect(failedOwnChecks("No report before the task's time limit.")).toBe(false);
+  });
+
+  it("names the checks, folds repeats on numbered items, and caps the list", () => {
+    const summary = "The crew finished but 8 check(s) failed, so nothing is offered as a result.";
+    const f = [summary, ...[1, 2, 4, 5, 6, 7, 8].map((n) => `security_review: security_review.F${n}.evidence: cite the data blocks Atlas sent`), "action_plan: action_plan.3: a step that changes production, access or spending must say needs_approval"];
+    expect(checkList(summary, f)).toBe(
+      "Failed checks: security_review evidence: cite the data blocks Atlas sent (7 times); action_plan: a step that changes production, access or spending must say needs_approval.",
+    );
+    expect(checkList(summary, [summary])).toBe("");
+    expect(checkList("x", ["ops_review: no JSON answer"])).toBe("Failed checks: ops_review: no JSON answer.");
+    const many = Array.from({ length: 8 }, (_, i) => `step${i}: wrong ${i}`);
+    expect(checkList("x", many)).toMatch(/; and 3 more\.$/);
   });
 });
