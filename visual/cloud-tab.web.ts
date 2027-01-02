@@ -23,7 +23,7 @@ const job = (state: string, mission: string, agent: string, work: string, finish
 const status = (withHistory: boolean) => ({
   configured: true,
   workers: [{ workerId: "atlas-cloud-runtime-01", state: "running", version: "atlas-runtime-worker/1", concurrency: 1, lastHeartbeatAt: ago(2), online: true, metrics }],
-  jobs: { queued: 0, running: 0, reported24h: 1, failed24h: 0, expired24h: 0 },
+  jobs: { queued: 0, running: 0, reported24h: 1, failed24h: 1, expired24h: 0 },
   lastReportedAt: ago(30),
   lastReport: { missionCode: "ATLAS-016", title: "Repository health report", agentId: "repo-intelligence", at: ago(30) },
   detail: {
@@ -31,6 +31,8 @@ const status = (withHistory: boolean) => ({
     idle: withHistory ? { days: 1, cpuP95: 1.4, memP95: 35.2 } : null,
     jobs: [
       job("reported", "ATLAS-016", "repo-intelligence", "engineering.repo_health", 30, 338, null, { calls: 1, models: ["claude-haiku-4-5"], configRev: null }),
+      // A crew job that failed its checks: the site counts its 7 per-call log rows (<run>.c1..c7) as its AI use (Jan 2).
+      job("failed", "ATLAS-021", "benjaire-ops-monitor", "operations.crew_health", 60, 315, "The crew finished but 8 check(s) failed, so nothing is offered as a result.", { calls: 7, models: ["claude-haiku-5-5"], configRev: 0 }),
       job("reported", "ATLAS-011", "benjaire-ops-monitor", "operations.cloud_review", 2_200, 316),
     ],
     agents: [
@@ -115,6 +117,8 @@ for (const [name, viewport] of [["desktop", { width: 1512, height: 900 }], ["pho
       await expect(main.locator(".cloud-dispatcher")).toContainText("no model calls");
       await expect(main.getByRole("button", { name: "Open in Library" })).toHaveCount(2);
       await expect(main).toContainText("Falls back to your Macs");
+      await expect(main).toContainText("1 done, 1 failed in 24 h");
+      await expect(main.getByRole("table").nth(1)).toContainText("claude-haiku-5-5 · 7 calls");
       await page.screenshot({ path: `${OUT}/${name}-cloud-top.png` });
       // The page scrolls inside the app frame: a tall window shows all of it in one picture.
       await page.setViewportSize({ width: viewport.width, height: name === "phone" ? 4600 : 1700 });
