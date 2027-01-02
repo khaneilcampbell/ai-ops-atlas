@@ -72,7 +72,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Escalate decisions to Khaneil",
       "Consolidate the final deliverables",
     ],
-    work: ["mission.plan", "mission.report", "itops.verify", "operations.executive_assessment"],
+    work: ["mission.plan", "mission.report", "itops.verify", "operations.executive_assessment", "operations.runtime_check"],
   },
   {
     id: "command_center",
@@ -295,6 +295,12 @@ export interface WorkKind {
   evidence: boolean;
   /** Runs inside the Atlas engine (no outside call, no model). */
   local?: boolean;
+  /**
+   * Any agent in the Agent Registry may run it, in any department's plan, with no tools and so no grants.
+   * Only for a check that reads nothing and calls no model: the Oracle infrastructure check (Khaneil,
+   * 2027-01-02, card "Yes, no tools needed"). A test keeps such work tool-free and model-free.
+   */
+  anyAgent?: boolean;
   /** Makes files: a live report must link at least one made file (evidence kind "file"). */
   makes?: boolean;
   /** Words in an objective that make this work relevant. */
@@ -506,6 +512,21 @@ export const WORK_KINDS: readonly WorkKind[] = [
     level: 1,
     tools: READ_TOOLS,
     evidence: true,
+    signals: /$^/,
+  },
+  // Oracle infrastructure check (Khaneil, 2027-01-02: "get all my agents to run a test on oracle so we know
+  // that the infrastructure is set up for them"). The cloud worker claims the agent's job, checks it can reach
+  // Atlas and has room to work, and files a short report. No tools, no model, $0. Template-only.
+  {
+    id: "operations.runtime_check",
+    department: "agent_operations",
+    label: "Oracle infrastructure check (cloud worker)",
+    kinds: ["work"],
+    lead: MISSION_COORDINATOR,
+    level: 1,
+    tools: [],
+    evidence: true,
+    anyAgent: true,
     signals: /$^/,
   },
   // Real-World Execution Engine (ATLAS-EXEC-001): read-only, approved public sites only, $0, on the cloud worker.

@@ -176,7 +176,8 @@ export function authorizeMissionTask(a: AuthorizeTaskInput): Authorization {
       kind: "refused",
       reason: `May cost up to $${a.costUsd.toFixed(2)} and only $${Math.max(0, a.budgetRemainingUsd).toFixed(2)} of the mission budget is left.`,
     };
-  if (a.mode === "live" && !w.local) {
+  // Tool-free, model-free work any agent may run (the Oracle infrastructure check) needs no grants: it uses none.
+  if (a.mode === "live" && !w.local && !(w.anyAgent && w.tools.length === 0)) {
     // Live runs also need the agent's own grants: the mission allowlist can narrow them, never widen them.
     const granted = new Set(AGENT_GRANTS[a.agentId] ?? []);
     const missing = w.tools.filter((t) => !granted.has(t));

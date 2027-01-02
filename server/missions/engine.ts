@@ -1671,7 +1671,9 @@ async function step(
       continue;
     }
     const dep = department(t.department);
-    if (!dep || !mayWorkIn(dep, t.agent_id, projects)) {
+    // Work any registry agent may run (the Oracle infrastructure check) only needs the agent still on the roster.
+    const staffed = workKind(t.work)?.anyAgent ? projects.has(t.agent_id) : !!dep && mayWorkIn(dep, t.agent_id, projects);
+    if (!dep || !staffed) {
       await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, {
         blocked_reason: `${t.agent_id} no longer works in ${dep?.name ?? t.department}.`,
       });
@@ -2058,6 +2060,7 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
     acceptance: envelope.acceptance,
     allowedTools: envelope.allowed_tools,
     maxCostUsd: t.max_cost_usd,
+    toolFree: !!workKind(t.work)?.anyAgent && workKind(t.work)?.tools.length === 0,
   };
   const upstream = await upstreamResults(db, t);
   if (upstream.length) envelope.upstream_results = upstream;
