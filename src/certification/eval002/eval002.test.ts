@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parseInfer } from "../../../server/intelligence/gemini";
 import { GEMINI_PILOT } from "../../intelligence/providers";
 import { readiness } from "./autonomy";
 import { andreRuleChecks, DOC_DRIFT_KEY, eleanorRuleChecks, gradeMission, graceRuleChecks, type MissionRecord, type RecordCall } from "./grade";
@@ -72,13 +73,20 @@ describe("EVAL-002 runner busy retry (R-4)", () => {
     return new Function("$", code)($) as { json: Record<string, unknown> }[];
   };
   const plans = [{ key: "andre-research", agent: "a", body: { call: 1, runId: "r" } }, { key: "grace-research", agent: "g", body: { call: 1, runId: "r" } }];
+  const realBody = { agent: "benjaire-ops-monitor", missionType: "product_opportunity", runId: "eval002-202612241130-pilot-d4-andre", call: 1, slot: "light", schema: "product_opportunities", priority: "normal", live: true, objective: "Rank three products.", instructions: "Use only the blocks.", context: [{ kind: "public", source: "https://benjaire.com/", text: "Benjaire sells night-scene art." }] };
   const busy = { statusCode: 502, body: { status: "failed", reason: "Gemini didn't answer usably (unavailable): UNAVAILABLE: high demand" } };
   const ok = { statusCode: 200, body: { status: "done", answer: {} } };
   const denied = { statusCode: 403, body: { status: "denied", reason: "not allowed" } };
-  it("retries only calls Google refused as overloaded, with a new call number", () => {
+  it("retries only calls Google refused as overloaded, with a new idempotency key the gateway accepts", () => {
     const out = run(body("retry-pick.js", 1, "P"), { P: plans, "Gateway infer round 1": [ok, busy] });
     expect(out).toHaveLength(1);
-    expect(out[0].json).toMatchObject({ idx: 1, key: "grace-research", body: { call: 11 } });
+    expect(out[0].json).toMatchObject({ idx: 1, key: "grace-research", body: { call: 1, runId: "r-retry" } });
+    // R-6 (pilot day 4): call + 10 was refused with "call: 1 to 5.". The retry body must pass the gateway's own parser.
+    for (const call of [1, 2, 3, 4, 5]) {
+      const [retry] = run(body("retry-pick.js", 1, "P"), { P: [{ key: "andre-research", agent: "benjaire-ops-monitor", body: { ...realBody, call } }], "Gateway infer round 1": [busy] });
+      const parsed = parseInfer(retry.json.body);
+      expect(parsed.ok, JSON.stringify(parsed)).toBe(true);
+    }
     expect(run(body("retry-pick.js", 1, "P"), { P: plans, "Gateway infer round 1": [ok, denied] })).toEqual([{ json: { none: true } }]);
   });
   it("merges the retry answer back in plan order and keeps the first attempt", () => {
