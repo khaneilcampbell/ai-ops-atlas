@@ -1,0 +1,1 @@
+- 2027-01-02 · After you run Leila's demand test, a private n8n form (a draft, not switched on) turns your result and go or no-go into a product test packet for your approval, using the same rules as the app; it lists, emails and spends nothing (#925)
